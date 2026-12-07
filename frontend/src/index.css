@@ -1,0 +1,38 @@
+:root {
+  font-family:
+    Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: #29374c;
+  background: #f7f8fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  font-optical-sizing: auto;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #b89554;
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #142239;
+  background: #e8dcc0;
+}

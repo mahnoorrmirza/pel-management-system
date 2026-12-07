@@ -1,0 +1,40 @@
+# Environment configuration and local secrets
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Common local credential files
+**/.npmrc
+!**/.npmrc.example
+**/credentials/
+**/credentials.json
+**/credentials.*.json
+**/*credentials*.json
+**/service-account*.json
+**/secrets/
+**/*.secret
+**/*.secret.*
+!**/*.secret.example
+
+# Private keys and local certificates
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.p8
+**/*.jks
+**/*.keystore
+**/id_rsa
+**/id_ecdsa
+**/id_ed25519
+
+# Local infrastructure state can contain credentials
+**/*.tfstate
+**/*.tfstate.*
+
+# Generated and local build artifacts
+**/node_modules/
+**/dist/
+**/coverage/
+**/*.tsbuildinfo

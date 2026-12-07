@@ -1,0 +1,87 @@
+import { formatDate, getInitials } from './studentData'
+import type { Student } from './types'
+
+type StudentTableProps = {
+  students: Student[]
+  onSelectStudent: (id: string) => void
+}
+
+function StudentTable({ students, onSelectStudent }: StudentTableProps) {
+  if (students.length === 0) {
+    return (
+      <div className="student-empty-state">
+        <span className="student-empty-icon" aria-hidden="true">⌕</span>
+        <strong>No students match these filters</strong>
+        <p>Try a different search or clear one of the selected filters.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="student-table-scroll">
+      <table className="student-table">
+        <thead>
+          <tr>
+            <th scope="col">STUDENT</th>
+            <th scope="col">CONTACT</th>
+            <th scope="col">DESTINATION</th>
+            <th scope="col">EDUCATION</th>
+            <th scope="col">ASSIGNED EMPLOYEE</th>
+            <th scope="col">REGISTERED</th>
+            <th scope="col">STATUS</th>
+            <th scope="col"><span className="sr-only">Open profile</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {students.map((student) => (
+            <tr key={student.id}>
+              <td>
+                <div className="student-table-person">
+                  <span className="student-row-avatar">{getInitials(student.fullName)}</span>
+                  <span>
+                    <button
+                      className="student-name-link"
+                      onClick={() => onSelectStudent(student.id)}
+                      type="button"
+                    >
+                      {student.fullName}
+                    </button>
+                    <small>{student.id}</small>
+                  </span>
+                </div>
+              </td>
+              <td>
+                <div className="student-contact-cell">
+                  <span>{student.email}</span>
+                  <small>{student.phone}</small>
+                </div>
+              </td>
+              <td>{student.intendedDestination}</td>
+              <td>{student.educationLevel}</td>
+              <td>{student.assignedEmployee}</td>
+              <td>{formatDate(student.registrationDate)}</td>
+              <td>
+                <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
+                  <span />
+                  {student.status}
+                </span>
+              </td>
+              <td>
+                <button
+                  aria-label={`Open ${student.fullName} profile`}
+                  className="student-row-open"
+                  onClick={() => onSelectStudent(student.id)}
+                  type="button"
+                >
+                  →
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default StudentTable

@@ -1,0 +1,305 @@
+.lead-summary-row {
+  margin-bottom: 18px;
+}
+
+.lead-overdue-summary {
+  border-color: #efdbd5;
+}
+
+.lead-overdue-summary .summary-label,
+.lead-overdue-summary strong {
+  color: #a35c50;
+}
+
+.lead-list-caption {
+  color: #a35c50;
+}
+
+.lead-filter-row {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.lead-filter-row label {
+  min-width: 135px;
+  flex: 1 1 135px;
+}
+
+.lead-filter-row .student-sort-filter {
+  margin-left: 0;
+}
+
+.lead-table-scroll {
+  overflow-x: auto;
+}
+
+.lead-table {
+  width: 100%;
+  min-width: 1500px;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.lead-table th {
+  height: 38px;
+  padding: 0 11px;
+  color: #9aa2af;
+  background: #fcfcfd;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.65px;
+}
+
+.lead-table th:first-child,
+.lead-table td:first-child {
+  padding-left: 18px;
+}
+
+.lead-table th:last-child,
+.lead-table td:last-child {
+  padding-right: 14px;
+  padding-left: 3px;
+}
+
+.lead-table td {
+  height: 63px;
+  padding: 0 11px;
+  border-top: 1px solid #f0f1f3;
+  color: #69768a;
+  font-size: 9px;
+}
+
+.lead-table tbody tr:hover {
+  background: #fdfdfd;
+}
+
+.lead-row-avatar,
+.lead-profile-avatar {
+  color: #786949;
+  background: #f3efe5;
+}
+
+.lead-destination-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.lead-destination-cell strong {
+  color: #4a586d;
+  font-size: 9px;
+  font-weight: 550;
+}
+
+.lead-destination-cell small {
+  color: #a0a8b4;
+  font-size: 8px;
+}
+
+.lead-followup-date {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #758195;
+  font-size: 8px;
+}
+
+.lead-followup-date small {
+  color: #a35c50;
+  font-size: 7px;
+  font-weight: 600;
+}
+
+.lead-followup-overdue {
+  color: #a35c50;
+  font-weight: 600;
+}
+
+.lead-overdue-mark {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #b96c5e;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.lead-no-followup {
+  color: #a0a8b4;
+  font-size: 8px;
+}
+
+.lead-status-select,
+.lead-status-pill {
+  max-width: 142px;
+  min-height: 26px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font: inherit;
+  font-size: 8px;
+  font-weight: 550;
+}
+
+.lead-status-select {
+  cursor: pointer;
+}
+
+.lead-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lead-status-pill > span {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lead-status-new {
+  color: #5d7495;
+  background-color: #eff3f9;
+}
+
+.lead-status-contacted {
+  color: #5c7e77;
+  background-color: #edf5f2;
+}
+
+.lead-status-consultation-scheduled {
+  color: #756795;
+  background-color: #f1eef7;
+}
+
+.lead-status-interested {
+  color: #8d7442;
+  background-color: #f7f2e7;
+}
+
+.lead-status-follow-up-required {
+  color: #a35c50;
+  background-color: #fbf0e9;
+}
+
+.lead-status-converted {
+  color: #4c8064;
+  background-color: #edf6f0;
+}
+
+.lead-status-not-interested {
+  color: #7d8795;
+  background-color: #f0f2f4;
+}
+
+.lead-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.lead-profile-actions .student-primary-button,
+.lead-profile-actions .student-secondary-button {
+  min-height: 33px;
+  padding-right: 10px;
+  padding-left: 10px;
+  font-size: 8px;
+}
+
+.lead-profile-actions .lead-status-select,
+.lead-profile-actions .lead-status-pill {
+  min-height: 30px;
+  font-size: 8px;
+}
+
+.lead-conversion-banner {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid #d7e8dc;
+  border-radius: 6px;
+  color: #4c795e;
+  background: #f2f8f4;
+  font-size: 9px;
+}
+
+.lead-conversion-banner strong {
+  padding: 0 3px;
+  color: #345b43;
+}
+
+.lead-profile-assignee {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 0;
+}
+
+.lead-profile-assignee > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lead-profile-assignee strong {
+  color: #37465b;
+  font-size: 9px;
+}
+
+.lead-profile-assignee small {
+  color: #9ba3af;
+  font-size: 8px;
+}
+
+.lead-profile-overdue {
+  color: #a35c50 !important;
+}
+
+.lead-contact-record small {
+  display: block;
+  margin-top: 5px;
+  color: #8f7547;
+  font-size: 8px;
+}
+
+.lead-followup-dialog {
+  width: min(590px, 100%);
+}
+
+@media (max-width: 760px) {
+  .lead-profile-actions {
+    justify-content: flex-start;
+  }
+
+  .lead-filter-row label {
+    min-width: calc(50% - 5px);
+    flex: 1 1 calc(50% - 5px);
+  }
+}
+
+@media (max-width: 580px) {
+  .lead-profile-actions {
+    max-width: 190px;
+  }
+
+  .lead-profile-actions .student-primary-button,
+  .lead-profile-actions .student-secondary-button {
+    min-height: 30px;
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 7px;
+  }
+
+  .lead-filter-row label {
+    min-width: calc(50% - 5px);
+    flex: 1 1 calc(50% - 5px);
+  }
+}

@@ -1,0 +1,661 @@
+.task-page {
+  min-width: 0;
+}
+
+.task-page-heading {
+  align-items: flex-end;
+  margin-top: 21px;
+}
+
+.task-page-actions,
+.task-details-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.task-reminder-banner {
+  display: flex;
+  min-height: 55px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #e8e4d8;
+  border-radius: 7px;
+  color: #766b55;
+  background: #fbf9f3;
+}
+
+.task-reminder-overdue {
+  border-color: #efdbd5;
+  color: #94574b;
+  background: #fff7f4;
+}
+
+.task-reminder-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: #8f7547;
+  background: #f2ecde;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.task-reminder-overdue .task-reminder-icon {
+  color: #a35c50;
+  background: #f8e9e5;
+}
+
+.task-reminder-banner > div {
+  min-width: 0;
+}
+
+.task-reminder-banner strong {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.task-reminder-banner p {
+  margin: 3px 0 0;
+  font-size: 9px;
+}
+
+.task-reminder-caption {
+  margin-left: auto;
+  color: #9ba3af;
+  font-size: 8px;
+  text-align: right;
+}
+
+.task-summary-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+
+.task-summary-card {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.task-summary-card:hover,
+.task-summary-active {
+  border-color: #cabb9d;
+  box-shadow: 0 0 0 2px rgba(143, 117, 71, 0.06);
+}
+
+.task-summary-overdue strong {
+  color: #a35c50;
+}
+
+.task-tabs {
+  display: flex;
+  gap: 7px;
+  padding: 0 1px;
+  margin: 12px 0;
+  border-bottom: 1px solid #e9ebef;
+}
+
+.task-tabs button {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: #8792a2;
+  background: transparent;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-tabs button:hover,
+.task-tabs .task-tab-active {
+  border-bottom-color: #b89a5a;
+  color: #263a55;
+}
+
+.task-tabs button span {
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: #7d8795;
+  background: #f0f2f4;
+  font-size: 8px;
+}
+
+.task-reminder-list {
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid #e9ebef;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.task-reminder-list-heading {
+  display: flex;
+  min-height: 57px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.task-reminder-list-heading h2 {
+  margin: 0;
+  color: #23334a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.task-reminder-list-heading p {
+  margin: 4px 0 0;
+  color: #969eab;
+  font-size: 8px;
+}
+
+.task-reminder-list-heading > span {
+  color: #a0a8b4;
+  font-size: 8px;
+}
+
+.task-reminder-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.task-reminder-item {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border: 0;
+  border-bottom: 1px solid #f0f1f3;
+  color: #59677b;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-reminder-item:nth-child(odd) {
+  border-right: 1px solid #f0f1f3;
+}
+
+.task-reminder-item:hover {
+  background: #fcfcfd;
+}
+
+.task-reminder-item-overdue {
+  background: #fffaf8;
+}
+
+.task-reminder-item-kind {
+  color: #8f7547;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.task-reminder-item-overdue .task-reminder-item-kind {
+  color: #a35c50;
+}
+
+.task-reminder-item strong {
+  overflow: hidden;
+  font-size: 8px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-reminder-item time {
+  color: #929baa;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.task-list-heading {
+  min-height: 66px;
+}
+
+.task-filter-row {
+  flex-wrap: wrap;
+}
+
+.task-filter-row label {
+  min-width: 135px;
+  flex: 1 1 135px;
+}
+
+.task-filter-row label input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 33px;
+  padding: 0 8px;
+  border: 1px solid #e5e8ed;
+  border-radius: 5px;
+  outline: 0;
+  color: #58667b;
+  background: #fff;
+  font: inherit;
+  font-size: 9px;
+}
+
+.task-filter-row label input:focus {
+  border-color: #b7c1d0;
+  box-shadow: 0 0 0 3px rgba(30, 55, 88, 0.06);
+}
+
+.task-filter-row .student-clear-filters {
+  margin-left: auto;
+}
+
+.task-table-scroll {
+  overflow-x: auto;
+}
+
+.task-table {
+  width: 100%;
+  min-width: 1190px;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.task-table th {
+  height: 38px;
+  padding: 0 10px;
+  color: #9aa2af;
+  background: #fcfcfd;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.55px;
+}
+
+.task-table th:first-child,
+.task-table td:first-child {
+  padding-left: 18px;
+}
+
+.task-table th:last-child,
+.task-table td:last-child {
+  padding-right: 14px;
+  padding-left: 3px;
+}
+
+.task-table td {
+  height: 63px;
+  padding: 0 10px;
+  border-top: 1px solid #f0f1f3;
+  color: #69768a;
+  font-size: 9px;
+}
+
+.task-table tbody tr:hover {
+  background: #fdfdfd;
+}
+
+.task-table tbody .task-row-overdue {
+  background: #fffaf8;
+}
+
+.task-primary-cell,
+.task-related-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.task-primary-cell {
+  max-width: 245px;
+}
+
+.task-title-link {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: #37465b;
+  background: transparent;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.task-title-link:hover {
+  color: #8f7547;
+  text-decoration: underline;
+}
+
+.task-primary-cell small,
+.task-related-cell small {
+  color: #a0a8b4;
+  font-size: 8px;
+}
+
+.task-related-cell strong {
+  color: #4a586d;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.task-muted {
+  color: #a0a8b4;
+  font-size: 8px;
+}
+
+.task-priority {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 12px;
+  font-size: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task-priority-low {
+  color: #68778b;
+  background: #f0f2f4;
+}
+
+.task-priority-medium {
+  color: #8d7442;
+  background: #f7f2e7;
+}
+
+.task-priority-high {
+  color: #9c6947;
+  background: #fbf0e9;
+}
+
+.task-priority-urgent {
+  color: #a35c50;
+  background: #f9e9e6;
+}
+
+.task-due-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #758195;
+  font-size: 8px;
+}
+
+.task-due-cell small {
+  color: #a35c50;
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.task-due-overdue,
+.task-detail-overdue {
+  color: #a35c50 !important;
+  font-weight: 650;
+}
+
+.task-overdue-mark {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #b96c5e;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.task-status-select {
+  max-width: 128px;
+  min-height: 27px;
+  padding: 4px 20px 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  outline: 0;
+  font: inherit;
+  font-size: 8px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.task-status-select:focus {
+  border-color: #b7c1d0;
+  box-shadow: 0 0 0 3px rgba(30, 55, 88, 0.06);
+}
+
+.task-status-pending {
+  color: #68778b;
+  background: #f0f2f4;
+}
+
+.task-status-in-progress {
+  color: #8d7442;
+  background: #f7f2e7;
+}
+
+.task-status-completed {
+  color: #4c8064;
+  background: #edf6f0;
+}
+
+.task-status-cancelled {
+  color: #7d8795;
+  background: #f0f2f4;
+}
+
+.task-details-heading {
+  margin-bottom: 14px;
+}
+
+.task-details-heading h1 {
+  max-width: 700px;
+  overflow-wrap: anywhere;
+}
+
+.task-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.task-details-grid > .student-profile-card {
+  min-width: 0;
+}
+
+.task-detail-wide {
+  grid-column: 1 / -1;
+}
+
+.task-description {
+  margin: 14px 0 1px;
+  color: #59677b;
+  font-size: 9px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.task-empty-note,
+.task-followup-empty {
+  color: #9ba3af;
+}
+
+.task-section-subtitle {
+  margin: 4px 0 0;
+  color: #969eab;
+  font-size: 8px;
+}
+
+.task-followup-timeline {
+  margin-top: 17px;
+}
+
+.task-followup-entry {
+  min-width: 0;
+}
+
+.task-followup-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  color: #8b95a4;
+  font-size: 8px;
+}
+
+.task-followup-reminder {
+  color: #a35c50;
+  font-weight: 600;
+}
+
+.task-inline-action {
+  padding: 3px 7px;
+  border: 1px solid #e0e4e9;
+  border-radius: 4px;
+  color: #68778b;
+  background: #fff;
+  font: inherit;
+  font-size: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-inline-action:hover {
+  border-color: #cabb9d;
+  color: #8f7547;
+}
+
+.followup-table {
+  min-width: 1050px;
+}
+
+.followup-notes-cell {
+  overflow: hidden;
+  max-width: 330px;
+  text-overflow: ellipsis;
+}
+
+.task-form-dialog {
+  max-width: 750px;
+}
+
+.task-form-dialog .student-form {
+  max-height: calc(90vh - 90px);
+  overflow-y: auto;
+}
+
+.task-form-error {
+  margin: 0;
+  color: #a35c50;
+  font-size: 9px;
+}
+
+@media (max-width: 1050px) {
+  .task-summary-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .task-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .task-detail-wide {
+    grid-column: auto;
+  }
+
+  .task-reminder-items {
+    grid-template-columns: 1fr;
+  }
+
+  .task-reminder-item:nth-child(odd) {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 580px) {
+  .task-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .task-page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .task-reminder-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .task-reminder-caption {
+    width: 100%;
+    margin-left: 39px;
+    text-align: left;
+  }
+
+  .task-summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-reminder-list-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .task-reminder-item {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+
+  .task-reminder-item time {
+    grid-column: 2;
+  }
+
+  .task-filter-row label {
+    min-width: calc(50% - 5px);
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .task-filter-row .student-clear-filters {
+    margin-left: 0;
+  }
+
+  .task-details-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .task-details-actions {
+    justify-content: flex-start;
+  }
+}

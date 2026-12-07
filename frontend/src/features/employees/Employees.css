@@ -1,0 +1,356 @@
+.employee-page {
+  min-width: 0;
+}
+
+.employee-summary-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.employee-view-tabs,
+.employee-role-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #e8ebef;
+  border-radius: 7px;
+  background: #f0f2f5;
+}
+
+.employee-view-tabs {
+  width: fit-content;
+  margin-bottom: 15px;
+}
+
+.employee-view-tab,
+.employee-role-tab {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 5px;
+  color: #788395;
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-view-tab-active,
+.employee-role-tab-active {
+  color: #23344b;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(28, 42, 61, 0.1);
+}
+
+.employee-filter-row {
+  flex-wrap: wrap;
+}
+
+.employee-filter-row > label {
+  min-width: 145px;
+}
+
+.employee-table {
+  min-width: 1050px;
+}
+
+.employee-row-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid #e7dfce;
+  border-radius: 50%;
+  color: #746142;
+  background: #f7f3e9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.employee-role-pill,
+.employee-status-pill {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid #e6e9ed;
+  border-radius: 999px;
+  color: #667287;
+  background: #f8f9fb;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.employee-role-pill {
+  color: #77623e;
+  border-color: #eee5d3;
+  background: #faf7f0;
+}
+
+.employee-status-pill > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9aa3b0;
+}
+
+.employee-status-active {
+  color: #47745b;
+  border-color: #dcebe1;
+  background: #f2f8f4;
+}
+
+.employee-status-active > span {
+  background: #5b9a70;
+}
+
+.employee-status-inactive {
+  color: #8a6470;
+  border-color: #ecdee2;
+  background: #fbf5f6;
+}
+
+.employee-status-inactive > span {
+  background: #b57c89;
+}
+
+.employee-profile-summary {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.employee-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 13px;
+}
+
+.employee-profile-grid .student-profile-card {
+  min-width: 0;
+}
+
+.employee-profile-avatar {
+  color: #79643f;
+  background: #f3eddf;
+}
+
+.employee-profile-actions {
+  flex-wrap: wrap;
+}
+
+.employee-deactivate-button {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 1px solid #ecd8d2;
+  border-radius: 6px;
+  color: #925b50;
+  background: #fff8f6;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-deactivate-button:hover {
+  background: #fdf0ed;
+}
+
+.employee-profile-footnote {
+  margin: 15px 0 0;
+  color: #98a1ae;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.employee-assigned-records {
+  min-height: 180px;
+}
+
+.employee-record-list {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.employee-record-list li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f1f3;
+}
+
+.employee-record-list li:last-child {
+  border-bottom: 0;
+}
+
+.employee-record-list strong {
+  overflow: hidden;
+  color: #334157;
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.employee-record-list span {
+  color: #8d97a6;
+  font-size: 9px;
+}
+
+.employee-activity-card {
+  grid-column: 1 / -1;
+}
+
+.employee-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 19px 15px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.employee-section-heading h2 {
+  margin: 0;
+  color: #23334a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.employee-section-heading p:not(.student-eyebrow) {
+  margin: 5px 0 0;
+  color: #8b95a4;
+  font-size: 10px;
+}
+
+.employee-demo-badge {
+  padding: 5px 8px;
+  border: 1px solid #eee5d3;
+  border-radius: 4px;
+  color: #88734e;
+  background: #faf7f0;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  white-space: nowrap;
+}
+
+.employee-permissions-panel {
+  overflow: hidden;
+  border: 1px solid #e9ebef;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 34, 54, 0.025);
+}
+
+.employee-role-tabs {
+  width: fit-content;
+  margin: 16px 18px;
+}
+
+.employee-permissions-table {
+  min-width: 520px;
+}
+
+.employee-permission-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #68758a;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.employee-permission-control input {
+  width: 15px;
+  height: 15px;
+  accent-color: #223752;
+}
+
+.employee-permissions-warning {
+  padding: 12px 18px;
+  border-top: 1px solid #eee6d4;
+  color: #75684e;
+  background: #fbf8f0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.employee-form-dialog {
+  max-width: 760px;
+}
+
+.employee-form-error {
+  padding: 9px 11px;
+  margin: 0;
+  border: 1px solid #efdbd5;
+  border-radius: 6px;
+  color: #915941;
+  background: #fff7f4;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .employee-profile-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .employee-summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .employee-profile-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .employee-profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .employee-activity-card {
+    grid-column: auto;
+  }
+
+  .employee-profile-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .employee-view-tabs {
+    width: 100%;
+  }
+
+  .employee-view-tab {
+    flex: 1;
+    padding: 0 7px;
+  }
+
+  .employee-profile-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .employee-profile-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .employee-profile-actions .employee-status-pill {
+    justify-self: start;
+  }
+
+  .employee-section-heading {
+    padding: 15px 13px;
+  }
+}
