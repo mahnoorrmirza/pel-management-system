@@ -2,7 +2,6 @@
   color: #29374c;
 }
 
-.student-demo-notice,
 .student-storage-message,
 .student-confirmation {
   display: flex;
@@ -17,24 +16,6 @@
   background: #fbf8f0;
   font-size: 10px;
   line-height: 1.5;
-}
-
-.student-demo-notice strong {
-  color: #5c503a;
-  font-weight: 700;
-}
-
-.student-demo-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: #c49c50;
-}
-
-.student-notice-divider {
-  padding: 0 6px;
-  color: #b5a987;
 }
 
 .student-storage-message {
@@ -480,6 +461,43 @@
 .student-table-footnote span {
   padding: 0 4px;
   color: #c0a76e;
+}
+
+.student-request-state {
+  display: flex;
+  min-height: 180px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: #748093;
+  font-size: 11px;
+  text-align: center;
+}
+
+.student-request-state p {
+  margin: 0;
+}
+
+.student-request-error {
+  color: #915941;
+}
+
+.student-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 18px;
+  border-top: 1px solid #eef0f3;
+  color: #748093;
+  font-size: 10px;
+}
+
+.student-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .student-page-footer {

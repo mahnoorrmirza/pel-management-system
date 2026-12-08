@@ -1,18 +1,23 @@
-import { formatDate, getInitials } from './studentData'
+import { formatDate, getInitials } from './studentPresentation'
 import type { Student } from './types'
 
 type StudentTableProps = {
   students: Student[]
   onSelectStudent: (id: string) => void
+  isFiltered: boolean
 }
 
-function StudentTable({ students, onSelectStudent }: StudentTableProps) {
+function StudentTable({ students, onSelectStudent, isFiltered }: StudentTableProps) {
   if (students.length === 0) {
     return (
       <div className="student-empty-state">
         <span className="student-empty-icon" aria-hidden="true">⌕</span>
-        <strong>No students match these filters</strong>
-        <p>Try a different search or clear one of the selected filters.</p>
+        <strong>{isFiltered ? 'No students match these filters' : 'No student records yet'}</strong>
+        <p>
+          {isFiltered
+            ? 'Try a different search or clear one of the selected filters.'
+            : 'Register a student to add the first record.'}
+        </p>
       </div>
     )
   }

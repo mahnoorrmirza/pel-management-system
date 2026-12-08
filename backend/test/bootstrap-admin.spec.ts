@@ -11,6 +11,7 @@ import {
   BootstrapAdminService,
   BootstrapConflictError,
 } from "../src/bootstrap/bootstrap-admin.service";
+import { Prisma } from "../src/generated/prisma/client";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 const input = {
@@ -22,7 +23,7 @@ const input = {
   password: "correct-horse-battery",
 };
 
-function createHarness(options: { lockError?: Error } = {}) {
+function createHarness(options: { uniqueConflictCount?: number } = {}) {
   let organization: {
     id: string;
     name: string;
@@ -59,22 +60,11 @@ function createHarness(options: { lockError?: Error } = {}) {
   };
   const auditEvents: { data: Record<string, unknown> }[] = [];
   let userRoleOrganizationId: string | undefined;
-  let advisoryLockCalls = 0;
-  let advisoryLockQuery = "";
-  let advisoryLockValues: unknown[] = [];
+  let transactionAttempts = 0;
   let nextId = 1;
   const id = () => `test-id-${nextId++}`;
 
   const transaction = {
-    $executeRaw: async (query: TemplateStringsArray, ...values: unknown[]) => {
-      advisoryLockCalls += 1;
-      advisoryLockQuery = query.join("$parameter");
-      advisoryLockValues = values;
-      if (options.lockError) {
-        throw options.lockError;
-      }
-      return 1;
-    },
     organization: {
       findUnique: async () => organization,
       create: async ({ data }: { data: { name: string; slug: string } }) => {
@@ -185,8 +175,16 @@ function createHarness(options: { lockError?: Error } = {}) {
     },
   };
   const prisma = {
-    $transaction: async (callback: (tx: typeof transaction) => unknown) =>
-      callback(transaction),
+    $transaction: async (callback: (tx: typeof transaction) => unknown) => {
+      transactionAttempts += 1;
+      if (transactionAttempts <= (options.uniqueConflictCount ?? 0)) {
+        throw new Prisma.PrismaClientKnownRequestError(
+          "Unique constraint failed",
+          { code: "P2002", clientVersion: "test" },
+        );
+      }
+      return callback(transaction);
+    },
   } as unknown as PrismaService;
 
   return {
@@ -200,9 +198,7 @@ function createHarness(options: { lockError?: Error } = {}) {
     getAuditEvents: () => auditEvents,
     getUserRoleOrganizationId: () => userRoleOrganizationId,
     addRoleMember: (userId: string) => roleMembers.push(userId),
-    getAdvisoryLockCalls: () => advisoryLockCalls,
-    getAdvisoryLockQuery: () => advisoryLockQuery,
-    getAdvisoryLockValues: () => advisoryLockValues,
+    getTransactionAttempts: () => transactionAttempts,
   };
 }
 
@@ -229,12 +225,6 @@ test("bootstrap creates organization, active admin, role, permissions, and audit
     "students.view",
   ]);
   assert.equal(harness.getRolePermissionCount(), 4);
-  assert.equal(harness.getAdvisoryLockCalls(), 1);
-  assert.match(
-    harness.getAdvisoryLockQuery(),
-    /SELECT pg_advisory_xact_lock\(/,
-  );
-  assert.deepEqual(harness.getAdvisoryLockValues(), [input.organizationSlug]);
   assert.equal(
     harness.getUserRoleOrganizationId(),
     harness.getOrganization()?.id,
@@ -258,26 +248,32 @@ test("bootstrap creates organization, active admin, role, permissions, and audit
   });
 });
 
-test("advisory lock failure aborts bootstrap before records are created", async () => {
+test("bootstrap retries a unique-conflict race in a fresh transaction", async () => {
   const harness = createHarness({
-    lockError: new Error("advisory lock failed"),
+    uniqueConflictCount: 1,
   });
 
-  await assert.rejects(
-    harness.service.provision(input),
-    /advisory lock failed/,
-  );
+  const result = await harness.service.provision(input);
 
-  assert.deepEqual(harness.writes, {
-    organization: 0,
-    role: 0,
-    permission: 0,
-    rolePermission: 0,
-    account: 0,
-    userRole: 0,
-    audit: 0,
+  assert.deepEqual(result, {
+    changed: true,
+    organizationSlug: input.organizationSlug,
   });
-  assert.equal(harness.getAdvisoryLockCalls(), 1);
+  assert.equal(harness.getTransactionAttempts(), 2);
+  assert.equal(harness.writes.organization, 1);
+  assert.equal(harness.writes.account, 1);
+});
+
+test("bootstrap stops retrying after three unique conflicts", async () => {
+  const harness = createHarness({ uniqueConflictCount: 4 });
+
+  await assert.rejects(harness.service.provision(input), {
+    code: "P2002",
+  });
+
+  assert.equal(harness.getTransactionAttempts(), 4);
+  assert.equal(harness.writes.organization, 0);
+  assert.equal(harness.writes.account, 0);
 });
 
 test("re-running bootstrap is idempotent and does not reset the password", async () => {

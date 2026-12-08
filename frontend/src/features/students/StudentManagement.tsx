@@ -1,16 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { apiClient, type StudentApiRecord, type StudentMutationPayload } from '../../api/apiClient'
 import StudentProfile from './StudentProfile'
 import StudentRegistrationForm from './StudentRegistrationForm'
 import StudentTable from './StudentTable'
-import {
-  createStudentId,
-  isStudentRecord,
-  sampleStudents,
-  STUDENT_STORAGE_KEY,
-  studentStatuses,
-} from './studentData'
+import { studentStatuses } from './studentOptions'
 import type { Student, StudentFormValues } from './types'
-import { dispatchDemoDataUpdated, getSystemSettings } from '../settings/systemSettingsData'
+import { getSystemSettings } from '../settings/systemSettingsData'
 import './StudentManagement.css'
 
 type StudentManagementProps = {
@@ -19,51 +14,61 @@ type StudentManagementProps = {
   recordToOpen?: { id: string; token: number } | null
 }
 
-type StudentLoadResult = {
-  students: Student[]
-  error: string | null
-}
-
 type SortOption = 'newest' | 'oldest' | 'name-asc' | 'name-desc'
 
-function loadDemoStudents(): StudentLoadResult {
-  try {
-    const stored = window.localStorage.getItem(STUDENT_STORAGE_KEY)
-    if (stored === null) {
-      window.localStorage.setItem(STUDENT_STORAGE_KEY, JSON.stringify(sampleStudents))
-      return { students: sampleStudents, error: null }
-    }
+const PAGE_SIZE = 20
 
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isStudentRecord)) {
-      return {
-        students: sampleStudents,
-        error: 'Saved demo records could not be read. Showing the included sample records instead.',
-      }
-    }
+function getErrorMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : 'The student request could not be completed.'
+}
 
-    return { students: parsed, error: null }
-  } catch (error) {
-    return {
-      students: sampleStudents,
-      error:
-        error instanceof SyntaxError
-          ? 'Saved demo records contain invalid JSON. Showing the included sample records instead.'
-          : 'Browser storage is unavailable. Changes will only last for this page session.',
-    }
+function mapStudent(record: StudentApiRecord): Student {
+  return {
+    id: record.reference,
+    backendId: record.id,
+    fullName: record.fullName,
+    email: record.email,
+    phone: record.phone,
+    dateOfBirth: record.dateOfBirth.slice(0, 10),
+    city: record.city,
+    educationLevel: record.educationLevel,
+    previousQualification: record.previousQualification,
+    academicScore: record.academicScore,
+    intendedDestination: record.intendedDestination,
+    intendedDegree: record.intendedDegree,
+    preferredSubject: record.preferredSubject,
+    assignedEmployee: record.assignedEmployee
+      ? `${record.assignedEmployee.firstName} ${record.assignedEmployee.lastName}`
+      : '',
+    registrationDate: record.createdAt.slice(0, 10),
+    status: record.status,
+    notes: record.notes ?? '',
+    applications: [],
+    activity: [],
   }
 }
 
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown browser storage error.'
-}
-
-function getLocalDate() {
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+function toMutationPayload(
+  values: StudentFormValues,
+  includeStatus: boolean,
+): StudentMutationPayload {
+  return {
+    fullName: values.fullName,
+    email: values.email,
+    phone: values.phone,
+    dateOfBirth: values.dateOfBirth,
+    city: values.city,
+    educationLevel: values.educationLevel,
+    previousQualification: values.previousQualification,
+    academicScore: values.academicScore,
+    intendedDestination: values.intendedDestination,
+    intendedDegree: values.intendedDegree,
+    preferredSubject: values.preferredSubject,
+    notes: values.notes,
+    ...(includeStatus && values.status ? { status: values.status } : {}),
+  }
 }
 
 function StudentManagement({
@@ -71,9 +76,14 @@ function StudentManagement({
   onSearchQueryChange,
   recordToOpen,
 }: StudentManagementProps) {
-  const [loaded] = useState(loadDemoStudents)
-  const [students, setStudents] = useState(loaded.students)
-  const [storageError, setStorageError] = useState(loaded.error)
+  const [students, setStudents] = useState<Student[]>([])
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [destinationFilter, setDestinationFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sortOption, setSortOption] = useState<SortOption>('newest')
@@ -82,173 +92,110 @@ function StudentManagement({
   )
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
   const [confirmation, setConfirmation] = useState('')
   const { countries } = getSystemSettings().configuration
 
-  const filteredStudents = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    const results = students.filter((student) => {
-      const matchesSearch =
-        !query ||
-        student.fullName.toLowerCase().includes(query) ||
-        student.id.toLowerCase().includes(query) ||
-        student.email.toLowerCase().includes(query)
-      const matchesDestination =
-        !destinationFilter || student.intendedDestination === destinationFilter
-      const matchesStatus = !statusFilter || student.status === statusFilter
+  const effectivePage = totalPages > 0 ? Math.min(page, totalPages) : 1
 
-      return matchesSearch && matchesDestination && matchesStatus
-    })
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(async () => {
+      if (!active) return
+      setIsLoading(true)
+      setLoadError(null)
 
-    return results.sort((first, second) => {
-      switch (sortOption) {
-        case 'oldest':
-          return first.registrationDate.localeCompare(second.registrationDate)
-        case 'name-asc':
-          return first.fullName.localeCompare(second.fullName)
-        case 'name-desc':
-          return second.fullName.localeCompare(first.fullName)
-        case 'newest':
-        default:
-          return second.registrationDate.localeCompare(first.registrationDate)
-      }
-    })
-  }, [destinationFilter, searchQuery, sortOption, statusFilter, students])
+      const sortBy =
+        sortOption === 'name-asc' || sortOption === 'name-desc'
+          ? 'fullName'
+          : 'createdAt'
+      const sortOrder =
+        sortOption === 'oldest' || sortOption === 'name-asc' ? 'asc' : 'desc'
 
-  function persistStudents(updatedStudents: Student[]) {
-    setStudents(updatedStudents)
-    try {
-      window.localStorage.setItem(
-        STUDENT_STORAGE_KEY,
-        JSON.stringify(updatedStudents),
-      )
-      dispatchDemoDataUpdated()
-      setStorageError(null)
-    } catch (error) {
-      setStorageError(
-        `Changes are active for this session, but browser storage could not save them: ${getErrorMessage(error)}`,
-      )
-    }
-  }
-
-  function handleCreateStudent(values: StudentFormValues) {
-    const registrationDate = getLocalDate()
-    const student: Student = {
-      ...values,
-      id: createStudentId(students),
-      registrationDate,
-      status: 'New enquiry',
-      applications: [],
-      activity: [
-        {
-          id: `${Date.now()}-registration`,
-          actor: 'Amina Rahman',
-          description: 'Student profile registered in the demo workspace.',
-          occurredAt: new Date().toISOString(),
-        },
-      ],
-    }
-    const updatedStudents = [student, ...students]
-    persistStudents(updatedStudents)
-    setSelectedStudentId(null)
-    setIsFormOpen(false)
-    setConfirmation(`${student.id} registered successfully.`)
-  }
-
-  function handleUpdateStudent(studentId: string, values: StudentFormValues) {
-    const previousStudent = students.find((student) => student.id === studentId)
-    const updatedStudents = students.map((student) =>
-      student.id === studentId
-        ? {
-            ...student,
-            ...values,
-            status: values.status ?? student.status,
-            activity: [
-              {
-                id: `${Date.now()}-profile-update`,
-                actor: 'Amina Rahman',
-                description: 'Updated the student profile.',
-                occurredAt: new Date().toISOString(),
-              },
-              ...student.activity,
-            ],
-          }
-        : student,
-    )
-    persistStudents(updatedStudents)
-
-    if (previousStudent && previousStudent.fullName !== values.fullName) {
       try {
-        const applicationSerialized = window.localStorage.getItem(
-          'pak-euro-links-demo-applications-v1',
-        )
-        if (applicationSerialized) {
-          const parsed: unknown = JSON.parse(applicationSerialized)
-          if (Array.isArray(parsed)) {
-            window.localStorage.setItem(
-              'pak-euro-links-demo-applications-v1',
-              JSON.stringify(
-                parsed.map((application) =>
-                  typeof application === 'object' &&
-                  application !== null &&
-                  (application as { studentId?: unknown }).studentId === studentId
-                    ? { ...application, studentName: values.fullName }
-                    : application,
-                ),
-              ),
-            )
-          }
-        }
-
-        const documentSerialized = window.localStorage.getItem(
-          'pak-euro-links-demo-documents-v1',
-        )
-        if (documentSerialized) {
-          const parsed: unknown = JSON.parse(documentSerialized)
-          if (Array.isArray(parsed)) {
-            window.localStorage.setItem(
-              'pak-euro-links-demo-documents-v1',
-              JSON.stringify(
-                parsed.map((document) =>
-                  typeof document === 'object' &&
-                  document !== null &&
-                  (document as { studentId?: unknown }).studentId === studentId
-                    ? { ...document, studentName: values.fullName }
-                    : document,
-                ),
-              ),
-            )
-          }
-        }
-      } catch {
-        setStorageError(
-          'The student name changed, but one or more related records could not be synchronized in browser storage.',
-        )
+        const response = await apiClient.listStudents({
+          page: effectivePage,
+          pageSize: PAGE_SIZE,
+          search: searchQuery.trim() || undefined,
+          status: statusFilter
+            ? studentStatuses.find((status) => status === statusFilter)
+            : undefined,
+          intendedDestination: destinationFilter || undefined,
+          sortBy,
+          sortOrder,
+        })
+        if (!active) return
+        setStudents(response.data.map(mapStudent))
+        setTotal(response.pagination.total)
+        setTotalPages(response.pagination.totalPages)
+      } catch (error) {
+        if (active) setLoadError(getErrorMessage(error))
+      } finally {
+        if (active) setIsLoading(false)
       }
-      dispatchDemoDataUpdated()
+    })
+
+    return () => {
+      active = false
     }
-    setEditingStudentId(null)
-    setIsFormOpen(false)
-    setConfirmation(`${studentId} updated successfully.`)
-  }
+  }, [
+    destinationFilter,
+    effectivePage,
+    refreshKey,
+    searchQuery,
+    sortOption,
+    statusFilter,
+  ])
 
-  function handleDeleteStudent(student: Student) {
-    const confirmed = window.confirm(
-      `Delete ${student.fullName} (${student.id})? This cannot be undone.`,
-    )
-    if (!confirmed) return
+  const selectedStudent = students.find(
+    (student) =>
+      student.id === selectedStudentId || student.backendId === selectedStudentId,
+  )
+  const inProgressCount = useMemo(
+    () => students.filter((student) => student.status === 'In progress').length,
+    [students],
+  )
+  const offersCount = useMemo(
+    () => students.filter((student) => student.status === 'Offer received').length,
+    [students],
+  )
+  const visaApprovedCount = useMemo(
+    () => students.filter((student) => student.status === 'Visa approved').length,
+    [students],
+  )
 
-    persistStudents(students.filter((record) => record.id !== student.id))
-    setSelectedStudentId(null)
-    setConfirmation(`${student.id} was deleted.`)
-  }
+  async function handleSaveStudent(values: StudentFormValues) {
+    setActionError(null)
+    setIsSaving(true)
+    try {
+      if (editingStudentId) {
+        const student = students.find((record) => record.id === editingStudentId)
+        if (!student?.backendId) {
+          throw new Error('The student record has no backend ID and cannot be updated.')
+        }
+        const updated = await apiClient.updateStudent(
+          student.backendId,
+          toMutationPayload(values, true),
+        )
+        setSelectedStudentId(updated.reference)
+        setConfirmation(`${updated.reference} updated successfully.`)
+      } else {
+        const created = await apiClient.createStudent(
+          toMutationPayload(values, false),
+        )
+        setPage(1)
+        setSelectedStudentId(null)
+        setConfirmation(`${created.reference} registered successfully.`)
+      }
 
-  function handleSaveStudent(values: StudentFormValues) {
-    if (editingStudentId) {
-      handleUpdateStudent(editingStudentId, values)
-      return
+      setIsFormOpen(false)
+      setEditingStudentId(null)
+      setRefreshKey((current) => current + 1)
+    } catch (error) {
+      setActionError(getErrorMessage(error))
+    } finally {
+      setIsSaving(false)
     }
-    handleCreateStudent(values)
   }
 
   function getFormValues(student: Student): StudentFormValues {
@@ -270,24 +217,18 @@ function StudentManagement({
     }
   }
 
-  const selectedStudent = students.find(
-    (student) => student.id === selectedStudentId,
-  )
+  function clearFilters() {
+    setDestinationFilter('')
+    setStatusFilter('')
+    onSearchQueryChange('')
+    setPage(1)
+  }
 
   return (
     <div className="student-page">
-      <div className="student-demo-notice">
-        <span className="student-demo-dot" />
-        <span>
-          <strong>Frontend demo data</strong>
-          <span className="student-notice-divider">·</span>
-          Records are fictional and saved only in this browser&apos;s localStorage.
-        </span>
-      </div>
-
-      {storageError && (
+      {actionError && (
         <div className="student-storage-message" role="alert">
-          {storageError}
+          {actionError}
         </div>
       )}
       {confirmation && (
@@ -305,8 +246,8 @@ function StudentManagement({
 
       {selectedStudent ? (
         <StudentProfile
-          onDelete={() => handleDeleteStudent(selectedStudent)}
           onEdit={() => {
+            setActionError(null)
             setEditingStudentId(selectedStudent.id)
             setIsFormOpen(true)
           }}
@@ -324,6 +265,7 @@ function StudentManagement({
             <button
               className="student-primary-button"
               onClick={() => {
+                setActionError(null)
                 setConfirmation('')
                 setEditingStudentId(null)
                 setIsFormOpen(true)
@@ -338,23 +280,23 @@ function StudentManagement({
           <div className="student-summary-row">
             <div className="student-summary-card">
               <span className="summary-label">Total students</span>
-              <strong>{students.length}</strong>
-              <span className="summary-caption">Demo records</span>
+              <strong>{total}</strong>
+              <span className="summary-caption">Backend records</span>
             </div>
             <div className="student-summary-card">
               <span className="summary-label">In progress</span>
-              <strong>{students.filter((student) => student.status === 'In progress').length}</strong>
-              <span className="summary-caption">Currently advising</span>
+              <strong>{inProgressCount}</strong>
+              <span className="summary-caption">On this page</span>
             </div>
             <div className="student-summary-card">
               <span className="summary-label">Offers received</span>
-              <strong>{students.filter((student) => student.status === 'Offer received').length}</strong>
-              <span className="summary-caption">Sample student records</span>
+              <strong>{offersCount}</strong>
+              <span className="summary-caption">On this page</span>
             </div>
             <div className="student-summary-card">
               <span className="summary-label">Visa approved</span>
-              <strong>{students.filter((student) => student.status === 'Visa approved').length}</strong>
-              <span className="summary-caption">Sample student records</span>
+              <strong>{visaApprovedCount}</strong>
+              <span className="summary-caption">On this page</span>
             </div>
           </div>
 
@@ -362,11 +304,7 @@ function StudentManagement({
             <div className="student-list-heading">
               <div>
                 <h2>Student directory</h2>
-                <p>
-                  {filteredStudents.length === students.length
-                    ? `${students.length} student records`
-                    : `${filteredStudents.length} of ${students.length} student records`}
-                </p>
+                <p>{total} student {total === 1 ? 'record' : 'records'}</p>
               </div>
               <span className="student-list-caption">Select a student to open their profile</span>
             </div>
@@ -376,7 +314,10 @@ function StudentManagement({
                 <span>Destination</span>
                 <select
                   aria-label="Filter by destination"
-                  onChange={(event) => setDestinationFilter(event.target.value)}
+                  onChange={(event) => {
+                    setDestinationFilter(event.target.value)
+                    setPage(1)
+                  }}
                   value={destinationFilter}
                 >
                   <option value="">All destinations</option>
@@ -389,7 +330,10 @@ function StudentManagement({
                 <span>Application status</span>
                 <select
                   aria-label="Filter by application status"
-                  onChange={(event) => setStatusFilter(event.target.value)}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value)
+                    setPage(1)
+                  }}
                   value={statusFilter}
                 >
                   <option value="">All statuses</option>
@@ -411,6 +355,7 @@ function StudentManagement({
                       value === 'name-desc'
                     ) {
                       setSortOption(value)
+                      setPage(1)
                     }
                   }}
                   value={sortOption}
@@ -424,11 +369,7 @@ function StudentManagement({
               {(destinationFilter || statusFilter || searchQuery) && (
                 <button
                   className="student-clear-filters"
-                  onClick={() => {
-                    setDestinationFilter('')
-                    setStatusFilter('')
-                    onSearchQueryChange('')
-                  }}
+                  onClick={clearFilters}
                   type="button"
                 >
                   Clear filters
@@ -436,19 +377,63 @@ function StudentManagement({
               )}
             </div>
 
-            <StudentTable
-              onSelectStudent={setSelectedStudentId}
-              students={filteredStudents}
-            />
-            <div className="student-table-footnote">
-              Sample profiles <span>·</span> Registration dates shown in local demo data
-            </div>
+            {isLoading ? (
+              <div className="student-request-state" role="status">
+                Loading student records…
+              </div>
+            ) : loadError ? (
+              <div className="student-request-state student-request-error" role="alert">
+                <p>{loadError}</p>
+                <button
+                  className="student-secondary-button"
+                  onClick={() => setRefreshKey((current) => current + 1)}
+                  type="button"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <>
+                <StudentTable
+                  isFiltered={Boolean(
+                    searchQuery || destinationFilter || statusFilter,
+                  )}
+                  onSelectStudent={setSelectedStudentId}
+                  students={students}
+                />
+                {totalPages > 1 && (
+                  <nav aria-label="Student result pages" className="student-pagination">
+                    <button
+                      className="student-secondary-button"
+                      disabled={effectivePage <= 1}
+                      onClick={() => setPage(effectivePage - 1)}
+                      type="button"
+                    >
+                      Previous
+                    </button>
+                    <span>Page {effectivePage} of {totalPages}</span>
+                    <button
+                      className="student-secondary-button"
+                      disabled={effectivePage >= totalPages}
+                      onClick={() => setPage(effectivePage + 1)}
+                      type="button"
+                    >
+                      Next
+                    </button>
+                  </nav>
+                )}
+                <div className="student-table-footnote">
+                  Showing {students.length} of {total} backend records
+                </div>
+              </>
+            )}
           </section>
         </>
       )}
 
       {isFormOpen && (
         <StudentRegistrationForm
+          error={actionError}
           initialValues={
             editingStudentId
               ? (() => {
@@ -458,6 +443,7 @@ function StudentManagement({
               : undefined
           }
           isEditing={editingStudentId !== null}
+          isSaving={isSaving}
           onCancel={() => setIsFormOpen(false)}
           onSave={handleSaveStudent}
         />
@@ -465,9 +451,8 @@ function StudentManagement({
 
       <footer className="student-page-footer">
         <span>Pak Euro Links Management System</span>
-        <span>Internal use only <span>·</span> Demo environment</span>
+        <span>Internal use only</span>
       </footer>
-
     </div>
   )
 }

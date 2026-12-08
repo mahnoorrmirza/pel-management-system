@@ -1,62 +1,18 @@
-import { formatDate, getInitials } from './studentData'
+import { formatDate, getInitials } from './studentPresentation'
 import { formatSystemDateTime } from '../settings/systemSettingsData'
 import type { Student } from './types'
-import { APPLICATION_STORAGE_KEY, isApplicationRecord, sampleApplications } from '../applications/applicationData'
-import { DOCUMENT_STORAGE_KEY, isDocumentRecord, sampleDocuments } from '../documents/documentData'
-import { TASK_STORAGE_KEY, isTaskStore, sampleTaskStore } from '../tasks/taskData'
-import { LEAD_STORAGE_KEY, isLeadRecord, sampleLeads } from '../leads/leadData'
 
 type StudentProfileProps = {
   student: Student
   onBack: () => void
   onEdit: () => void
-  onDelete: () => void
 }
 
 function formatActivityDate(value: string) {
   return formatSystemDateTime(value)
 }
 
-function StudentProfile({ student, onBack, onEdit, onDelete }: StudentProfileProps) {
-  function readStoredArray<T>(key: string, fallback: T[], validator: (value: unknown) => value is T) {
-    try {
-      const serialized = window.localStorage.getItem(key)
-      if (serialized === null) return fallback
-      const parsed: unknown = JSON.parse(serialized)
-      return Array.isArray(parsed) && parsed.every(validator) ? parsed : fallback
-    } catch {
-      return fallback
-    }
-  }
-
-  const applications = readStoredArray(
-    APPLICATION_STORAGE_KEY,
-    sampleApplications,
-    isApplicationRecord,
-  ).filter((application) => application.studentId === student.id)
-  const documents = readStoredArray(
-    DOCUMENT_STORAGE_KEY,
-    sampleDocuments,
-    isDocumentRecord,
-  ).filter((document) => document.studentId === student.id)
-  let taskStore = sampleTaskStore
-  try {
-    const serialized = window.localStorage.getItem(TASK_STORAGE_KEY)
-    if (serialized !== null) {
-      const parsed: unknown = JSON.parse(serialized)
-      if (isTaskStore(parsed)) taskStore = parsed
-    }
-  } catch {
-    taskStore = sampleTaskStore
-  }
-  const tasks = taskStore.tasks.filter((task) => task.studentId === student.id)
-  const followUps = taskStore.followUps.filter((followUp) => followUp.studentId === student.id)
-  const lead = readStoredArray(LEAD_STORAGE_KEY, sampleLeads, isLeadRecord).find(
-    (record) =>
-      record.id === student.originatingLeadId ||
-      record.conversion?.studentId === student.id,
-  )
-
+function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
   return (
     <section aria-labelledby="student-profile-title" className="student-profile">
       <button className="student-back-button" onClick={onBack} type="button">
@@ -76,7 +32,12 @@ function StudentProfile({ student, onBack, onEdit, onDelete }: StudentProfilePro
           <button className="student-secondary-button" onClick={onEdit} type="button">
             Edit profile
           </button>
-          <button className="student-delete-button" onClick={onDelete} type="button">
+          <button
+            className="student-delete-button"
+            disabled
+            title="Student deletion is not available because the backend has no delete endpoint."
+            type="button"
+          >
             Delete student
           </button>
           <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
@@ -150,30 +111,11 @@ function StudentProfile({ student, onBack, onEdit, onDelete }: StudentProfilePro
         <section className="student-profile-card student-profile-applications">
           <div className="student-card-heading">
             <h2>Application overview</h2>
-            <span>{applications.length} {applications.length === 1 ? 'APPLICATION' : 'APPLICATIONS'}</span>
+            <span>NOT CONNECTED</span>
           </div>
-          {applications.length ? (
-            <div className="student-profile-app-list">
-              {applications.map((application) => (
-                <article className="student-profile-app-item" key={application.id}>
-                  <div className="student-app-document" aria-hidden="true">▤</div>
-                  <div className="student-app-main">
-                    <strong>{application.university}</strong>
-                    <span>{application.program}</span>
-                  </div>
-                  <div className="student-app-meta">
-                    <span>{application.id}</span>
-                    <small>Updated {formatDate(application.updatedAt.slice(0, 10))}</small>
-                  </div>
-                  <span className="student-application-status">{application.status}</span>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="student-profile-empty">
-              No applications are recorded for this sample student yet.
-            </div>
-          )}
+          <div className="student-profile-empty">
+            Application records are not connected to the student API.
+          </div>
         </section>
 
         <section className="student-profile-card">
@@ -189,46 +131,23 @@ function StudentProfile({ student, onBack, onEdit, onDelete }: StudentProfilePro
         <section className="student-profile-card student-profile-applications">
           <div className="student-card-heading">
             <h2>Documents &amp; tasks</h2>
-            <span>{documents.length} DOCUMENTS · {tasks.length} TASKS</span>
+            <span>NOT CONNECTED</span>
           </div>
           <dl className="student-detail-grid">
             <div>
               <dt>Documents</dt>
-              <dd>{documents.map((document) => document.category).join(', ') || 'No documents uploaded'}</dd>
+              <dd>Document records are not connected.</dd>
             </div>
             <div>
               <dt>Tasks</dt>
-              <dd>{tasks.map((task) => `${task.title} (${task.status})`).join(', ') || 'No tasks assigned'}</dd>
+              <dd>Task records are not connected.</dd>
             </div>
             <div className="student-detail-wide">
               <dt>Follow-up history</dt>
-              <dd>
-                {followUps.length
-                  ? `${followUps.length} interaction${followUps.length === 1 ? '' : 's'} · ${followUps[followUps.length - 1]?.notes || ''}`
-                  : 'No follow-ups recorded'}
-              </dd>
+              <dd>Follow-up records are not connected.</dd>
             </div>
           </dl>
         </section>
-
-        {lead && (
-          <section className="student-profile-card">
-            <div className="student-card-heading">
-              <h2>Originating enquiry</h2>
-              <span>CONVERSION RECORD</span>
-            </div>
-            <dl className="student-detail-grid">
-              <div><dt>Lead ID</dt><dd>{lead.id}</dd></div>
-              <div><dt>Lead name</dt><dd>{lead.fullName}</dd></div>
-              {lead.conversion && (
-                <>
-                  <div><dt>Converted by</dt><dd>{lead.conversion.convertedBy}</dd></div>
-                  <div><dt>Converted on</dt><dd>{formatDate(lead.conversion.convertedAt.slice(0, 10))}</dd></div>
-                </>
-              )}
-            </dl>
-          </section>
-        )}
 
         <section className="student-profile-card">
           <div className="student-card-heading">
@@ -249,7 +168,7 @@ function StudentProfile({ student, onBack, onEdit, onDelete }: StudentProfilePro
             </ol>
           ) : (
             <p className="student-profile-note student-profile-note-empty">
-              No activity has been recorded yet.
+              Student activity history is not connected.
             </p>
           )}
         </section>

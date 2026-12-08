@@ -1,3 +1,4 @@
+
 export type StudentStatus =
   | 'New enquiry'
   | 'In progress'
@@ -22,6 +23,7 @@ export type StudentActivity = {
 
 export type Student = {
   id: string
+  backendId?: string
   originatingLeadId?: string
   fullName: string
   email: string
@@ -44,7 +46,7 @@ export type Student = {
 
 export type StudentFormValues = Omit<
   Student,
-  'id' | 'registrationDate' | 'status' | 'applications' | 'activity'
+  'id' | 'backendId' | 'registrationDate' | 'status' | 'applications' | 'activity'
 > & {
   status?: StudentStatus
 }

@@ -1,12 +1,10 @@
 generator client {
-  provider        = "prisma-client"
-  output          = "../src/generated/prisma"
-  previewFeatures = ["postgresqlExtensions"]
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider   = "postgresql"
-  extensions = [citext]
+  provider = "mysql"
 }
 
 enum OrganizationStatus {
@@ -30,13 +28,13 @@ enum StudentStatus {
 }
 
 model Organization {
-  id            String             @id @default(uuid()) @db.Uuid
+  id            String             @id @default(uuid()) @db.Char(36)
   name          String             @db.VarChar(200)
   slug          String             @unique @db.VarChar(100)
   status        OrganizationStatus @default(ACTIVE)
-  deactivatedAt DateTime?          @db.Timestamptz(3)
-  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime           @updatedAt @db.Timestamptz(3)
+  deactivatedAt DateTime?          @db.DateTime(3)
+  createdAt     DateTime           @default(now()) @db.DateTime(3)
+  updatedAt     DateTime           @updatedAt @db.DateTime(3)
 
   users           User[]
   students        Student[]
@@ -49,18 +47,18 @@ model Organization {
 }
 
 model User {
-  id             String     @id @default(uuid()) @db.Uuid
-  organizationId String     @db.Uuid
-  email          String     @db.Citext
+  id             String     @id @default(uuid()) @db.Char(36)
+  organizationId String     @db.Char(36)
+  email          String     @db.VarChar(254)
   passwordHash   String     @db.VarChar(255)
   firstName      String     @db.VarChar(100)
   lastName       String     @db.VarChar(100)
   phone          String?    @db.VarChar(40)
   status         UserStatus @default(INVITED)
-  deactivatedAt  DateTime?  @db.Timestamptz(3)
-  lastLoginAt    DateTime?  @db.Timestamptz(3)
-  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+  deactivatedAt  DateTime?  @db.DateTime(3)
+  lastLoginAt    DateTime?  @db.DateTime(3)
+  createdAt      DateTime   @default(now()) @db.DateTime(3)
+  updatedAt      DateTime   @updatedAt @db.DateTime(3)
 
   organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   userRoles        UserRole[]
@@ -75,11 +73,11 @@ model User {
 }
 
 model Student {
-  id                    String        @id @default(uuid()) @db.Uuid
-  organizationId        String        @db.Uuid
+  id                    String        @id @default(uuid()) @db.Char(36)
+  organizationId        String        @db.Char(36)
   reference             String        @db.VarChar(32)
   fullName              String        @db.VarChar(200)
-  email                 String        @db.Citext
+  email                 String        @db.VarChar(254)
   phone                 String        @db.VarChar(40)
   dateOfBirth           DateTime      @db.Date
   city                  String        @db.VarChar(120)
@@ -89,11 +87,11 @@ model Student {
   intendedDestination   String        @db.VarChar(120)
   intendedDegree        String        @db.VarChar(120)
   preferredSubject      String        @db.VarChar(200)
-  assignedEmployeeId    String?       @db.Uuid
+  assignedEmployeeId    String?       @db.Char(36)
   status                StudentStatus @default(NEW_ENQUIRY)
   notes                 String?       @db.Text
-  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+  createdAt             DateTime      @default(now()) @db.DateTime(3)
+  updatedAt             DateTime      @updatedAt @db.DateTime(3)
 
   organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   assignedEmployee User?                   @relation("StudentAssignee", fields: [assignedEmployeeId, organizationId], references: [id, organizationId], onDelete: Restrict)
@@ -109,16 +107,16 @@ model Student {
 }
 
 model StudentAcademicRecord {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid
-  studentId      String    @db.Uuid
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
+  studentId      String    @db.Char(36)
   qualification  String    @db.VarChar(250)
   institution    String?   @db.VarChar(250)
   fieldOfStudy   String?   @db.VarChar(200)
   result         String    @db.VarChar(100)
   completedAt    DateTime? @db.Date
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @db.DateTime(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   student      Student      @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Cascade)
@@ -127,15 +125,15 @@ model StudentAcademicRecord {
 }
 
 model Role {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
   name           String    @db.VarChar(100)
   key            String    @db.VarChar(100)
   description    String?   @db.VarChar(500)
   isSystem       Boolean   @default(false)
-  deactivatedAt  DateTime? @db.Timestamptz(3)
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  deactivatedAt  DateTime? @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @db.DateTime(3)
 
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   userRoles       UserRole[]
@@ -147,22 +145,22 @@ model Role {
 }
 
 model Permission {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
   key         String   @unique @db.VarChar(150)
   name        String   @db.VarChar(150)
   description String?  @db.VarChar(500)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
 
   rolePermissions RolePermission[]
 }
 
 model UserRole {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid
-  userId         String   @db.Uuid
-  roleId         String   @db.Uuid
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  userId         String   @db.Char(36)
+  roleId         String   @db.Char(36)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
 
   user User @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
   role Role @relation(fields: [roleId, organizationId], references: [id, organizationId], onDelete: Cascade)
@@ -173,10 +171,10 @@ model UserRole {
 }
 
 model RolePermission {
-  id           String   @id @default(uuid()) @db.Uuid
-  roleId       String   @db.Uuid
-  permissionId String   @db.Uuid
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  id           String   @id @default(uuid()) @db.Char(36)
+  roleId       String   @db.Char(36)
+  permissionId String   @db.Char(36)
+  createdAt    DateTime @default(now()) @db.DateTime(3)
 
   role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
@@ -186,16 +184,16 @@ model RolePermission {
 }
 
 model AuditLog {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid
-  actorUserId    String?  @db.Uuid
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  actorUserId    String?  @db.Char(36)
   action         String   @db.VarChar(100)
   entityType     String   @db.VarChar(100)
   entityId       String?  @db.VarChar(100)
-  metadata       Json?    @db.JsonB
+  metadata       Json?
   ipAddress      String?  @db.VarChar(45)
   userAgent      String?  @db.VarChar(500)
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   actor        User?        @relation("AuditActor", fields: [actorUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
@@ -206,12 +204,12 @@ model AuditLog {
 }
 
 model AuthSession {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid
-  userId         String    @db.Uuid
-  expiresAt      DateTime  @db.Timestamptz(3)
-  revokedAt      DateTime? @db.Timestamptz(3)
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
+  userId         String    @db.Char(36)
+  expiresAt      DateTime  @db.DateTime(3)
+  revokedAt      DateTime? @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)

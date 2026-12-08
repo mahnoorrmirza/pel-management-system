@@ -85,10 +85,10 @@ test("student creation generates a serialized organization-unique reference and 
   } = {};
   const year = new Date().getUTCFullYear();
   const transaction = {
-    $executeRaw: async (query: TemplateStringsArray, ...values: unknown[]) => {
+    $queryRaw: async (query: TemplateStringsArray, ...values: unknown[]) => {
       calls.lockQuery = query.join("$parameter");
       calls.lockValues = values;
-      return 1;
+      return [{ id: organizationId }];
     },
     user: {
       findFirst: async ({ where }: { where: unknown }) => {
@@ -167,7 +167,7 @@ test("student creation generates a serialized organization-unique reference and 
     }),
   );
 
-  assert.match(calls.lockQuery ?? "", /pg_advisory_xact_lock/);
+  assert.match(calls.lockQuery ?? "", /FOR UPDATE/);
   assert.deepEqual(calls.lockValues, [organizationId]);
   assert.match(
     calls.studentData?.reference as string,
@@ -245,7 +245,7 @@ test("student creation maps database reference conflicts to a conflict response"
     },
   );
   const transaction = {
-    $executeRaw: async () => 1,
+    $queryRaw: async () => [{ id: organizationId }],
     student: {
       findMany: async () => [],
       create: async () => {

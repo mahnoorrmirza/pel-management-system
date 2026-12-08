@@ -7,7 +7,7 @@ import {
 } from "../src/prisma/prisma.service";
 import { PrismaModule } from "../src/prisma/prisma.module";
 
-const TEST_DATABASE_URL = "postgresql://test:test@localhost:5432/test";
+const TEST_DATABASE_URL = "mysql://test:test@localhost:3306/test";
 
 async function withEnvironment<T>(
   values: Record<string, string | undefined>,
@@ -90,4 +90,16 @@ test("Prisma client configuration requires DATABASE_URL", () => {
       /DATABASE_URL must be configured/,
     );
   });
+});
+
+test("Prisma client configuration rejects PostgreSQL URLs", () => {
+  return withEnvironment(
+    { DATABASE_URL: "postgresql://test:test@localhost:5432/test" },
+    () => {
+      assert.throws(
+        () => createPrismaClientOptions(),
+        /DATABASE_URL must use the mysql:\/\/ scheme/,
+      );
+    },
+  );
 });

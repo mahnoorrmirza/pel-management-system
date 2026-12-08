@@ -95,24 +95,24 @@ export class StudentsService {
     const search = query.search?.trim();
     if (search) {
       where.OR = [
-        { reference: { contains: search, mode: "insensitive" } },
-        { fullName: { contains: search, mode: "insensitive" } },
-        { email: { contains: search, mode: "insensitive" } },
-        { phone: { contains: search, mode: "insensitive" } },
-        { city: { contains: search, mode: "insensitive" } },
-        { educationLevel: { contains: search, mode: "insensitive" } },
-        { previousQualification: { contains: search, mode: "insensitive" } },
-        { academicScore: { contains: search, mode: "insensitive" } },
-        { intendedDestination: { contains: search, mode: "insensitive" } },
-        { intendedDegree: { contains: search, mode: "insensitive" } },
-        { preferredSubject: { contains: search, mode: "insensitive" } },
+        { reference: { contains: search } },
+        { fullName: { contains: search } },
+        { email: { contains: search } },
+        { phone: { contains: search } },
+        { city: { contains: search } },
+        { educationLevel: { contains: search } },
+        { previousQualification: { contains: search } },
+        { academicScore: { contains: search } },
+        { intendedDestination: { contains: search } },
+        { intendedDegree: { contains: search } },
+        { preferredSubject: { contains: search } },
         {
           academicHistory: {
             some: {
               OR: [
-                { qualification: { contains: search, mode: "insensitive" } },
-                { institution: { contains: search, mode: "insensitive" } },
-                { fieldOfStudy: { contains: search, mode: "insensitive" } },
+                { qualification: { contains: search } },
+                { institution: { contains: search } },
+                { fieldOfStudy: { contains: search } },
               ],
             },
           },
@@ -392,12 +392,15 @@ export class StudentsService {
     transaction: Prisma.TransactionClient,
     organizationId: string,
   ): Promise<string> {
-    await transaction.$executeRaw`
-      SELECT pg_advisory_xact_lock(
-        hashtext(${organizationId}),
-        hashtext('student-reference')
-      )
+    const organizations = await transaction.$queryRaw<{ id: string }[]>`
+      SELECT id
+      FROM Organization
+      WHERE id = ${organizationId}
+      FOR UPDATE
     `;
+    if (organizations.length === 0) {
+      throw new NotFoundException("Organization not found");
+    }
 
     const year = new Date().getUTCFullYear();
     const prefix = `PEL-${year}-`;

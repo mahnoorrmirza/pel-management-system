@@ -17,7 +17,7 @@ const environmentSchema = Joi.object({
     .uri({ scheme: ["http", "https"] })
     .required(),
   DATABASE_URL: Joi.string()
-    .uri({ scheme: ["postgres", "postgresql"] })
+    .uri({ scheme: ["mysql"] })
     .required(),
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
@@ -37,12 +37,12 @@ function validateEnvironment(
 
   if (value.NODE_ENV === "production") {
     const databaseUrl = new URL(value.DATABASE_URL as string);
-    const sslMode = databaseUrl.searchParams.get("sslmode");
+    const sslAccept = databaseUrl.searchParams.get("sslaccept");
     const frontendOrigin = new URL(value.FRONTEND_ORIGIN as string);
 
-    if (!["require", "verify-ca", "verify-full"].includes(sslMode ?? "")) {
+    if (sslAccept !== "strict") {
       throw new Error(
-        "Invalid environment configuration: production DATABASE_URL must set sslmode=require, verify-ca, or verify-full",
+        "Invalid environment configuration: production DATABASE_URL must set sslaccept=strict",
       );
     }
 

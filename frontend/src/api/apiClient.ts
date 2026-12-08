@@ -34,6 +34,86 @@ export interface LoginResponse {
   user: AuthenticatedUser
 }
 
+export type StudentStatus =
+  | 'New enquiry'
+  | 'In progress'
+  | 'Offer received'
+  | 'Visa approved'
+  | 'On hold'
+
+export interface StudentApiRecord {
+  id: string
+  reference: string
+  fullName: string
+  email: string
+  phone: string
+  dateOfBirth: string
+  city: string
+  educationLevel: string
+  previousQualification: string
+  academicScore: string
+  intendedDestination: string
+  intendedDegree: string
+  preferredSubject: string
+  assignedEmployeeId: string | null
+  assignedEmployee: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  } | null
+  status: StudentStatus
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+  academicHistory: {
+    id: string
+    qualification: string
+    institution: string | null
+    fieldOfStudy: string | null
+    result: string
+    completedAt: string | null
+    createdAt: string
+    updatedAt: string
+  }[]
+}
+
+export interface StudentListQuery {
+  page: number
+  pageSize: number
+  search?: string
+  status?: StudentStatus
+  intendedDestination?: string
+  sortBy: 'createdAt' | 'fullName'
+  sortOrder: 'asc' | 'desc'
+}
+
+export interface StudentListResponse {
+  data: StudentApiRecord[]
+  pagination: {
+    page: number
+    pageSize: number
+    total: number
+    totalPages: number
+  }
+}
+
+export interface StudentMutationPayload {
+  fullName: string
+  email: string
+  phone: string
+  dateOfBirth: string
+  city: string
+  educationLevel: string
+  previousQualification: string
+  academicScore: string
+  intendedDestination: string
+  intendedDegree: string
+  preferredSubject: string
+  notes?: string
+  status?: StudentStatus
+}
+
 export type ApiErrorKind =
   | 'configuration'
   | 'http'
@@ -145,6 +225,83 @@ function isDashboardSummary(value: unknown): value is DashboardSummary {
       value.recentActivity.status === 'not_authorized') &&
     Array.isArray(value.recentActivity.activities) &&
     value.recentActivity.activities.every(isDashboardActivity)
+  )
+}
+
+const studentStatusValues: StudentStatus[] = [
+  'New enquiry',
+  'In progress',
+  'Offer received',
+  'Visa approved',
+  'On hold',
+]
+
+function isStudentApiRecord(value: unknown): value is StudentApiRecord {
+  if (!isRecord(value)) return false
+  const assignedEmployee = value.assignedEmployee
+  const validAssignee =
+    assignedEmployee === null ||
+    (isRecord(assignedEmployee) &&
+      typeof assignedEmployee.id === 'string' &&
+      typeof assignedEmployee.firstName === 'string' &&
+      typeof assignedEmployee.lastName === 'string' &&
+      typeof assignedEmployee.email === 'string')
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.reference === 'string' &&
+    typeof value.fullName === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.phone === 'string' &&
+    typeof value.dateOfBirth === 'string' &&
+    typeof value.city === 'string' &&
+    typeof value.educationLevel === 'string' &&
+    typeof value.previousQualification === 'string' &&
+    typeof value.academicScore === 'string' &&
+    typeof value.intendedDestination === 'string' &&
+    typeof value.intendedDegree === 'string' &&
+    typeof value.preferredSubject === 'string' &&
+    (typeof value.assignedEmployeeId === 'string' ||
+      value.assignedEmployeeId === null) &&
+    validAssignee &&
+    typeof value.status === 'string' &&
+    studentStatusValues.includes(value.status as StudentStatus) &&
+    (typeof value.notes === 'string' || value.notes === null) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    Array.isArray(value.academicHistory) &&
+    value.academicHistory.every(
+      (record) =>
+        isRecord(record) &&
+        typeof record.id === 'string' &&
+        typeof record.qualification === 'string' &&
+        (typeof record.institution === 'string' ||
+          record.institution === null) &&
+        (typeof record.fieldOfStudy === 'string' ||
+          record.fieldOfStudy === null) &&
+        typeof record.result === 'string' &&
+        (typeof record.completedAt === 'string' ||
+          record.completedAt === null) &&
+        typeof record.createdAt === 'string' &&
+        typeof record.updatedAt === 'string',
+    )
+  )
+}
+
+function isStudentListResponse(value: unknown): value is StudentListResponse {
+  if (!isRecord(value) || !isRecord(value.pagination)) return false
+  const { page, pageSize, total, totalPages } = value.pagination
+  return (
+    Array.isArray(value.data) &&
+    value.data.every(isStudentApiRecord) &&
+    Number.isInteger(page) &&
+    Number(page) > 0 &&
+    Number.isInteger(pageSize) &&
+    Number(pageSize) > 0 &&
+    Number.isInteger(total) &&
+    Number(total) >= 0 &&
+    Number.isInteger(totalPages) &&
+    Number(totalPages) >= 0
   )
 }
 
@@ -380,6 +537,62 @@ export function createApiClient({
         )
       }
       return summary
+    },
+
+    async listStudents(query: StudentListQuery): Promise<StudentListResponse> {
+      const params = new URLSearchParams({
+        page: String(query.page),
+        pageSize: String(query.pageSize),
+        sortBy: query.sortBy,
+        sortOrder: query.sortOrder,
+      })
+      if (query.search) params.set('search', query.search)
+      if (query.status) params.set('status', query.status)
+      if (query.intendedDestination) {
+        params.set('intendedDestination', query.intendedDestination)
+      }
+
+      const response = await request<unknown>(`students?${params.toString()}`)
+      if (!isStudentListResponse(response)) {
+        throw new ApiError(
+          'The server returned an invalid student list.',
+          'invalid-response',
+        )
+      }
+      return response
+    },
+
+    async createStudent(
+      payload: StudentMutationPayload,
+    ): Promise<StudentApiRecord> {
+      const response = await request<unknown>('students', {
+        method: 'POST',
+        body: payload,
+      })
+      if (!isStudentApiRecord(response)) {
+        throw new ApiError(
+          'The server returned an invalid student record.',
+          'invalid-response',
+        )
+      }
+      return response
+    },
+
+    async updateStudent(
+      studentId: string,
+      payload: StudentMutationPayload,
+    ): Promise<StudentApiRecord> {
+      const response = await request<unknown>(
+        `students/${encodeURIComponent(studentId)}`,
+        { method: 'PATCH', body: payload },
+      )
+      if (!isStudentApiRecord(response)) {
+        throw new ApiError(
+          'The server returned an invalid student record.',
+          'invalid-response',
+        )
+      }
+      return response
     },
 
     async logout(): Promise<void> {

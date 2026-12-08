@@ -1,14 +1,14 @@
 # Pak Euro Links Backend
 
-NestJS REST API foundation for the existing React frontend. The backend uses PostgreSQL through Prisma and is intentionally separate from the frontend.
+NestJS REST API foundation for the existing React frontend. The backend uses MySQL/MariaDB through Prisma and is intentionally separate from the frontend.
 
 ## Requirements
 
 - Node.js `^20.19.0`, `^22.12.0`, or `>=24.0.0` and npm
-- A running PostgreSQL instance
+- A running MySQL or MariaDB instance
 - Docker is optional; the application does not depend on it
 
-PostgreSQL is required for runtime and bootstrap operations. Docker is optional; the project does not silently substitute SQLite.
+MySQL/MariaDB is required for runtime and bootstrap operations. Docker is optional; the project does not silently substitute another database.
 
 ## Local setup
 
@@ -20,7 +20,7 @@ From this directory:
    npm install
    ```
 
-2. Copy `.env.development.example` to `.env.development`, set your PostgreSQL URL, and generate a private JWT key. Do not commit environment files:
+2. Create an ignored `.env.development` file with `DATABASE_URL` set to a local MySQL/MariaDB URL and `JWT_ACCESS_SECRET` set to a private key. Do not commit environment files. Generate a key with:
 
    ```powershell
    node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
@@ -35,7 +35,7 @@ From this directory:
    npm run prisma:validate
    ```
 
-4. Review and apply the checked-in development migrations:
+4. Review and apply the checked-in MySQL migrations:
 
    ```powershell
    npm run prisma:migrate
@@ -49,7 +49,7 @@ From this directory:
 
 ### Provision the first administrator
 
-The bootstrap command is CLI-only, not an HTTP endpoint. Make sure PostgreSQL is running and migrations are applied. From an interactive terminal, run:
+The bootstrap command is CLI-only, not an HTTP endpoint. Make sure MySQL/MariaDB is running and migrations are applied. From an interactive terminal, run:
 
 ```powershell
 npm run bootstrap:admin
@@ -65,7 +65,7 @@ npx dotenv run -f .env.development,.env.bootstrap -- tsx src/bootstrap/bootstrap
 
 The first run creates or verifies the organization, creates an active administrator with an Argon2id password hash, creates the organization-local `admin` role, ensures the `employees.view`, `employees.manage`, `students.view`, and `students.manage` permissions and assignments, and writes an audit event. Passwords and hashes are never output. Re-running with matching organization and account details/password is a no-op and never changes the existing password. If the configured email already belongs to an account with different credentials, name, or status, the transaction aborts without changing that account. Password changes require a separate, explicitly authorized reset process.
 
-The operation is transactionally serialized per organization and relies on existing uniqueness constraints. It does not create seed users or public registration. Protect the terminal and environment variables; environment-provided passwords may be visible to process inspection depending on how they are set.
+The operation relies on database transactions and uniqueness constraints, retrying up to three times when a concurrent bootstrap wins a unique-key race. It does not create seed users or public registration. Protect the terminal and environment variables; environment-provided passwords may be visible to process inspection depending on how they are set.
 
 ### Diagnose an administrator login (temporary local CLI)
 
@@ -97,7 +97,7 @@ This utility is temporary. After diagnosis, remove `src/diagnostics/admin-login-
 
 ### Recover the existing administrator account (local CLI)
 
-Use this only when authorized to administer the local PostgreSQL database. The command operates only on the existing administrator account(s) in the `pak-euro-links` organization. It does not create an account, change roles or account status, send email, or expose an HTTP endpoint.
+Use this only when authorized to administer the local MySQL/MariaDB database. The command operates only on the existing administrator account(s) in the `pak-euro-links` organization. It does not create an account, change roles or account status, send email, or expose an HTTP endpoint.
 
 From an interactive terminal in the backend directory, run:
 
@@ -114,16 +114,20 @@ The API listens on port `3000` by default. The existing Vite origin `http://loca
 - Health check: `http://localhost:3000/api/v1/health`
 - Swagger UI: `http://localhost:3000/api/v1/docs`
 
-The health endpoint performs `SELECT 1` against PostgreSQL. It returns HTTP 503 when database connectivity cannot be established; a successful API startup alone does not mean the database is connected.
+The health endpoint performs `SELECT 1` against MySQL/MariaDB. It returns HTTP 503 when database connectivity cannot be established; a successful API startup alone does not mean the database is connected.
 
 ## Development and production configuration
 
-- Development: copy `.env.development.example` to `.env.development`. The `start:dev` script sets `NODE_ENV=development`.
-- Production: provide `NODE_ENV=production`, `PORT`, `FRONTEND_ORIGIN`, `DATABASE_URL`, and `JWT_ACCESS_SECRET` through the deployment platform's environment/secret manager. `.env.production.example` is a template only. Production validation requires an HTTPS frontend origin and PostgreSQL `sslmode=require`, `verify-ca`, or `verify-full`.
+- Development: set `DATABASE_URL` in the ignored `.env.development` file to a local MySQL/MariaDB database. The `start:dev` script sets `NODE_ENV=development`.
+- Production: provide `NODE_ENV=production`, `PORT`, `FRONTEND_ORIGIN`, `DATABASE_URL`, and `JWT_ACCESS_SECRET` through the deployment platform's environment/secret manager. Production validation requires an HTTPS frontend origin and MySQL TLS with `sslaccept=strict`.
 - `JWT_ACCESS_TTL_SECONDS` defaults to 900 seconds and is restricted to 60–3600 seconds.
 - Local Prisma development migration and validation commands load `.env.development`. Production migration deployment reads `DATABASE_URL` directly from the process environment and does not require `.env.production`.
 
-Never put real database credentials in source control. Use a least-privilege PostgreSQL account and TLS for remote database connections.
+Never put real database credentials in source control. Use a least-privilege MySQL/MariaDB account and TLS for remote database connections. Percent-encode reserved characters in credentials embedded in `DATABASE_URL`.
+
+### PostgreSQL development data
+
+The existing PostgreSQL migrations under `prisma/migrations/` are retained as historical files and are not used by the MySQL Prisma configuration. The active MySQL migration history is under `prisma/migrations-mysql/`. Changing the provider does not migrate, delete, or connect to the existing PostgreSQL database. The current backend and generated Prisma Client require a MySQL/MariaDB `DATABASE_URL`; local development must use a separate MySQL/MariaDB database. Do not point the MySQL build at the existing PostgreSQL URL. To continue operating against PostgreSQL, use the pre-change code/schema in a separate checkout.
 
 ### Deployment commands
 
@@ -145,7 +149,7 @@ npm ci
 npm run build
 ```
 
-`npm run build` first runs Prisma Client generation and then NestJS compilation. Prisma Client generation does not connect to PostgreSQL and does not require a database URL.
+`npm run build` first runs Prisma Client generation and then NestJS compilation. Prisma Client generation does not connect to a database.
 
 **Release/migration step** (run from `backend/`):
 
@@ -153,7 +157,7 @@ npm run build
 npm run prisma:deploy
 ```
 
-Inject `DATABASE_URL` into this release process. The command applies checked-in migrations only; review them and rehearse against a disposable database before production. Run this as a controlled release step with a migration-capable database role, not on every application startup.
+Inject `DATABASE_URL` into this release process. The command applies the checked-in MySQL migrations only; review them and rehearse against a disposable MySQL/MariaDB database before production. Run this as a controlled release step with a migration-capable database role, not on every application startup.
 
 **Application start** (run from `backend/`):
 
@@ -170,8 +174,8 @@ Also inject `PORT`, `FRONTEND_ORIGIN` (the exact HTTPS frontend origin), `DATABA
 | `npm run build` | Compile the NestJS application |
 | `npm test` | Run unit tests without a database |
 | `npm run prisma:generate` | Generate Prisma Client without connecting to the database |
-| `npm run prisma:validate` | Validate the PostgreSQL schema |
-| `npm run prisma:migrate -- --name <name>` | Create/apply a development migration |
+| `npm run prisma:validate` | Validate the MySQL schema |
+| `npm run prisma:migrate -- --name <name>` | Create/apply a MySQL development migration |
 | `npm run prisma:deploy` | Apply committed migrations in production |
 | `npm run start:prod` | Run the compiled application in production mode |
 
@@ -203,7 +207,7 @@ Login JSON:
 }
 ```
 
-Send the returned `accessToken` as `Authorization: Bearer <token>`. Logout revokes its server-side session immediately. Protected requests re-check session, user, and organization status in PostgreSQL. Profile and employee responses never include the password hash.
+Send the returned `accessToken` as `Authorization: Bearer <token>`. Logout revokes its server-side session immediately. Protected requests re-check session, user, and organization status in the database. Profile and employee responses never include the password hash.
 
 Employee creation accepts `email`, `password` (at least 12 characters), `firstName`, and `lastName`; `phone` and organization-local `roleIds` are optional. New accounts start as `INVITED` and cannot log in until activated by an authorized employee. Status updates accept only `ACTIVE` or `DEACTIVATED`. Deactivation revokes all of the employee's sessions. An employee cannot deactivate their own account.
 
@@ -226,7 +230,7 @@ The current frontend student form has city but no nationality or street-address 
 
 Apply the additive student migration after reviewing its SQL:
 
-For development, review the checked-in migration and run:
+For development, review the MySQL baseline and run:
 
 ```powershell
 npm run prisma:migrate
@@ -238,7 +242,7 @@ For production, apply reviewed migrations using:
 npm run prisma:deploy
 ```
 
-The checked-in migration creates student and academic-history tables, foreign keys and indexes without changing existing student/business records. It adds `students.view` and `students.manage` permission records and assigns them to existing organization-scoped `admin` roles. Other roles must be granted these permissions through the existing role/permission administration process before they can use the corresponding endpoints. The API implementation and Prisma client can be built before migration, but the student routes require the migration to have been applied.
+The MySQL baseline creates the current schema, including student and academic-history tables, foreign keys, and indexes, in a new empty database. It does not import or alter PostgreSQL records. The initial administrator bootstrap creates the required employee and student permissions and assigns them to the new organization administrator. Other roles must be granted permissions through the existing role/permission administration process before they can use the corresponding endpoints.
 
 ### Security behavior
 
@@ -256,9 +260,9 @@ There is deliberately no public registration endpoint or seeded administrator. U
 
 ## Database foundation
 
-The schema contains organizations, users, roles, permissions, role assignments, role-permission assignments, audit logs, revocable authentication sessions, students, and student academic records. User and student email use PostgreSQL `citext`; user email is unique per organization. User records store a `passwordHash` only.
+The schema contains organizations, users, roles, permissions, role assignments, role-permission assignments, audit logs, revocable authentication sessions, students, and student academic records. Tables use `utf8mb4` and `utf8mb4_unicode_ci`; email values are normalized to lowercase by the API and user email is unique per organization. User records store a `passwordHash` only.
 
-The authentication session migration is additive. Inspect the SQL under `prisma/migrations` before applying it to any other database; use `npm run prisma:deploy` for reviewed migrations in production.
+The MySQL migration history is under `prisma/migrations-mysql/`. The PostgreSQL migration history under `prisma/migrations/` is retained but is not selected by `prisma.config.ts`.
 
 There are no fake employee accounts or localStorage migrations. Do not store plaintext passwords. Leads, applications, and documents remain future work.
 
@@ -266,6 +270,6 @@ There are no fake employee accounts or localStorage migrations. Do not store pla
 
 - CORS allows only the configured frontend origin.
 - Helmet security headers and a global validation pipe are enabled.
-- Production environment validation requires HTTPS and PostgreSQL TLS.
+- Production environment validation requires HTTPS and MySQL TLS with `sslaccept=strict`.
 - Exception responses use a consistent JSON shape and avoid returning unknown internal error details.
 - Authentication, employee-account, and foundational student endpoints are implemented. Leads, applications, and document APIs remain future work. Complete security review, operational backup/monitoring setup, and the initial administrator provisioning procedure before production use.
