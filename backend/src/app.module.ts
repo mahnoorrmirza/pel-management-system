@@ -6,6 +6,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { EmployeesModule } from "./employees/employees.module";
 import { StudentsModule } from "./students/students.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
 
 const environmentSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -67,6 +68,7 @@ function validateEnvironment(
     AuthModule,
     EmployeesModule,
     StudentsModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}

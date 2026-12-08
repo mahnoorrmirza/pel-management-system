@@ -1,3 +1,9 @@
+import type {
+  DashboardActivity,
+  DashboardMetric,
+  DashboardSummary,
+} from '../data/dashboardData'
+
 export interface AuthenticatedRole {
   id: string
   key: string
@@ -94,6 +100,51 @@ function isAuthenticatedUser(value: unknown): value is AuthenticatedUser {
     ) &&
     Array.isArray(value.permissions) &&
     value.permissions.every((permission) => typeof permission === 'string')
+  )
+}
+
+function isDashboardMetric(value: unknown): value is DashboardMetric {
+  return (
+    isRecord(value) &&
+    (value.status === 'available' ||
+      value.status === 'not_connected' ||
+      value.status === 'not_authorized') &&
+    (value.status === 'available'
+      ? typeof value.value === 'number' &&
+        Number.isSafeInteger(value.value) &&
+        value.value >= 0
+      : value.value === null)
+  )
+}
+
+function isDashboardActivity(value: unknown): value is DashboardActivity {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.person === 'string' &&
+    typeof value.action === 'string' &&
+    typeof value.subject === 'string' &&
+    typeof value.occurredAt === 'string' &&
+    Number.isFinite(Date.parse(value.occurredAt)) &&
+    (value.tone === 'blue' || value.tone === 'green')
+  )
+}
+
+function isDashboardSummary(value: unknown): value is DashboardSummary {
+  return (
+    isRecord(value) &&
+    isRecord(value.metrics) &&
+    isDashboardMetric(value.metrics.totalStudents) &&
+    isDashboardMetric(value.metrics.activeApplications) &&
+    isDashboardMetric(value.metrics.newEnquiries) &&
+    isDashboardMetric(value.metrics.visaApproved) &&
+    isRecord(value.applicationOverview) &&
+    value.applicationOverview.status === 'not_connected' &&
+    isRecord(value.recentActivity) &&
+    (value.recentActivity.status === 'available' ||
+      value.recentActivity.status === 'not_authorized') &&
+    Array.isArray(value.recentActivity.activities) &&
+    value.recentActivity.activities.every(isDashboardActivity)
   )
 }
 
@@ -318,6 +369,17 @@ export function createApiClient({
         )
       }
       return user
+    },
+
+    async getDashboardSummary(): Promise<DashboardSummary> {
+      const summary = await request<unknown>('dashboard/summary')
+      if (!isDashboardSummary(summary)) {
+        throw new ApiError(
+          'The server returned an invalid dashboard summary.',
+          'invalid-response',
+        )
+      }
+      return summary
     },
 
     async logout(): Promise<void> {

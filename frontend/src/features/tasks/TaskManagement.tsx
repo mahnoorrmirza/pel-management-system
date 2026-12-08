@@ -28,7 +28,6 @@ import {
   currentDemoEmployee,
   getLocalDateTime,
   getTaskDateTime,
-  getTaskReminderCount,
   isFollowUpReminder,
   isTaskOverdue,
   isTaskStore,
@@ -54,7 +53,6 @@ import './Tasks.css'
 type TaskManagementProps = {
   searchQuery: string
   onSearchQueryChange: (value: string) => void
-  onReminderCountChange: (count: number) => void
   recordToOpen?: { id: string; token: number } | null
 }
 
@@ -176,7 +174,6 @@ function isActive(task: TaskRecord) {
 function TaskManagement({
   searchQuery,
   onSearchQueryChange,
-  onReminderCountChange,
   recordToOpen,
 }: TaskManagementProps) {
   const [loadedStore] = useState(loadTaskStore)
@@ -245,10 +242,6 @@ function TaskManagement({
   const upcomingFollowUps = followUpReminders.filter(
     (followUp) => new Date(followUp.nextFollowUpAt).getTime() >= now.getTime(),
   )
-
-  useEffect(() => {
-    onReminderCountChange(getTaskReminderCount(store, now))
-  }, [now, onReminderCountChange, store])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)

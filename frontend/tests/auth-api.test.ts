@@ -96,6 +96,50 @@ test('me sends the bearer token and returns the authenticated user', async () =>
   assert.equal(authorization, 'Bearer session-token')
 })
 
+test('dashboard summary uses the authenticated endpoint and validates the response', async () => {
+  const { storage } = createMemoryStorage('session-token')
+  let requestUrl = ''
+  let authorization = ''
+  const summary = {
+    metrics: {
+      totalStudents: { status: 'available', value: 7 },
+      activeApplications: { status: 'not_connected', value: null },
+      newEnquiries: { status: 'available', value: 2 },
+      visaApproved: { status: 'available', value: 1 },
+    },
+    applicationOverview: { status: 'not_connected' },
+    recentActivity: { status: 'available', activities: [] },
+  }
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: storage,
+    fetcher: async (input, init) => {
+      requestUrl = String(input)
+      authorization = new Headers(init?.headers).get('Authorization') ?? ''
+      return jsonResponse(summary)
+    },
+  })
+
+  assert.deepEqual(await client.getDashboardSummary(), summary)
+  assert.equal(requestUrl, 'https://api.example.test/api/v1/dashboard/summary')
+  assert.equal(authorization, 'Bearer session-token')
+})
+
+test('dashboard summary rejects malformed backend data', async () => {
+  const { storage } = createMemoryStorage('session-token')
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: storage,
+    fetcher: async () => jsonResponse({ metrics: {} }),
+  })
+
+  await assert.rejects(client.getDashboardSummary(), (error: unknown) => {
+    assert.ok(error instanceof ApiError)
+    assert.equal(error.kind, 'invalid-response')
+    return true
+  })
+})
+
 test('an authenticated 401 clears the session and notifies the auth provider', async () => {
   const { storage, getToken } = createMemoryStorage('expired-token')
   let unauthorizedCalls = 0

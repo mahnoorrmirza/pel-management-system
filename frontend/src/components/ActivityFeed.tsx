@@ -1,12 +1,41 @@
-import type { Activity } from '../data/dashboardData'
+import type { DashboardActivity } from '../data/dashboardData'
 
 type ActivityFeedProps = {
-  activities: Activity[]
+  activities: DashboardActivity[]
+  status: 'available' | 'not_authorized'
   onViewReports: () => void
   onViewTasks: () => void
 }
 
-function ActivityFeed({ activities, onViewReports, onViewTasks }: ActivityFeedProps) {
+function formatRelativeTime(value: string): string {
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return 'Time unavailable'
+
+  const seconds = Math.round((timestamp - Date.now()) / 1000)
+  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  if (Math.abs(seconds) < 60) return formatter.format(seconds, 'second')
+  const minutes = Math.round(seconds / 60)
+  if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (Math.abs(hours) < 24) return formatter.format(hours, 'hour')
+  return formatter.format(Math.round(hours / 24), 'day')
+}
+
+function getInitials(person: string): string {
+  return person
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
+function ActivityFeed({
+  activities,
+  status,
+  onViewReports,
+  onViewTasks,
+}: ActivityFeedProps) {
   return (
     <section aria-labelledby="activity-title" className="panel activity-panel">
       <div className="panel-heading">
@@ -20,20 +49,26 @@ function ActivityFeed({ activities, onViewReports, onViewTasks }: ActivityFeedPr
       </div>
 
       <div className="activity-list">
-        {activities.map((activity) => (
-          <article className="activity-item" key={`${activity.initials}-${activity.time}`}>
-            <span className={`activity-avatar avatar-${activity.tone}`}>
-              {activity.initials}
-            </span>
-            <div className="activity-description">
-              <p>
-                <strong>{activity.person}</strong> {activity.action}{' '}
-                <b>{activity.subject}</b>
-              </p>
-              <span>{activity.time}</span>
-            </div>
-          </article>
-        ))}
+        {status === 'not_authorized' ? (
+          <p className="panel-empty-state">Your account cannot view recent activity.</p>
+        ) : activities.length === 0 ? (
+          <p className="panel-empty-state">No recent activity has been recorded.</p>
+        ) : (
+          activities.map((activity) => (
+            <article className="activity-item" key={activity.id}>
+              <span className={`activity-avatar avatar-${activity.tone}`}>
+                {getInitials(activity.person)}
+              </span>
+              <div className="activity-description">
+                <p>
+                  <strong>{activity.person}</strong> {activity.action}{' '}
+                  <b>{activity.subject}</b>
+                </p>
+                <span>{formatRelativeTime(activity.occurredAt)}</span>
+              </div>
+            </article>
+          ))
+        )}
       </div>
       <button className="activity-all-button" onClick={onViewTasks} type="button">
         View tasks & follow-ups <span aria-hidden="true">→</span>

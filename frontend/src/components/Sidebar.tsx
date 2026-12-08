@@ -17,7 +17,6 @@ type SidebarProps = {
   isOpen: boolean
   companyName: string
   companyLogoDataUrl: string | null
-  taskReminderCount?: number
   onClose: () => void
   onNavigate: (page: string) => void
 }
@@ -27,7 +26,6 @@ function Sidebar({
   isOpen,
   companyName,
   companyLogoDataUrl,
-  taskReminderCount = 0,
   onClose,
   onNavigate,
 }: SidebarProps) {
@@ -70,14 +68,6 @@ function Sidebar({
           >
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
-            {item.label === 'Tasks & Follow-ups' && taskReminderCount > 0 && (
-              <span
-                aria-label={`${taskReminderCount} task reminders`}
-                className="nav-count"
-              >
-                {taskReminderCount}
-              </span>
-            )}
           </button>
         ))}
       </nav>

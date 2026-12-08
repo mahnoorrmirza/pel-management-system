@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import type { AuthenticatedUser } from './api/apiClient'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { apiClient, ApiError, type AuthenticatedUser } from './api/apiClient'
 import { useAuth } from './auth/AuthContext'
 import LoginPage from './auth/LoginPage'
 import ActivityFeed from './components/ActivityFeed'
@@ -16,19 +16,147 @@ const SettingsManagement = lazy(
   () => import('./features/settings/SettingsManagement'),
 )
 import {
-  DEMO_DATA_UPDATED_EVENT,
   getInitialHomePage,
   getSystemSettings,
   SETTINGS_UPDATED_EVENT,
 } from './features/settings/systemSettingsData'
 import StudentManagement from './features/students/StudentManagement'
 import TaskManagement from './features/tasks/TaskManagement'
-import { getInitialTaskReminderCount } from './features/tasks/taskData'
 import type { SearchPage } from './features/global-search/globalSearchData'
-import {
-  loadDashboardData,
+import type {
+  DashboardMetric,
+  DashboardSummary,
+  Statistic,
 } from './data/dashboardData'
 import './App.css'
+
+type DashboardLoadState =
+  | { status: 'loading' }
+  | { status: 'ready'; summary: DashboardSummary }
+  | { status: 'error'; message: string }
+
+function toStatistic(
+  label: string,
+  icon: Statistic['icon'],
+  metric: DashboardMetric,
+  connectedNote: string,
+  unavailableNote: string,
+): Statistic {
+  return {
+    label,
+    icon,
+    availability:
+      metric.status === 'available'
+        ? 'available'
+        : metric.status === 'not_connected'
+          ? 'not-connected'
+          : 'no-access',
+    value:
+      metric.status === 'available'
+        ? String(metric.value)
+        : metric.status === 'not_connected'
+          ? 'Not connected'
+          : 'No access',
+    note:
+      metric.status === 'available'
+        ? connectedNote
+        : metric.status === 'not_connected'
+          ? unavailableNote
+          : 'Your account does not have permission to view this metric.',
+  }
+}
+
+function DashboardHome({
+  summary,
+  onViewReports,
+  onViewTasks,
+}: {
+  summary: DashboardSummary
+  onViewReports: () => void
+  onViewTasks: () => void
+}) {
+  const statistics = [
+    toStatistic(
+      'Total Students',
+      'students',
+      summary.metrics.totalStudents,
+      'Students in your organization',
+      'Student data is not connected.',
+    ),
+    toStatistic(
+      'Active Applications',
+      'applications',
+      summary.metrics.activeApplications,
+      'Applications currently in progress',
+      'Application data is not connected.',
+    ),
+    toStatistic(
+      'New Enquiries',
+      'enquiries',
+      summary.metrics.newEnquiries,
+      'Student records marked New enquiry',
+      'Student enquiry data is not connected.',
+    ),
+    toStatistic(
+      'Visa Approved',
+      'visa',
+      summary.metrics.visaApproved,
+      'Student records marked Visa approved',
+      'Student visa data is not connected.',
+    ),
+  ]
+
+  return (
+    <>
+      <section aria-labelledby="page-title" className="welcome-row">
+        <div>
+          <p className="eyebrow">OVERVIEW</p>
+          <h1 id="page-title">Dashboard</h1>
+          <p className="welcome-copy">
+            Current organization records and connected system activity.
+          </p>
+        </div>
+        <div className="date-chip">
+          <span className="calendar-mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <rect x="3" y="5" width="14" height="12" rx="2" />
+              <path d="M6.5 3v4M13.5 3v4M3 8.5h14" />
+            </svg>
+          </span>
+          <span>
+            {new Intl.DateTimeFormat(undefined, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            }).format(new Date())}
+          </span>
+        </div>
+      </section>
+
+      <section aria-label="Key statistics" className="stats-grid">
+        {statistics.map((statistic) => (
+          <StatCard key={statistic.label} statistic={statistic} />
+        ))}
+      </section>
+
+      <section className="insights-grid">
+        <ApplicationOverview />
+        <ActivityFeed
+          activities={summary.recentActivity.activities}
+          status={summary.recentActivity.status}
+          onViewReports={onViewReports}
+          onViewTasks={onViewTasks}
+        />
+      </section>
+
+      <footer className="dashboard-footer">
+        <span>Pak Euro Links Management System</span>
+        <span>Internal use only</span>
+      </footer>
+    </>
+  )
+}
 
 function DashboardApp({
   user,
@@ -41,53 +169,46 @@ function DashboardApp({
   const [systemSettings, setSystemSettings] = useState(getSystemSettings)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [taskReminderCount, setTaskReminderCount] = useState(getInitialTaskReminderCount)
   const [recordToOpen, setRecordToOpen] = useState<{
     page: SearchPage
     id: string
     token: number
   } | null>(null)
-  const [dashboardData, setDashboardData] = useState(loadDashboardData)
+  const [dashboardState, setDashboardState] = useState<DashboardLoadState>({
+    status: 'loading',
+  })
 
-  const refreshDashboardData = useCallback(() => {
-    setDashboardData(loadDashboardData())
+  const refreshDashboardData = useCallback(async () => {
+    setDashboardState({ status: 'loading' })
+    try {
+      const summary = await apiClient.getDashboardSummary()
+      setDashboardState({ status: 'ready', summary })
+    } catch (error) {
+      setDashboardState({
+        status: 'error',
+        message:
+          error instanceof ApiError
+            ? error.message
+            : 'Dashboard data could not be loaded. Please try again.',
+      })
+    }
   }, [])
 
   useEffect(() => {
-    const refreshSettings = () => setSystemSettings(getSystemSettings())
-    const refreshDemoData = () => {
-      setTaskReminderCount(getInitialTaskReminderCount())
-      setDashboardData(loadDashboardData())
+    if (activePage === 'Dashboard') {
+      void Promise.resolve().then(refreshDashboardData)
     }
+  }, [activePage, refreshDashboardData])
+
+  useEffect(() => {
+    const refreshSettings = () => setSystemSettings(getSystemSettings())
     window.addEventListener(SETTINGS_UPDATED_EVENT, refreshSettings)
     window.addEventListener('storage', refreshSettings)
-    window.addEventListener(DEMO_DATA_UPDATED_EVENT, refreshDemoData)
     return () => {
       window.removeEventListener(SETTINGS_UPDATED_EVENT, refreshSettings)
       window.removeEventListener('storage', refreshSettings)
-      window.removeEventListener(DEMO_DATA_UPDATED_EVENT, refreshDemoData)
     }
   }, [])
-
-  const filteredApplications = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return dashboardData.applications
-
-    return dashboardData.applications.filter((application) =>
-      [
-        application.student,
-        application.reference,
-        application.destination,
-        application.program,
-        application.status,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(query),
-    )
-  }, [dashboardData.applications, search])
-
-  const dashboardStatistics = dashboardData.statistics
 
   return (
     <div className="app-shell">
@@ -96,7 +217,6 @@ function DashboardApp({
         isOpen={sidebarOpen}
         companyName={systemSettings.general.companyName}
         companyLogoDataUrl={systemSettings.general.logoDataUrl}
-        taskReminderCount={taskReminderCount}
         onClose={() => setSidebarOpen(false)}
         onNavigate={(page) => {
           setActivePage(page)
@@ -155,7 +275,6 @@ function DashboardApp({
           ) : activePage === 'Leads & Enquiries' ? (
             <LeadsEnquiries
               key={recordToOpen?.page === 'Leads & Enquiries' ? recordToOpen.token : 'leads'}
-              onNewLeadCountChange={refreshDashboardData}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Leads & Enquiries' ? recordToOpen : null}
@@ -170,7 +289,6 @@ function DashboardApp({
           ) : activePage === 'Tasks & Follow-ups' ? (
             <TaskManagement
               key={recordToOpen?.page === 'Tasks & Follow-ups' ? recordToOpen.token : 'tasks'}
-              onReminderCountChange={setTaskReminderCount}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Tasks & Follow-ups' ? recordToOpen : null}
@@ -190,60 +308,21 @@ function DashboardApp({
             </Suspense>
           ) : (
             <>
-              <div className="demo-notice">
-                <span className="demo-dot" />
-                <span>
-                  <strong>Sample dashboard</strong>
-                  <span className="notice-divider">·</span>
-                  All figures and records shown are fictional demo data.
-                </span>
-              </div>
-
-              <section aria-labelledby="page-title" className="welcome-row">
-                <div>
-                  <p className="eyebrow">OVERVIEW</p>
-                  <h1 id="page-title">{activePage}</h1>
-                  <p className="welcome-copy">
-                    Here&apos;s what&apos;s happening across your student journey today.
-                  </p>
-                </div>
-                <div className="date-chip">
-                  <span className="calendar-mark" aria-hidden="true">
-                    <svg viewBox="0 0 20 20">
-                      <rect x="3" y="5" width="14" height="12" rx="2" />
-                      <path d="M6.5 3v4M13.5 3v4M3 8.5h14" />
-                    </svg>
-                  </span>
-                  <span>Thursday, 19 November 2026</span>
-                </div>
-              </section>
-
-              <section aria-label="Key statistics" className="stats-grid">
-                {dashboardStatistics.map((statistic) => (
-                  <StatCard
-                    key={statistic.label}
-                    statistic={statistic}
-                    onClick={() => {
-                      if (statistic.icon === 'students') setActivePage('Students')
-                      if (statistic.icon === 'applications') setActivePage('Applications')
-                      if (statistic.icon === 'enquiries') setActivePage('Leads & Enquiries')
-                      if (statistic.icon === 'visa') setActivePage('Students')
-                      setSearch('')
-                    }}
-                  />
-                ))}
-              </section>
-
-              <section className="insights-grid">
-                <ApplicationOverview
-                  applications={filteredApplications}
-                  onViewAll={() => {
-                    setActivePage('Applications')
-                    setSearch('')
-                  }}
-                />
-                <ActivityFeed
-                  activities={dashboardData.activities}
+              {dashboardState.status === 'loading' ? (
+                <section aria-live="polite" className="dashboard-state">
+                  Loading dashboard data…
+                </section>
+              ) : dashboardState.status === 'error' ? (
+                <section aria-labelledby="dashboard-error-title" className="dashboard-state">
+                  <h1 id="dashboard-error-title">Dashboard unavailable</h1>
+                  <p role="alert">{dashboardState.message}</p>
+                  <button onClick={() => void refreshDashboardData()} type="button">
+                    Try again
+                  </button>
+                </section>
+              ) : (
+                <DashboardHome
+                  summary={dashboardState.summary}
                   onViewReports={() => {
                     setActivePage('Reports')
                     setSearch('')
@@ -253,12 +332,7 @@ function DashboardApp({
                     setSearch('')
                   }}
                 />
-              </section>
-
-              <footer className="dashboard-footer">
-                <span>{systemSettings.general.companyName} Management System</span>
-                <span>Internal use only <span className="footer-separator">·</span> Demo environment</span>
-              </footer>
+              )}
             </>
           )}
         </main>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import FollowUpForm from './FollowUpForm'
 import LeadForm from './LeadForm'
 import LeadProfile from './LeadProfile'
@@ -34,7 +34,6 @@ import './LeadsEnquiries.css'
 type LeadsEnquiriesProps = {
   searchQuery: string
   onSearchQueryChange: (value: string) => void
-  onNewLeadCountChange: (count: number) => void
   recordToOpen?: { id: string; token: number } | null
 }
 
@@ -116,7 +115,6 @@ function normalizePhone(phone: string) {
 function LeadsEnquiries({
   searchQuery,
   onSearchQueryChange,
-  onNewLeadCountChange,
   recordToOpen,
 }: LeadsEnquiriesProps) {
   const [loaded] = useState(loadDemoLeads)
@@ -138,10 +136,6 @@ function LeadsEnquiries({
   const { countries } = getSystemSettings().configuration
   const leadStatuses = getLeadStatuses()
   const leadSources = getLeadSources()
-
-  useEffect(() => {
-    onNewLeadCountChange(leads.filter((lead) => lead.status === 'New').length)
-  }, [leads, onNewLeadCountChange])
 
   const filteredLeads = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
