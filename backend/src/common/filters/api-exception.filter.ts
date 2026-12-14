@@ -25,16 +25,27 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const message = this.getMessage(responseBody, statusCode);
 
     if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const prismaError =
+        typeof exception === "object" &&
+        exception !== null &&
+        "code" in exception &&
+        typeof exception.code === "string"
+          ? exception.code
+          : undefined;
       this.logger.error(
         JSON.stringify({
           statusCode,
           method: request.method,
           path: request.originalUrl,
+          errorName:
+            exception instanceof Error ? exception.name : "UnknownError",
+          errorCode: prismaError,
           message:
             exception instanceof Error
               ? exception.message
               : "Unhandled exception",
         }),
+        exception instanceof Error ? exception.stack : undefined,
       );
     }
 

@@ -33,6 +33,7 @@ async function createHarness(
   options?: {
     organization?: typeof activeOrganization | null;
     account?: typeof activeAccount | null;
+    transactionError?: Error & { code?: string };
   },
   password = "correct-horse-battery",
 ) {
@@ -91,8 +92,12 @@ async function createHarness(
         },
       ],
     },
-    $transaction: async (callback: (tx: typeof transaction) => unknown) =>
-      callback(transaction),
+    $transaction: async (callback: (tx: typeof transaction) => unknown) => {
+      if (options?.transactionError) {
+        throw options.transactionError;
+      }
+      return callback(transaction);
+    },
   } as unknown as PrismaService;
   const jwtService = {
     signAsync: async (payload: unknown, options: Record<string, unknown>) => {
@@ -168,6 +173,26 @@ test("login accepts an Argon2id password hash created by the bootstrap hash util
 
   assert.equal(result.user.id, userId);
   assert.equal(result.accessToken, "signed-access-token");
+});
+
+test("login preserves unexpected database transaction failures for server logging", async () => {
+  const transactionError = Object.assign(
+    new Error("Missing authentication table"),
+    { code: "P2021" },
+  );
+  const { service } = await createHarness({
+    account: activeAccount,
+    transactionError,
+  });
+
+  await assert.rejects(
+    service.login({
+      organizationSlug: "pak-euro-links",
+      email: "employee@example.com",
+      password: "correct-horse-battery",
+    }),
+    (error: unknown) => error === transactionError,
+  );
 });
 
 test("login DTO normalizes organization slug and email the same way as bootstrap", () => {

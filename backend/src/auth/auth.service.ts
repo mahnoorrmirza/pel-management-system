@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -15,6 +15,7 @@ const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly dummyPasswordHash = hashPassword(
     randomBytes(32).toString("base64url"),
   );
@@ -31,104 +32,136 @@ export class AuthService {
     expiresIn: number;
     user: Omit<AuthenticatedUser, "sessionId">;
   }> {
-    const organization = await this.prisma.organization.findUnique({
-      where: { slug: dto.organizationSlug },
-      select: { id: true, status: true, deactivatedAt: true },
-    });
-    const account = organization
-      ? await this.prisma.user.findFirst({
-          where: {
-            organizationId: organization.id,
-            email: dto.email,
-          },
-          select: {
-            id: true,
-            organizationId: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-            phone: true,
-            passwordHash: true,
-            status: true,
-            deactivatedAt: true,
-          },
-        })
-      : null;
-
-    if (!account) {
-      await verifyPassword(await this.dummyPasswordHash, dto.password);
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
-    }
-    if (!organization) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
-    }
-
-    const passwordMatches = await verifyPassword(
-      account.passwordHash,
-      dto.password,
-    );
-    if (
-      !passwordMatches ||
-      account.status !== UserStatus.ACTIVE ||
-      account.deactivatedAt !== null ||
-      organization.status !== OrganizationStatus.ACTIVE ||
-      organization.deactivatedAt !== null
-    ) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
-    }
-
-    const expiresIn = this.config.getOrThrow<number>("JWT_ACCESS_TTL_SECONDS");
-    const sessionId = randomUUID();
-    const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + expiresIn * 1000);
-    const payload: AccessTokenPayload = {
-      sub: account.id,
-      organizationId: account.organizationId,
-      jti: sessionId,
-    };
-    const accessToken = await this.jwtService.signAsync(payload, {
-      expiresIn,
-      issuer: "pak-euro-links-api",
-      audience: "pak-euro-links-client",
-      algorithm: "HS256",
-    });
-
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.authSession.create({
-        data: {
-          id: sessionId,
-          organizationId: account.organizationId,
-          userId: account.id,
-          expiresAt,
-        },
+    let stage = "organization_lookup";
+    try {
+      const organization = await this.prisma.organization.findUnique({
+        where: { slug: dto.organizationSlug },
+        select: { id: true, status: true, deactivatedAt: true },
       });
-      await transaction.user.update({
-        where: {
-          id_organizationId: {
-            id: account.id,
+      stage = "account_lookup";
+      const account = organization
+        ? await this.prisma.user.findFirst({
+            where: {
+              organizationId: organization.id,
+              email: dto.email,
+            },
+            select: {
+              id: true,
+              organizationId: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              phone: true,
+              passwordHash: true,
+              status: true,
+              deactivatedAt: true,
+            },
+          })
+        : null;
+
+      if (!account) {
+        await verifyPassword(await this.dummyPasswordHash, dto.password);
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (!organization) {
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+
+      stage = "password_verification";
+      const passwordMatches = await verifyPassword(
+        account.passwordHash,
+        dto.password,
+      );
+      if (
+        !passwordMatches ||
+        account.status !== UserStatus.ACTIVE ||
+        account.deactivatedAt !== null ||
+        organization.status !== OrganizationStatus.ACTIVE ||
+        organization.deactivatedAt !== null
+      ) {
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+
+      stage = "jwt_sign";
+      const expiresIn = this.config.getOrThrow<number>(
+        "JWT_ACCESS_TTL_SECONDS",
+      );
+      const sessionId = randomUUID();
+      const issuedAt = new Date();
+      const expiresAt = new Date(issuedAt.getTime() + expiresIn * 1000);
+      const payload: AccessTokenPayload = {
+        sub: account.id,
+        organizationId: account.organizationId,
+        jti: sessionId,
+      };
+      const accessToken = await this.jwtService.signAsync(payload, {
+        expiresIn,
+        issuer: "pak-euro-links-api",
+        audience: "pak-euro-links-client",
+        algorithm: "HS256",
+      });
+
+      stage = "session_transaction";
+      await this.prisma.$transaction(async (transaction) => {
+        await transaction.authSession.create({
+          data: {
+            id: sessionId,
             organizationId: account.organizationId,
+            userId: account.id,
+            expiresAt,
           },
-        },
-        data: { lastLoginAt: issuedAt },
+        });
+        await transaction.user.update({
+          where: {
+            id_organizationId: {
+              id: account.id,
+              organizationId: account.organizationId,
+            },
+          },
+          data: { lastLoginAt: issuedAt },
+        });
+        await transaction.auditLog.create({
+          data: {
+            organizationId: account.organizationId,
+            actorUserId: account.id,
+            action: "auth.login",
+            entityType: "User",
+            entityId: account.id,
+          },
+        });
       });
-      await transaction.auditLog.create({
-        data: {
-          organizationId: account.organizationId,
-          actorUserId: account.id,
-          action: "auth.login",
-          entityType: "User",
-          entityId: account.id,
-        },
-      });
-    });
 
-    const user = await this.loadAuthenticatedUser(account);
-    return {
-      accessToken,
-      tokenType: "Bearer",
-      expiresIn,
-      user,
-    };
+      stage = "authenticated_profile_lookup";
+      const user = await this.loadAuthenticatedUser(account);
+      return {
+        accessToken,
+        tokenType: "Bearer",
+        expiresIn,
+        user,
+      };
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      const prismaError =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        typeof error.code === "string"
+          ? error.code
+          : undefined;
+      this.logger.error(
+        JSON.stringify({
+          event: "auth.login.failed",
+          stage,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorCode: prismaError,
+          message:
+            error instanceof Error ? error.message : "Unhandled exception",
+        }),
+      );
+      throw error;
+    }
   }
 
   async logout(user: AuthenticatedUser): Promise<{ success: true }> {
