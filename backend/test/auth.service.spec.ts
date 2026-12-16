@@ -31,8 +31,22 @@ const activeAccount = {
 
 async function createHarness(
   options?: {
-    organization?: typeof activeOrganization | null;
-    account?: typeof activeAccount | null;
+    organization?: {
+      id: string;
+      status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+      deactivatedAt: Date | null;
+    } | null;
+    account?: {
+      id: string;
+      organizationId: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      phone: string | null;
+      passwordHash: string;
+      status: "INVITED" | "ACTIVE" | "DEACTIVATED";
+      deactivatedAt: Date | null;
+    } | null;
     transactionError?: Error & { code?: string };
   },
   password = "correct-horse-battery",
@@ -49,6 +63,7 @@ async function createHarness(
   let createdSession: unknown;
   let signedPayload: unknown;
   let signedOptions: Record<string, unknown> | undefined;
+  const loginDenialLogs: string[] = [];
   const transaction = {
     authSession: {
       create: async ({ data }: { data: unknown }) => {
@@ -111,10 +126,19 @@ async function createHarness(
       name === "JWT_ACCESS_TTL_SECONDS" ? 900 : undefined,
   };
 
+  const service = new AuthService(prisma, jwtService as never, config as never);
+  Object.defineProperty(service, "logger", {
+    value: {
+      warn: (message: string) => loginDenialLogs.push(message),
+      error: () => undefined,
+    },
+  });
+
   return {
-    service: new AuthService(prisma, jwtService as never, config as never),
+    service,
     calls,
     passwordHash,
+    loginDenialLogs,
     getCreatedSession: () => createdSession,
     getSignedPayload: () => signedPayload,
     getSignedOptions: () => signedOptions,
@@ -272,6 +296,157 @@ test("login rejects an inactive organization without disclosing its state", asyn
       error instanceof UnauthorizedException &&
       error.message === "Invalid email or password",
   );
+});
+
+test("login logs expected denial reasons without credential or identity data", async () => {
+  const cases = [
+    {
+      name: "organization missing",
+      options: { organization: null },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "organization_lookup",
+        reason: "organization_not_found",
+      },
+    },
+    {
+      name: "account missing",
+      options: { account: null },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "account_lookup",
+        reason: "account_not_found",
+      },
+    },
+    {
+      name: "password mismatch",
+      options: { account: activeAccount },
+      password: "wrong-password",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "password_mismatch",
+      },
+    },
+    {
+      name: "account inactive",
+      options: { account: { ...activeAccount, status: "INVITED" as const } },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "account_inactive",
+      },
+    },
+    {
+      name: "account deactivated",
+      options: {
+        account: {
+          ...activeAccount,
+          status: "DEACTIVATED" as const,
+        },
+      },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "account_deactivated",
+      },
+    },
+    {
+      name: "soft-deactivated account",
+      options: {
+        account: {
+          ...activeAccount,
+          deactivatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        },
+      },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "account_deactivated",
+      },
+    },
+    {
+      name: "organization inactive",
+      options: {
+        organization: { ...activeOrganization, status: "SUSPENDED" as const },
+        account: activeAccount,
+      },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "organization_inactive",
+      },
+    },
+    {
+      name: "organization deactivated",
+      options: {
+        organization: {
+          ...activeOrganization,
+          status: "DEACTIVATED" as const,
+        },
+        account: activeAccount,
+      },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "organization_deactivated",
+      },
+    },
+    {
+      name: "soft-deactivated organization",
+      options: {
+        organization: {
+          ...activeOrganization,
+          deactivatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        },
+        account: activeAccount,
+      },
+      password: "correct-horse-battery",
+      expected: {
+        event: "auth.login.denied",
+        stage: "credential_validation",
+        reason: "organization_deactivated",
+      },
+    },
+  ];
+
+  for (const testCase of cases) {
+    const harness = await createHarness(testCase.options);
+    await assert.rejects(
+      harness.service.login({
+        organizationSlug: "pak-euro-links",
+        email: "private-person@example.com",
+        password: testCase.password,
+      }),
+      (error: unknown) =>
+        error instanceof UnauthorizedException &&
+        error.message === "Invalid email or password",
+      testCase.name,
+    );
+
+    assert.deepEqual(
+      harness.loginDenialLogs.map((entry) => JSON.parse(entry)),
+      [testCase.expected],
+      testCase.name,
+    );
+    assert.equal(
+      harness.loginDenialLogs.join("").includes("private-person@example.com"),
+      false,
+      testCase.name,
+    );
+    assert.equal(
+      harness.loginDenialLogs.join("").includes(testCase.password),
+      false,
+      testCase.name,
+    );
+  }
 });
 
 test("logout revokes only the authenticated user's current session", async () => {

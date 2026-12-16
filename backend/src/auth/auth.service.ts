@@ -38,47 +38,73 @@ export class AuthService {
         where: { slug: dto.organizationSlug },
         select: { id: true, status: true, deactivatedAt: true },
       });
+      if (!organization) {
+        await verifyPassword(await this.dummyPasswordHash, dto.password);
+        this.logLoginDenial("organization_not_found", "organization_lookup");
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+
       stage = "account_lookup";
-      const account = organization
-        ? await this.prisma.user.findFirst({
-            where: {
-              organizationId: organization.id,
-              email: dto.email,
-            },
-            select: {
-              id: true,
-              organizationId: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-              phone: true,
-              passwordHash: true,
-              status: true,
-              deactivatedAt: true,
-            },
-          })
-        : null;
+      const account = await this.prisma.user.findFirst({
+        where: {
+          organizationId: organization.id,
+          email: dto.email,
+        },
+        select: {
+          id: true,
+          organizationId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          passwordHash: true,
+          status: true,
+          deactivatedAt: true,
+        },
+      });
 
       if (!account) {
         await verifyPassword(await this.dummyPasswordHash, dto.password);
-        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
-      }
-      if (!organization) {
+        this.logLoginDenial("account_not_found", "account_lookup");
         throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
       }
 
-      stage = "password_verification";
+      stage = "credential_validation";
       const passwordMatches = await verifyPassword(
         account.passwordHash,
         dto.password,
       );
-      if (
-        !passwordMatches ||
-        account.status !== UserStatus.ACTIVE ||
-        account.deactivatedAt !== null ||
-        organization.status !== OrganizationStatus.ACTIVE ||
-        organization.deactivatedAt !== null
-      ) {
+      if (!passwordMatches) {
+        this.logLoginDenial("password_mismatch", "credential_validation");
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (account.status !== UserStatus.ACTIVE) {
+        this.logLoginDenial(
+          account.status === UserStatus.DEACTIVATED
+            ? "account_deactivated"
+            : "account_inactive",
+          "credential_validation",
+        );
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (account.deactivatedAt !== null) {
+        this.logLoginDenial("account_deactivated", "credential_validation");
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (organization.status !== OrganizationStatus.ACTIVE) {
+        this.logLoginDenial(
+          organization.status === OrganizationStatus.DEACTIVATED
+            ? "organization_deactivated"
+            : "organization_inactive",
+          "credential_validation",
+        );
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (organization.deactivatedAt !== null) {
+        this.logLoginDenial(
+          "organization_deactivated",
+          "credential_validation",
+        );
         throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
       }
 
@@ -193,6 +219,19 @@ export class AuthService {
   profile(user: AuthenticatedUser): Omit<AuthenticatedUser, "sessionId"> {
     const { sessionId: _sessionId, ...profile } = user;
     return profile;
+  }
+
+  private logLoginDenial(
+    reason: string,
+    stage: "organization_lookup" | "account_lookup" | "credential_validation",
+  ): void {
+    this.logger.warn(
+      JSON.stringify({
+        event: "auth.login.denied",
+        stage,
+        reason,
+      }),
+    );
   }
 
   private async loadAuthenticatedUser(
