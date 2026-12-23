@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
@@ -16,7 +17,10 @@ import {
 } from "@nestjs/swagger";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
+import { AllowPasswordChangePending } from "./decorators/allow-password-change-pending.decorator";
 import { CurrentUser } from "./decorators/current-user.decorator";
+import { ActivateAccountDto } from "./dto/activate-account.dto";
+import { ChangePasswordDto } from "./dto/change-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { AuthenticationGuard } from "./guards/authentication.guard";
 import { AuthenticatedUser } from "./interfaces/authenticated-user.interface";
@@ -39,9 +43,51 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post("activate")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Activate an invited account or finalize first-time login by replacing the temporary password",
+  })
+  @ApiOkResponse({
+    description: "Account activated and access token issued.",
+  })
+  @ApiBadRequestResponse({
+    description: "New password does not meet requirements.",
+  })
+  @ApiUnauthorizedResponse({
+    description: "Invalid credentials or account is not eligible.",
+  })
+  activateAccount(@Body() dto: ActivateAccountDto) {
+    return this.authService.activateAccount(dto);
+  }
+
+  @Post("change-password")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthenticationGuard)
+  @AllowPasswordChangePending()
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Change the authenticated employee's password",
+  })
+  @ApiOkResponse({ description: "Password changed successfully." })
+  @ApiBadRequestResponse({
+    description: "New password does not meet requirements.",
+  })
+  @ApiUnauthorizedResponse({ description: "Current password is incorrect." })
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user, dto);
+  }
+
   @Post("logout")
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthenticationGuard)
+  @AllowPasswordChangePending()
   @ApiBearerAuth()
   @ApiOperation({ summary: "Revoke the current access-token session" })
   @ApiOkResponse({ description: "Current access token has been revoked." })
@@ -51,6 +97,7 @@ export class AuthController {
 
   @Get("me")
   @UseGuards(AuthenticationGuard)
+  @AllowPasswordChangePending()
   @ApiBearerAuth()
   @ApiOperation({ summary: "Retrieve the authenticated employee profile" })
   @ApiOkResponse({ description: "Authenticated employee profile." })

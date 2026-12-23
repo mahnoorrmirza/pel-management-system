@@ -1,9 +1,16 @@
-import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { randomBytes, randomUUID } from "node:crypto";
 import { OrganizationStatus, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { ActivateAccountDto } from "./dto/activate-account.dto";
+import { ChangePasswordDto } from "./dto/change-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { hashPassword, verifyPassword } from "./password-hasher";
 import {
@@ -57,6 +64,8 @@ export class AuthService {
           firstName: true,
           lastName: true,
           phone: true,
+          managerId: true,
+          mustChangePassword: true,
           passwordHash: true,
           status: true,
           deactivatedAt: true,
@@ -221,6 +230,210 @@ export class AuthService {
     return profile;
   }
 
+  async activateAccount(dto: ActivateAccountDto): Promise<{
+    accessToken: string;
+    tokenType: "Bearer";
+    expiresIn: number;
+    user: Omit<AuthenticatedUser, "sessionId">;
+  }> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { slug: dto.organizationSlug },
+      select: { id: true, status: true, deactivatedAt: true },
+    });
+    if (
+      !organization ||
+      organization.status !== OrganizationStatus.ACTIVE ||
+      organization.deactivatedAt !== null
+    ) {
+      await verifyPassword(await this.dummyPasswordHash, dto.temporaryPassword);
+      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+    }
+
+    const account = await this.prisma.user.findFirst({
+      where: {
+        organizationId: organization.id,
+        email: dto.email,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        managerId: true,
+        mustChangePassword: true,
+        passwordHash: true,
+        status: true,
+        deactivatedAt: true,
+      },
+    });
+    if (!account) {
+      await verifyPassword(await this.dummyPasswordHash, dto.temporaryPassword);
+      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+    }
+
+    const passwordMatches = await verifyPassword(
+      account.passwordHash,
+      dto.temporaryPassword,
+    );
+    if (
+      !passwordMatches ||
+      account.deactivatedAt !== null ||
+      account.status === UserStatus.DEACTIVATED ||
+      (account.status !== UserStatus.INVITED && !account.mustChangePassword)
+    ) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+    }
+
+    if (dto.newPassword === dto.temporaryPassword) {
+      throw new BadRequestException(
+        "New password must differ from the temporary password",
+      );
+    }
+
+    const newPasswordHash = await hashPassword(dto.newPassword);
+    const expiresIn = this.config.getOrThrow<number>(
+      "JWT_ACCESS_TTL_SECONDS",
+    );
+    const sessionId = randomUUID();
+    const issuedAt = new Date();
+    const expiresAt = new Date(issuedAt.getTime() + expiresIn * 1000);
+    const payload: AccessTokenPayload = {
+      sub: account.id,
+      organizationId: account.organizationId,
+      jti: sessionId,
+    };
+    const accessToken = await this.jwtService.signAsync(payload, {
+      expiresIn,
+      issuer: "pak-euro-links-api",
+      audience: "pak-euro-links-client",
+      algorithm: "HS256",
+    });
+
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: {
+          id_organizationId: {
+            id: account.id,
+            organizationId: account.organizationId,
+          },
+        },
+        data: {
+          passwordHash: newPasswordHash,
+          status: UserStatus.ACTIVE,
+          mustChangePassword: false,
+          lastLoginAt: issuedAt,
+        },
+      });
+      await transaction.authSession.updateMany({
+        where: {
+          userId: account.id,
+          organizationId: account.organizationId,
+          revokedAt: null,
+        },
+        data: { revokedAt: issuedAt },
+      });
+      await transaction.authSession.create({
+        data: {
+          id: sessionId,
+          organizationId: account.organizationId,
+          userId: account.id,
+          expiresAt,
+        },
+      });
+      await transaction.auditLog.create({
+        data: {
+          organizationId: account.organizationId,
+          actorUserId: account.id,
+          action: "auth.account_activated",
+          entityType: "User",
+          entityId: account.id,
+        },
+      });
+    });
+
+    const user = await this.loadAuthenticatedUser({
+      ...account,
+      mustChangePassword: false,
+    });
+    return {
+      accessToken,
+      tokenType: "Bearer",
+      expiresIn,
+      user,
+    };
+  }
+
+  async changePassword(
+    actor: AuthenticatedUser,
+    dto: ChangePasswordDto,
+  ): Promise<{ success: true }> {
+    const account = await this.prisma.user.findFirst({
+      where: {
+        id: actor.id,
+        organizationId: actor.organizationId,
+        status: UserStatus.ACTIVE,
+        deactivatedAt: null,
+      },
+      select: { id: true, passwordHash: true },
+    });
+    if (!account) {
+      throw new UnauthorizedException("Unauthorized");
+    }
+
+    const currentMatches = await verifyPassword(
+      account.passwordHash,
+      dto.currentPassword,
+    );
+    if (!currentMatches) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        "New password must differ from your current password",
+      );
+    }
+
+    const newPasswordHash = await hashPassword(dto.newPassword);
+    const changedAt = new Date();
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: {
+          id_organizationId: {
+            id: actor.id,
+            organizationId: actor.organizationId,
+          },
+        },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+        },
+      });
+      await transaction.authSession.updateMany({
+        where: {
+          userId: actor.id,
+          organizationId: actor.organizationId,
+          id: { not: actor.sessionId },
+          revokedAt: null,
+        },
+        data: { revokedAt: changedAt },
+      });
+      await transaction.auditLog.create({
+        data: {
+          organizationId: actor.organizationId,
+          actorUserId: actor.id,
+          action: "auth.password_changed",
+          entityType: "User",
+          entityId: actor.id,
+        },
+      });
+    });
+
+    return { success: true };
+  }
+
   private logLoginDenial(
     reason: string,
     stage: "organization_lookup" | "account_lookup" | "credential_validation",
@@ -238,7 +451,10 @@ export class AuthService {
     user: Pick<
       AuthenticatedUser,
       "id" | "organizationId" | "email" | "firstName" | "lastName" | "phone"
-    >,
+    > & {
+      managerId?: string | null;
+      mustChangePassword?: boolean;
+    },
   ): Promise<Omit<AuthenticatedUser, "sessionId">> {
     const userRoles = await this.prisma.userRole.findMany({
       where: {
@@ -267,6 +483,8 @@ export class AuthService {
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone,
+      managerId: user.managerId ?? null,
+      mustChangePassword: Boolean(user.mustChangePassword),
       roles: userRoles.map(({ role }) => ({
         id: role.id,
         key: role.key,

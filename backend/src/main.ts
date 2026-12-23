@@ -11,11 +11,16 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix("api/v1");
-  app.enableCors({
-    origin: config.getOrThrow<string>("FRONTEND_ORIGIN"),
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  });
+  
+app.enableCors({
+  origin: [
+    "http://localhost:5173",
+    "https://portal.pakeurolinks.com",
+    config.getOrThrow<string>("FRONTEND_ORIGIN"),
+  ],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+});
   app.use(helmet());
   app.useGlobalPipes(
     new ValidationPipe({

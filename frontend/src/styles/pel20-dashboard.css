@@ -1,0 +1,228 @@
+﻿/* PEL 2.0 — production dashboard */
+.app-shell {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+.main-area {
+  min-width: 0;
+  background: var(--bg);
+}
+.dashboard-content {
+  padding: 28px 32px 40px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.pel-dashboard {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.pel-dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-bottom: 28px;
+}
+.pel-dashboard-eyebrow,
+.pel-panel-eyebrow {
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  margin: 0 0 9px;
+}
+.pel-dashboard-header h1 {
+  color: var(--text);
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  letter-spacing: -.8px;
+  line-height: 1.2;
+  margin: 0;
+}
+.pel-dashboard-header > div > p:last-child {
+  color: var(--muted);
+  margin: 9px 0 0;
+}
+.pel-dashboard-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.pel-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.pel-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+.pel-dashboard-side-stack {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.pel-dashboard-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.pel-quick-actions,
+.pel-dashboard .card,
+.pel-dashboard-side-stack > section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 20px;
+}
+.pel-quick-actions h2,
+.pel-dashboard .card h2,
+.pel-dashboard-side-stack h2 {
+  color: var(--text);
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 16px;
+}
+.pel-quick-actions > button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 2px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: color .15s ease, padding .15s ease;
+}
+.pel-quick-actions > button:hover {
+  color: var(--accent-ink);
+  padding-left: 6px;
+}
+.pel-quick-actions > button b {
+  color: var(--accent);
+  font-size: 19px;
+}
+.pel-dashboard .list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pel-dashboard .list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pel-dashboard .list li:last-child {
+  border-bottom: 0;
+}
+.pel-dashboard .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.pel-dashboard-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pel-primary-action,
+.pel-secondary-action {
+  min-height: 40px;
+  border-radius: 7px;
+  padding: 9px 15px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.pel-primary-action {
+  background: var(--navy);
+  color: #fff;
+  border: 1px solid var(--navy);
+}
+.pel-primary-action:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0B1F3A;
+}
+.pel-secondary-action {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.pel-secondary-action:hover {
+  border-color: var(--accent);
+}
+.pel-modal-options > button {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  margin-top: 9px;
+}
+.pel-modal-options > button:hover {
+  border-color: var(--accent);
+  background: var(--surface2);
+}
+.pel-modal-options > button span {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  .pel-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .dashboard-content {
+    padding: 20px 15px 30px;
+  }
+  .pel-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  .pel-dashboard-header-actions {
+    width: 100%;
+  }
+  .pel-dashboard-header-actions > * {
+    max-width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .pel-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pel-dashboard-footer {
+    flex-direction: column;
+  }
+}

@@ -84,8 +84,9 @@ export class DashboardService {
 
   async getSummary(user: AuthenticatedUser): Promise<DashboardSummary> {
     const canViewStudents = user.permissions.includes("students.view");
-    const studentMetrics = canViewStudents
-      ? await this.getStudentMetrics(user.organizationId)
+    const studentScope = this.getStudentScope(user);
+    const studentMetrics = canViewStudents && studentScope
+      ? await this.getStudentMetrics(user, studentScope)
       : {
           totalStudents: notAuthorizedMetric,
           newEnquiries: notAuthorizedMetric,
@@ -105,7 +106,8 @@ export class DashboardService {
   }
 
   private async getStudentMetrics(
-    organizationId: string,
+    user: AuthenticatedUser,
+    scope: Prisma.StudentWhereInput,
   ): Promise<
     Pick<
       DashboardSummary["metrics"],
@@ -115,7 +117,10 @@ export class DashboardService {
     try {
       const counts = await this.prisma.student.groupBy({
         by: ["status"],
-        where: { organizationId },
+        where: {
+          organizationId: user.organizationId,
+          ...scope,
+        },
         _count: { _all: true },
       });
 
@@ -157,13 +162,32 @@ export class DashboardService {
     const canViewEmployees = user.permissions.includes("employees.view");
     const accessibleEvents: Prisma.AuditLogWhereInput[] = [];
 
-    if (canViewStudents) {
+    const studentScope = this.getStudentScope(user);
+    if (canViewStudents && studentScope) {
+      const scopedStudents = await this.prisma.student.findMany({
+        where: {
+          organizationId: user.organizationId,
+          ...studentScope,
+        },
+        select: { id: true },
+      });
       accessibleEvents.push({
         entityType: "Student",
         action: { in: ["student.created", "student.updated"] },
+        ...(scopedStudents.length > 0
+          ? { entityId: { in: scopedStudents.map(({ id }) => id) } }
+          : { entityId: { in: [] } }),
       });
     }
-    if (canViewEmployees) {
+    const employeeScope = this.getEmployeeScope(user);
+    if (canViewEmployees && employeeScope) {
+      const scopedEmployees = await this.prisma.user.findMany({
+        where: {
+          organizationId: user.organizationId,
+          ...employeeScope,
+        },
+        select: { id: true },
+      });
       accessibleEvents.push({
         entityType: "User",
         action: {
@@ -174,6 +198,9 @@ export class DashboardService {
             "employee.deactivated",
           ],
         },
+        ...(scopedEmployees.length > 0
+          ? { entityId: { in: scopedEmployees.map(({ id }) => id) } }
+          : { entityId: { in: [] } }),
       });
     }
 
@@ -216,5 +243,47 @@ export class DashboardService {
         ];
       }),
     };
+  }
+
+  private getStudentScope(
+    user: AuthenticatedUser,
+  ): Prisma.StudentWhereInput | null {
+    if (user.roles.some((role) => role.key === "admin")) {
+      return {};
+    }
+    if (user.permissions.includes("students.view.all")) {
+      return {};
+    }
+    if (user.permissions.includes("students.view.team")) {
+      return {
+        OR: [
+          { assignedEmployeeId: user.id },
+          {
+            assignedEmployee: {
+              is: { managerId: user.id },
+            },
+          },
+        ],
+      };
+    }
+    if (user.permissions.includes("students.view.assigned")) {
+      return { assignedEmployeeId: user.id };
+    }
+    return null;
+  }
+
+  private getEmployeeScope(
+    user: AuthenticatedUser,
+  ): Prisma.UserWhereInput | null {
+    if (user.roles.some((role) => role.key === "admin")) {
+      return {};
+    }
+    if (user.permissions.includes("employees.view.all")) {
+      return {};
+    }
+    if (user.permissions.includes("employees.view.team")) {
+      return { managerId: user.id };
+    }
+    return null;
   }
 }

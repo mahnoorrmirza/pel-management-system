@@ -13,6 +13,8 @@ export interface AuthenticatedUser {
   firstName: string;
   lastName: string;
   phone: string | null;
+  managerId?: string | null;
+  mustChangePassword?: boolean;
   roles: AuthenticatedRole[];
   permissions: string[];
   sessionId: string;

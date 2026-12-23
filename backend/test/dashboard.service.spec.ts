@@ -19,7 +19,12 @@ const studentViewer: AuthenticatedUser = {
   lastName: "Viewer",
   phone: null,
   roles: [{ id: "role-id", key: "manager", name: "Manager" }],
-  permissions: ["students.view", "employees.view"],
+  permissions: [
+    "students.view",
+    "students.view.team",
+    "employees.view",
+    "employees.view.team",
+  ],
   sessionId: "c26840bd-c296-4b19-8061-d5c64c995007",
 };
 
@@ -45,6 +50,10 @@ test("dashboard summary scopes metrics and activity to the authenticated organiz
           { status: StudentStatus.IN_PROGRESS, _count: { _all: 3 } },
         ];
       },
+      findMany: async () => [{ id: "student-id" }],
+    } as never,
+    user: {
+      findMany: async () => [{ id: actorId }],
     } as never,
     auditLog: {
       findMany: async (query: unknown) => {
@@ -65,7 +74,17 @@ test("dashboard summary scopes metrics and activity to the authenticated organiz
 
   assert.deepEqual(studentQuery, {
     by: ["status"],
-    where: { organizationId },
+    where: {
+      organizationId,
+      OR: [
+        { assignedEmployeeId: actorId },
+        {
+          assignedEmployee: {
+            is: { managerId: actorId },
+          },
+        },
+      ],
+    },
     _count: { _all: true },
   });
   assert.equal(
@@ -102,6 +121,10 @@ test("student metrics are marked not connected when the student table is absent"
       groupBy: async () => {
         throw missingTableError;
       },
+      findMany: async () => [],
+    } as never,
+    user: {
+      findMany: async () => [{ id: actorId }],
     } as never,
     auditLog: { findMany: async () => [] } as never,
   });
@@ -131,6 +154,10 @@ test("student counts are not queried without students.view permission", async ()
         studentQueryCount += 1;
         return [];
       },
+      findMany: async () => [],
+    } as never,
+    user: {
+      findMany: async () => [{ id: actorId }],
     } as never,
     auditLog: {
       findMany: async (query: unknown) => {
@@ -139,9 +166,55 @@ test("student counts are not queried without students.view permission", async ()
       },
     } as never,
   });
+
+  test("employee dashboard metrics and activity are restricted to assigned students", async () => {
+    let studentQuery: unknown;
+    let activityQuery: unknown;
+    const employee = {
+      ...studentViewer,
+      roles: [{ id: "role-id", key: "employee", name: "Employee" }],
+      permissions: ["students.view", "students.view.assigned"],
+    };
+    const service = createService({
+      student: {
+        groupBy: async (query: unknown) => {
+          studentQuery = query;
+          return [];
+        },
+        findMany: async () => [{ id: "assigned-student-id" }],
+      } as never,
+      auditLog: {
+        findMany: async (query: unknown) => {
+          activityQuery = query;
+          return [];
+        },
+      } as never,
+    });
+
+    await service.getSummary(employee);
+
+    assert.deepEqual(studentQuery, {
+      by: ["status"],
+      where: {
+        organizationId,
+        assignedEmployeeId: actorId,
+      },
+      _count: { _all: true },
+    });
+    assert.deepEqual(
+      (activityQuery as { where: { OR: unknown[] } }).where.OR,
+      [
+        {
+          entityType: "Student",
+          action: { in: ["student.created", "student.updated"] },
+          entityId: { in: ["assigned-student-id"] },
+        },
+      ],
+    );
+  });
   const employeeViewer = {
     ...studentViewer,
-    permissions: ["employees.view"],
+    permissions: ["employees.view", "employees.view.team"],
   };
 
   const summary = await service.getSummary(employeeViewer);
@@ -163,6 +236,7 @@ test("student counts are not queried without students.view permission", async ()
           "employee.deactivated",
         ],
       },
+      entityId: { in: [actorId] },
     },
   ]);
   assert.equal(summary.recentActivity.status, "available");
@@ -196,6 +270,10 @@ test("unexpected database errors remain visible", async () => {
       groupBy: async () => {
         throw databaseError;
       },
+      findMany: async () => [],
+    } as never,
+    user: {
+      findMany: async () => [{ id: actorId }],
     } as never,
     auditLog: { findMany: async () => [] } as never,
   });

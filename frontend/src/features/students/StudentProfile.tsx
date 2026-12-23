@@ -5,7 +5,7 @@ import type { Student } from './types'
 type StudentProfileProps = {
   student: Student
   onBack: () => void
-  onEdit: () => void
+  onEdit?: () => void
 }
 
 function formatActivityDate(value: string) {
@@ -29,9 +29,11 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
           </div>
         </div>
         <div className="student-profile-actions">
-          <button className="student-secondary-button" onClick={onEdit} type="button">
-            Edit profile
-          </button>
+          {onEdit && (
+            <button className="student-secondary-button" onClick={onEdit} type="button">
+              Edit profile
+            </button>
+          )}
           <button
             className="student-delete-button"
             disabled

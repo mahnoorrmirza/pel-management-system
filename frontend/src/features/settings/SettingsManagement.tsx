@@ -464,7 +464,7 @@ function SettingsManagement({ currentRole }: SettingsManagementProps) {
                   </label>
                   <div className="settings-theme-note">
                     <strong>Theme</strong>
-                    <span>Light theme is active. Dark theme is not supported by the current design.</span>
+                    <span>Use the theme toggle in the top navigation. Your preference is saved on this device.</span>
                   </div>
                 </div>
                 <div className="settings-form-footer">

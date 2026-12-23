@@ -1,13 +1,17 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { OrganizationStatus, UserStatus } from "../../generated/prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
+import { ALLOW_PASSWORD_CHANGE_PENDING_KEY } from "../decorators/allow-password-change-pending.decorator";
 import {
   AccessTokenPayload,
   RequestWithUser,
@@ -22,6 +26,7 @@ export class AuthenticationGuard implements CanActivate {
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly reflector?: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -92,6 +97,8 @@ export class AuthenticationGuard implements CanActivate {
             firstName: true,
             lastName: true,
             phone: true,
+            managerId: true,
+            mustChangePassword: true,
           },
         },
       },
@@ -99,6 +106,19 @@ export class AuthenticationGuard implements CanActivate {
 
     if (!session) {
       throw new UnauthorizedException("Unauthorized");
+    }
+
+    if (session.user.mustChangePassword === true) {
+      const allowPending =
+        this.reflector?.getAllAndOverride<boolean>(
+          ALLOW_PASSWORD_CHANGE_PENDING_KEY,
+          [context.getHandler(), context.getClass()],
+        ) ?? false;
+      if (!allowPending) {
+        throw new ForbiddenException(
+          "Password change required before accessing this resource",
+        );
+      }
     }
 
     const userRoles = await this.prisma.userRole.findMany({
@@ -136,6 +156,8 @@ export class AuthenticationGuard implements CanActivate {
 
     request.user = {
       ...session.user,
+      managerId: session.user.managerId ?? null,
+      mustChangePassword: Boolean(session.user.mustChangePassword),
       roles,
       permissions,
       sessionId: session.id,

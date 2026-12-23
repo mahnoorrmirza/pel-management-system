@@ -98,6 +98,26 @@ export interface StudentListResponse {
   }
 }
 
+export interface EmployeeApiRecord {
+  id: string
+  organizationId: string
+  email: string
+  firstName: string
+  lastName: string
+  phone: string | null
+  jobTitle: string | null
+  department: string | null
+  joiningDate: string | null
+  managerId: string | null
+  mustChangePassword: boolean
+  status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'
+  deactivatedAt: string | null
+  lastLoginAt: string | null
+  createdAt: string
+  updatedAt: string
+  roles: AuthenticatedRole[]
+}
+
 export interface StudentMutationPayload {
   fullName: string
   email: string
@@ -284,6 +304,39 @@ function isStudentApiRecord(value: unknown): value is StudentApiRecord {
           record.completedAt === null) &&
         typeof record.createdAt === 'string' &&
         typeof record.updatedAt === 'string',
+    )
+  )
+}
+
+function isEmployeeApiRecord(value: unknown): value is EmployeeApiRecord {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.organizationId === 'string' &&
+    typeof value.email === 'string' &&
+    typeof value.firstName === 'string' &&
+    typeof value.lastName === 'string' &&
+    (typeof value.phone === 'string' || value.phone === null) &&
+    (typeof value.jobTitle === 'string' || value.jobTitle === null) &&
+    (typeof value.department === 'string' || value.department === null) &&
+    (typeof value.joiningDate === 'string' || value.joiningDate === null) &&
+    (typeof value.managerId === 'string' || value.managerId === null) &&
+    typeof value.mustChangePassword === 'boolean' &&
+    (value.status === 'INVITED' ||
+      value.status === 'ACTIVE' ||
+      value.status === 'DEACTIVATED') &&
+    (typeof value.deactivatedAt === 'string' ||
+      value.deactivatedAt === null) &&
+    (typeof value.lastLoginAt === 'string' || value.lastLoginAt === null) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    Array.isArray(value.roles) &&
+    value.roles.every(
+      (role) =>
+        isRecord(role) &&
+        typeof role.id === 'string' &&
+        typeof role.key === 'string' &&
+        typeof role.name === 'string',
     )
   )
 }
@@ -562,6 +615,20 @@ export function createApiClient({
       return response
     },
 
+    async listEmployees(): Promise<EmployeeApiRecord[]> {
+      const response = await request<unknown>('employees')
+      if (
+        !Array.isArray(response) ||
+        !response.every(isEmployeeApiRecord)
+      ) {
+        throw new ApiError(
+          'The server returned an invalid employee list.',
+          'invalid-response',
+        )
+      }
+      return response
+    },
+
     async createStudent(
       payload: StudentMutationPayload,
     ): Promise<StudentApiRecord> {
@@ -593,6 +660,26 @@ export function createApiClient({
         )
       }
       return response
+    },
+
+    async changePassword(
+      currentPassword: string,
+      newPassword: string,
+    ): Promise<{ success: true }> {
+      const response = await request<unknown>('auth/change-password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      })
+      if (
+        !isRecord(response) ||
+        response.success !== true
+      ) {
+        throw new ApiError(
+          'The server returned an invalid password response.',
+          'invalid-response',
+        )
+      }
+      return { success: true }
     },
 
     async logout(): Promise<void> {

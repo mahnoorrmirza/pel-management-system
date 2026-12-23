@@ -73,7 +73,7 @@ export class StudentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListStudentsQueryDto,
   ) {
-    return this.studentsService.list(user.organizationId, query);
+    return this.studentsService.list(user, query);
   }
 
   @Post()
@@ -104,7 +104,7 @@ export class StudentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param("studentId", new ParseUUIDPipe()) studentId: string,
   ) {
-    return this.studentsService.findOne(user.organizationId, studentId);
+    return this.studentsService.findOne(user, studentId);
   }
 
   @Patch(":studentId")

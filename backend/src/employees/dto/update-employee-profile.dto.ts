@@ -1,9 +1,12 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
+  IsDateString,
   IsEmail,
   IsOptional,
   IsString,
+  IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -40,4 +43,29 @@ export class UpdateEmployeeProfileDto {
   @IsString()
   @MaxLength(40)
   phone?: string | null;
+
+  @ApiPropertyOptional({ example: "Education Counsellor", maxLength: 120 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(120)
+  jobTitle?: string | null;
+
+  @ApiPropertyOptional({ example: "Student Counselling", maxLength: 120 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(120)
+  department?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date", nullable: true })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  joiningDate?: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID("4")
+  managerId?: string | null;
 }

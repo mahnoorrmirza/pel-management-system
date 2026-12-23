@@ -11,7 +11,7 @@ import {
   BootstrapAdminService,
   BootstrapConflictError,
 } from "../src/bootstrap/bootstrap-admin.service";
-import { Prisma } from "../src/generated/prisma/client";
+import { PERMISSION_CATALOG } from "../src/auth/rbac-catalog";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 const input = {
@@ -61,6 +61,7 @@ function createHarness(options: { uniqueConflictCount?: number } = {}) {
   const auditEvents: { data: Record<string, unknown> }[] = [];
   let userRoleOrganizationId: string | undefined;
   let transactionAttempts = 0;
+  let transactionOptions: unknown;
   let nextId = 1;
   const id = () => `test-id-${nextId++}`;
 
@@ -175,13 +176,16 @@ function createHarness(options: { uniqueConflictCount?: number } = {}) {
     },
   };
   const prisma = {
-    $transaction: async (callback: (tx: typeof transaction) => unknown) => {
+    $transaction: async (
+      callback: (tx: typeof transaction) => unknown,
+      transactionOptionsArg?: unknown,
+    ) => {
+      transactionOptions = transactionOptionsArg;
       transactionAttempts += 1;
       if (transactionAttempts <= (options.uniqueConflictCount ?? 0)) {
-        throw new Prisma.PrismaClientKnownRequestError(
-          "Unique constraint failed",
-          { code: "P2002", clientVersion: "test" },
-        );
+        throw Object.assign(new Error("Unique constraint failed"), {
+          code: "P2002",
+        });
       }
       return callback(transaction);
     },
@@ -199,6 +203,7 @@ function createHarness(options: { uniqueConflictCount?: number } = {}) {
     getUserRoleOrganizationId: () => userRoleOrganizationId,
     addRoleMember: (userId: string) => roleMembers.push(userId),
     getTransactionAttempts: () => transactionAttempts,
+    getTransactionOptions: () => transactionOptions,
   };
 }
 
@@ -207,6 +212,10 @@ test("bootstrap creates organization, active admin, role, permissions, and audit
 
   const result = await harness.service.provision(input);
 
+  assert.deepEqual(harness.getTransactionOptions(), {
+    maxWait: 10_000,
+    timeout: 30_000,
+  });
   assert.deepEqual(result, {
     changed: true,
     organizationSlug: input.organizationSlug,
@@ -217,14 +226,12 @@ test("bootstrap creates organization, active admin, role, permissions, and audit
     await argon2.verify(harness.getAccount()!.passwordHash, input.password),
     true,
   );
-  assert.equal(harness.getPermissionCount(), 4);
-  assert.deepEqual(harness.getPermissionKeys(), [
-    "employees.manage",
-    "employees.view",
-    "students.manage",
-    "students.view",
-  ]);
-  assert.equal(harness.getRolePermissionCount(), 4);
+  assert.equal(harness.getPermissionCount(), PERMISSION_CATALOG.length);
+  assert.deepEqual(
+    [...harness.getPermissionKeys()].sort(),
+    PERMISSION_CATALOG.map(({ key }) => key).sort(),
+  );
+  assert.equal(harness.getRolePermissionCount(), PERMISSION_CATALOG.length);
   assert.equal(
     harness.getUserRoleOrganizationId(),
     harness.getOrganization()?.id,
@@ -240,8 +247,8 @@ test("bootstrap creates organization, active admin, role, permissions, and audit
   assert.deepEqual(harness.writes, {
     organization: 1,
     role: 1,
-    permission: 4,
-    rolePermission: 4,
+    permission: PERMISSION_CATALOG.length,
+    rolePermission: PERMISSION_CATALOG.length,
     account: 1,
     userRole: 1,
     audit: 1,

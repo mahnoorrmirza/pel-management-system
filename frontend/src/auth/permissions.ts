@@ -20,3 +20,10 @@ export function hasAllPermissions(
 ): boolean {
   return permissions.every((permission) => hasPermission(user, permission))
 }
+
+export function hasRole(
+  user: AuthenticatedUser | null | undefined,
+  roleKey: string,
+): boolean {
+  return user?.roles.some((role) => role.key === roleKey) ?? false
+}

@@ -16,6 +16,8 @@ type IconName =
   | 'menu'
   | 'chevron'
   | 'arrow'
+  | 'moon'
+  | 'sun'
   | 'visa'
 
 type IconProps = {
@@ -100,6 +102,13 @@ const iconPaths: Record<IconName, ReactNode> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   chevron: <path d="m7 10 5 5 5-5" />,
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  moon: <path d="M20 15.2A8.5 8.5 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2Z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
+    </>
+  ),
   visa: (
     <>
       <path d="M3 8h18v11H3zM3 11h18M7 15h4" />

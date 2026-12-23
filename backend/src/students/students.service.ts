@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -51,6 +52,10 @@ const studentSelect = {
   },
 } satisfies Prisma.StudentSelect;
 
+function isAdministrator(user: AuthenticatedUser): boolean {
+  return user.roles.some((role) => role.key === "admin");
+}
+
 function toDatabaseDate(value: string | null | undefined): Date | null {
   return value ? new Date(`${value}T00:00:00.000Z`) : null;
 }
@@ -79,9 +84,21 @@ function toAcademicRecordData(
 export class StudentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(organizationId: string, query: ListStudentsQueryDto) {
+  async list(
+    actorOrOrganizationId: AuthenticatedUser | string,
+    query: ListStudentsQueryDto,
+  ) {
+    const organizationId =
+      typeof actorOrOrganizationId === "string"
+        ? actorOrOrganizationId
+        : actorOrOrganizationId.organizationId;
+    const scope =
+      typeof actorOrOrganizationId === "string"
+        ? {}
+        : this.studentScope(actorOrOrganizationId, "view");
     const where: Prisma.StudentWhereInput = {
       organizationId,
+      ...scope,
       ...(query.status ? { status: query.status } : {}),
       ...(query.intendedDestination
         ? { intendedDestination: query.intendedDestination }
@@ -148,9 +165,20 @@ export class StudentsService {
     };
   }
 
-  async findOne(organizationId: string, studentId: string) {
+  async findOne(
+    actorOrOrganizationId: AuthenticatedUser | string,
+    studentId: string,
+  ) {
+    const organizationId =
+      typeof actorOrOrganizationId === "string"
+        ? actorOrOrganizationId
+        : actorOrOrganizationId.organizationId;
+    const scope =
+      typeof actorOrOrganizationId === "string"
+        ? {}
+        : this.studentScope(actorOrOrganizationId, "view");
     const student = await this.prisma.student.findFirst({
-      where: { id: studentId, organizationId },
+      where: { id: studentId, organizationId, ...scope },
       select: studentSelect,
     });
 
@@ -162,12 +190,21 @@ export class StudentsService {
   }
 
   async create(actor: AuthenticatedUser, dto: CreateStudentDto) {
+    if (
+      !isAdministrator(actor) &&
+      !actor.permissions.includes("students.create")
+    ) {
+      throw new ForbiddenException(
+        "You do not have permission to create student records",
+      );
+    }
+
     try {
       return await this.prisma.$transaction(async (transaction) => {
         if (dto.assignedEmployeeId) {
           await this.assertAssigneeAvailable(
             transaction,
-            actor.organizationId,
+            actor,
             dto.assignedEmployeeId,
           );
         }
@@ -244,6 +281,7 @@ export class StudentsService {
     studentId: string,
     dto: UpdateStudentDto,
   ) {
+    const scope = this.studentScope(actor, "update");
     const { academicHistory, ...profile } = dto;
     const data: Prisma.StudentUncheckedUpdateInput = {};
 
@@ -287,19 +325,36 @@ export class StudentsService {
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const current = await transaction.student.findFirst({
-          where: { id: studentId, organizationId: actor.organizationId },
+          where: {
+            id: studentId,
+            organizationId: actor.organizationId,
+            ...scope,
+          },
           select: { id: true },
         });
         if (!current) {
           throw new NotFoundException("Student not found");
         }
 
-        if (profile.assignedEmployeeId) {
-          await this.assertAssigneeAvailable(
-            transaction,
-            actor.organizationId,
-            profile.assignedEmployeeId,
-          );
+        if (profile.assignedEmployeeId !== undefined) {
+          if (
+            profile.assignedEmployeeId === null &&
+            !isAdministrator(actor) &&
+            !actor.permissions.includes("students.assign")
+          ) {
+            throw new ForbiddenException(
+              "You do not have permission to unassign students",
+            );
+          }
+          if (profile.assignedEmployeeId === null) {
+            data.assignedEmployeeId = null;
+          } else {
+            await this.assertAssigneeAvailable(
+              transaction,
+              actor,
+              profile.assignedEmployeeId,
+            );
+          }
         }
 
         if (Object.keys(data).length > 0) {
@@ -369,23 +424,78 @@ export class StudentsService {
 
   private async assertAssigneeAvailable(
     transaction: Prisma.TransactionClient,
-    organizationId: string,
+    actor: AuthenticatedUser,
     employeeId: string,
   ): Promise<void> {
     const employee = await transaction.user.findFirst({
       where: {
         id: employeeId,
-        organizationId,
+        organizationId: actor.organizationId,
         status: UserStatus.ACTIVE,
         deactivatedAt: null,
       },
-      select: { id: true },
+      select: { id: true, managerId: true },
     });
     if (!employee) {
       throw new BadRequestException(
         "Assigned employee must be active in this organization",
       );
     }
+
+    if (isAdministrator(actor) || employeeId === actor.id) {
+      return;
+    }
+    if (
+      actor.permissions.includes("students.assign") &&
+      employee.managerId === actor.id
+    ) {
+      return;
+    }
+    throw new ForbiddenException(
+      "You cannot assign students outside your permitted team",
+    );
+  }
+
+  private studentScope(
+    actor: AuthenticatedUser,
+    operation: "view" | "update",
+  ): Prisma.StudentWhereInput {
+    if (isAdministrator(actor)) {
+      return {};
+    }
+
+    const allPermission =
+      operation === "view" ? "students.view.all" : "students.update.all";
+    const teamPermission =
+      operation === "view" ? "students.view.team" : "students.update.team";
+    const assignedPermission =
+      operation === "view"
+        ? "students.view.assigned"
+        : "students.update.assigned";
+
+    if (actor.permissions.includes(allPermission)) {
+      return {};
+    }
+    if (actor.permissions.includes(teamPermission)) {
+      return {
+        OR: [
+          { assignedEmployeeId: actor.id },
+          {
+            assignedEmployee: {
+              is: { managerId: actor.id },
+            },
+          },
+        ],
+      };
+    }
+    if (actor.permissions.includes(assignedPermission)) {
+      return { assignedEmployeeId: actor.id };
+    }
+    throw new ForbiddenException(
+      operation === "view"
+        ? "You do not have permission to view student records"
+        : "You do not have permission to update student records",
+    );
   }
 
   private async generateNextReference(
@@ -404,10 +514,11 @@ export class StudentsService {
 
     const year = new Date().getUTCFullYear();
     const prefix = `PEL-${year}-`;
+    const nextYearPrefix = `PEL-${year + 1}-`;
     const existing = await transaction.student.findMany({
       where: {
         organizationId,
-        reference: { startsWith: prefix },
+        reference: { gte: prefix, lt: nextYearPrefix },
       },
       select: { reference: true },
     });

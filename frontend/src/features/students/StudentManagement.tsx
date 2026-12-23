@@ -12,6 +12,8 @@ type StudentManagementProps = {
   searchQuery: string
   onSearchQueryChange: (value: string) => void
   recordToOpen?: { id: string; token: number } | null
+  canCreate?: boolean
+  canUpdate?: boolean
 }
 
 type SortOption = 'newest' | 'oldest' | 'name-asc' | 'name-desc'
@@ -75,6 +77,8 @@ function StudentManagement({
   searchQuery,
   onSearchQueryChange,
   recordToOpen,
+  canCreate = true,
+  canUpdate = true,
 }: StudentManagementProps) {
   const [students, setStudents] = useState<Student[]>([])
   const [page, setPage] = useState(1)
@@ -246,11 +250,15 @@ function StudentManagement({
 
       {selectedStudent ? (
         <StudentProfile
-          onEdit={() => {
-            setActionError(null)
-            setEditingStudentId(selectedStudent.id)
-            setIsFormOpen(true)
-          }}
+          onEdit={
+            canUpdate
+              ? () => {
+                  setActionError(null)
+                  setEditingStudentId(selectedStudent.id)
+                  setIsFormOpen(true)
+                }
+              : undefined
+          }
           onBack={() => setSelectedStudentId(null)}
           student={selectedStudent}
         />
@@ -262,19 +270,21 @@ function StudentManagement({
               <h1>Students</h1>
               <p>Manage student profiles, study plans and application progress.</p>
             </div>
-            <button
-              className="student-primary-button"
-              onClick={() => {
-                setActionError(null)
-                setConfirmation('')
-                setEditingStudentId(null)
-                setIsFormOpen(true)
-              }}
-              type="button"
-            >
-              <span aria-hidden="true">+</span>
-              Add student
-            </button>
+            {canCreate && (
+              <button
+                className="student-primary-button"
+                onClick={() => {
+                  setActionError(null)
+                  setConfirmation('')
+                  setEditingStudentId(null)
+                  setIsFormOpen(true)
+                }}
+                type="button"
+              >
+                <span aria-hidden="true">+</span>
+                Add student
+              </button>
+            )}
           </header>
 
           <div className="student-summary-row">

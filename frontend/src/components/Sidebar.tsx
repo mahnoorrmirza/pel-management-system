@@ -1,24 +1,53 @@
+
 import Icon from './Icon'
 
-const navigation = [
-  { label: 'Dashboard', icon: 'dashboard' },
-  { label: 'Students', icon: 'students' },
-  { label: 'Leads & Enquiries', icon: 'leads' },
-  { label: 'Applications', icon: 'applications' },
-  { label: 'Documents', icon: 'documents' },
-  { label: 'Tasks & Follow-ups', icon: 'tasks' },
-  { label: 'Employees', icon: 'employees' },
-  { label: 'Reports', icon: 'reports' },
-  { label: 'Settings', icon: 'settings' },
-] as const
+type EmployeeRole = 'Admin' | 'Manager' | 'Employee'
+
+const navigationByRole: Record<
+  EmployeeRole,
+  { label: string; icon: React.ComponentProps<typeof Icon>['name'] }[]
+> = {
+  Admin: [
+    { label: 'Dashboard', icon: 'dashboard' },
+    { label: 'Students', icon: 'students' },
+    { label: 'Leads & Enquiries', icon: 'leads' },
+    { label: 'Applications', icon: 'applications' },
+    { label: 'Documents', icon: 'documents' },
+    { label: 'Tasks & Follow-ups', icon: 'tasks' },
+    { label: 'Employees', icon: 'employees' },
+    { label: 'Reports', icon: 'reports' },
+    { label: 'Settings', icon: 'settings' },
+  ],
+  Manager: [
+    { label: 'Dashboard', icon: 'dashboard' },
+    { label: 'Students', icon: 'students' },
+    { label: 'Leads & Enquiries', icon: 'leads' },
+    { label: 'Applications', icon: 'applications' },
+    { label: 'Documents', icon: 'documents' },
+    { label: 'Tasks & Follow-ups', icon: 'tasks' },
+    { label: 'Employees', icon: 'employees' },
+    { label: 'Reports', icon: 'reports' },
+  ],
+  Employee: [
+    { label: 'Dashboard', icon: 'dashboard' },
+    { label: 'Students', icon: 'students' },
+    { label: 'Leads & Enquiries', icon: 'leads' },
+    { label: 'Applications', icon: 'applications' },
+    { label: 'Documents', icon: 'documents' },
+    { label: 'Tasks & Follow-ups', icon: 'tasks' },
+  ],
+}
 
 type SidebarProps = {
   activePage: string
   isOpen: boolean
   companyName: string
   companyLogoDataUrl: string | null
+  isCollapsed: boolean
+  currentRole: EmployeeRole
   onClose: () => void
   onNavigate: (page: string) => void
+  onToggleCollapse: () => void
 }
 
 function Sidebar({
@@ -26,11 +55,19 @@ function Sidebar({
   isOpen,
   companyName,
   companyLogoDataUrl,
+  isCollapsed,
+  currentRole,
   onClose,
   onNavigate,
+  onToggleCollapse,
 }: SidebarProps) {
+  const navigation = navigationByRole[currentRole]
+
   return (
-    <aside aria-label="Main navigation" className={`sidebar${isOpen ? ' sidebar-open' : ''}`}>
+    <aside
+      aria-label="Main navigation"
+      className={`sidebar${isOpen ? ' sidebar-open' : ''}${isCollapsed ? ' sidebar-collapsed' : ''}`}
+    >
       <div className="brand">
         <div aria-hidden="true" className="brand-mark">
           {companyLogoDataUrl ? (
@@ -68,6 +105,7 @@ function Sidebar({
           >
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
+            <span aria-hidden="true" className="nav-tooltip">{item.label}</span>
           </button>
         ))}
       </nav>
@@ -81,6 +119,16 @@ function Sidebar({
             Open system settings <Icon name="arrow" size={14} />
           </button>
         </div>
+        <button
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-pressed={isCollapsed}
+          className="sidebar-collapse-button"
+          onClick={onToggleCollapse}
+          type="button"
+        >
+          <Icon name="chevron" size={16} />
+          <span>{isCollapsed ? 'Expand' : 'Collapse'}</span>
+        </button>
         <div className="sidebar-version">
           <span className="online-indicator" />
           <span>Internal workspace</span>

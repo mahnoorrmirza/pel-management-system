@@ -79,6 +79,7 @@ test("student creation generates a serialized organization-unique reference and 
     lockQuery?: string;
     lockValues?: unknown[];
     studentData?: Record<string, unknown>;
+    referenceWhere?: unknown;
     academicData?: unknown;
     auditData?: Record<string, unknown>;
     assigneeWhere?: unknown;
@@ -97,10 +98,17 @@ test("student creation generates a serialized organization-unique reference and 
       },
     },
     student: {
-      findMany: async () => [
-        { reference: `PEL-${year}-0002` },
-        { reference: `PEL-${year}-0001` },
-      ],
+      findMany: async ({
+        where,
+      }: {
+        where: unknown;
+      }) => {
+        calls.referenceWhere = where;
+        return [
+          { reference: `PEL-${year}-0002` },
+          { reference: `PEL-${year}-0001` },
+        ];
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         calls.studentData = data;
         return { id: studentId };
@@ -173,6 +181,13 @@ test("student creation generates a serialized organization-unique reference and 
     calls.studentData?.reference as string,
     new RegExp(`^PEL-${year}-0003$`),
   );
+  assert.deepEqual(calls.referenceWhere, {
+    organizationId,
+    reference: {
+      gte: `PEL-${year}-`,
+      lt: `PEL-${year + 1}-`,
+    },
+  });
   assert.equal(calls.studentData?.organizationId, organizationId);
   assert.equal(calls.studentData?.status, StudentStatus.NEW_ENQUIRY);
   assert.equal(calls.studentData?.email, "ayesha@example.test");

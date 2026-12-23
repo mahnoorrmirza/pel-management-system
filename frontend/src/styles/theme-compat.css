@@ -1,0 +1,479 @@
+body,
+.app-shell,
+.dashboard-content,
+.student-page,
+.reports-page,
+.settings-page,
+.auth-page {
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+.topbar,
+.panel,
+.stat-card,
+.student-list-panel,
+.student-profile-card,
+.student-summary-card,
+.settings-card,
+.settings-panel,
+.settings-data-action,
+.reports-performance-panel,
+.analytics-chart-panel,
+.employee-permissions-panel,
+.task-reminder-banner,
+.task-reminder-list,
+.global-search-results,
+.notification-panel,
+.auth-card,
+.student-form-dialog {
+  border-color: var(--color-border);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebar {
+  color: var(--color-text-secondary);
+  background: var(--color-sidebar);
+}
+
+.sidebar .brand-name,
+.sidebar .support-card p {
+  color: var(--color-sidebar-heading);
+}
+
+.sidebar .brand-subtitle,
+.sidebar .nav-section-label,
+.sidebar .sidebar-version,
+.sidebar .support-card > span {
+  color: var(--color-sidebar-muted);
+}
+
+.sidebar .nav-item {
+  color: var(--color-sidebar-text);
+}
+
+.sidebar .nav-item:hover {
+  color: var(--color-sidebar-heading);
+  background: var(--color-sidebar-hover);
+}
+
+.sidebar .nav-item-active {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.sidebar .support-card {
+  border-color: var(--color-sidebar-border);
+  background: var(--color-sidebar-raised);
+}
+
+.topbar {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+}
+
+.search-box,
+.date-chip,
+.topbar-signout,
+.settings-upload-button,
+.settings-text-button,
+.settings-data-action,
+.settings-system-list > div,
+.settings-notification-row,
+.settings-inline-note {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.search-box input,
+.profile-copy strong,
+.topbar-signout,
+.settings-theme-note strong {
+  color: var(--color-text);
+}
+
+.search-box input::placeholder,
+.profile-copy small,
+.topbar-signout,
+.settings-theme-note span {
+  color: var(--color-text-muted);
+}
+
+.search-box:focus-within {
+  border-color: var(--color-info);
+  box-shadow: var(--shadow-focus);
+}
+
+.profile-avatar {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.notification-button,
+.menu-button,
+.profile-button,
+.settings-text-button,
+.notification-mark-all,
+.notification-item-actions button,
+.global-search-clear {
+  color: var(--color-text-secondary);
+}
+
+.notification-button:hover,
+.menu-button:hover,
+.notification-mark-all:hover,
+.notification-item-actions button:hover,
+.global-search-clear:hover {
+  background: var(--color-background-subtle);
+}
+
+.welcome-row h1,
+.student-page-heading h1,
+.student-profile-heading h1,
+.reports-page-heading h1,
+.settings-page-heading h1,
+.panel-heading h2,
+.student-list-heading h2,
+.student-card-heading h2,
+.student-card-heading h3,
+.reports-section-heading h2,
+.settings-section-heading h2,
+.settings-card h2,
+.analytics-chart-heading h3,
+.global-search-heading,
+.notification-panel-heading h2,
+.auth-card h1,
+.task-reminder-list-heading h2,
+.employee-section-heading h2 {
+  color: var(--color-text);
+}
+
+.welcome-copy,
+.student-page-heading p:last-child,
+.student-profile-heading p,
+.reports-page-heading p,
+.settings-page-heading p,
+.settings-section-heading p,
+.panel-heading p,
+.student-list-heading p,
+.student-card-heading p,
+.student-card-heading span,
+.reports-section-heading span,
+.analytics-chart-heading p,
+.global-search-empty span,
+.notification-empty span,
+.auth-intro,
+.task-reminder-list-heading p,
+.employee-section-heading p {
+  color: var(--color-text-secondary);
+}
+
+.eyebrow,
+.student-eyebrow,
+.reports-eyebrow,
+.ui-page-header-eyebrow,
+.settings-theme-note strong {
+  color: var(--color-accent);
+}
+
+.stat-card,
+.student-summary-card,
+.settings-card,
+.settings-panel,
+.settings-data-action,
+.reports-performance-panel,
+.analytics-chart-panel,
+.employee-permissions-panel,
+.task-reminder-list,
+.global-search-results,
+.notification-panel,
+.auth-card {
+  border-radius: var(--radius-lg);
+}
+
+.stat-card:hover,
+.student-summary-card:hover,
+.ui-card-interactive:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.stat-label,
+.summary-label,
+.stat-note,
+.summary-caption,
+.panel-footnote,
+.student-table-footnote,
+.reports-footer,
+.settings-system-list dt,
+.settings-form-footer > span,
+.student-form-actions > span,
+.notification-panel-footer,
+.global-search-more {
+  color: var(--color-text-muted);
+}
+
+.stat-value,
+.student-summary-card strong,
+.student-form-header h2,
+.settings-system-list dd,
+.settings-data-action strong,
+.settings-notification-row strong,
+.notification-item-open strong,
+.global-search-result strong {
+  color: var(--color-text);
+}
+
+.panel-heading,
+.student-list-heading,
+.student-card-heading,
+.student-form-header,
+.settings-section-heading,
+.reports-section-heading,
+.analytics-chart-heading,
+.notification-panel-heading,
+.notification-panel-footer,
+.global-search-heading,
+.task-reminder-list-heading,
+.employee-section-heading {
+  border-color: var(--color-border);
+}
+
+.applications-table th,
+.student-table th,
+.application-table th,
+.lead-table th,
+.document-table th,
+.task-table th,
+.reports-table th,
+.ui-table th {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+
+.applications-table td,
+.student-table td,
+.application-table td,
+.lead-table td,
+.document-table td,
+.task-table td,
+.reports-table td,
+.ui-table td {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.applications-table tbody tr:hover,
+.student-table tbody tr:hover,
+.application-table tbody tr:hover,
+.lead-table tbody tr:hover,
+.document-table tbody tr:hover,
+.task-table tbody tr:hover,
+.reports-table tbody tr:hover {
+  background: var(--color-surface-muted);
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea,
+.settings-fields-grid input,
+.settings-fields-grid select,
+.settings-fields-grid textarea,
+.auth-form input,
+.reports-date-filter select,
+.reports-export-controls select,
+.reports-custom-range input,
+.student-filter-row select,
+.student-filter-row input,
+.task-filter-row select,
+.task-filter-row input,
+.application-filter-row select,
+.employee-filter-row select,
+.lead-filter-row select,
+.document-filter-row select,
+.document-filter-row input {
+  border-color: var(--color-border);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.form-field input::placeholder,
+.form-field textarea::placeholder,
+.auth-form input::placeholder,
+.settings-fields-grid input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.auth-form input:focus,
+.settings-fields-grid input:focus,
+.settings-fields-grid select:focus,
+.settings-fields-grid textarea:focus {
+  border-color: var(--color-info);
+  box-shadow: var(--shadow-focus);
+}
+
+.form-field > span,
+.settings-fields-grid .form-field > span,
+.auth-form label > span,
+.reports-date-filter > span,
+.reports-custom-range label > span,
+.student-filter-row label > span,
+.task-filter-row label > span {
+  color: var(--color-text-secondary);
+}
+
+.student-primary-button,
+.reports-export-button,
+.auth-form button,
+.settings-upload-button,
+.settings-inline-actions button {
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.student-primary-button:hover,
+.reports-export-button:hover,
+.auth-form button:hover,
+.settings-upload-button:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+.student-secondary-button,
+.settings-text-button,
+.reports-export-controls select,
+.reports-date-filter select {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.student-secondary-button:hover,
+.settings-text-button:hover {
+  background: var(--color-background-subtle);
+}
+
+.student-form,
+.student-form-actions,
+.settings-form,
+.settings-profile-row,
+.settings-notification-row,
+.settings-data-action,
+.settings-system-list > div,
+.settings-inline-note,
+.notification-item,
+.notification-panel-footer,
+.global-search-category,
+.global-search-heading,
+.auth-card,
+.task-reminder-item,
+.employee-view-tab,
+.task-tab {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.student-modal-backdrop,
+.ui-modal-backdrop {
+  background: rgba(5, 12, 24, 0.68);
+}
+
+.student-form-dialog {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  animation: pel-modal-in var(--transition-normal) var(--ease-standard);
+}
+
+.student-modal-backdrop {
+  animation: pel-fade-in var(--transition-normal) var(--ease-standard);
+}
+
+.student-storage-message,
+.reports-warning,
+.settings-inline-note {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.student-confirmation,
+.reports-export-confirmation {
+  border-color: var(--color-success);
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.student-request-error,
+.auth-error,
+.notification-error,
+.settings-error {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.student-status-new-enquiry,
+.lead-status-new,
+.application-status-not-started,
+.document-status-pending,
+.task-status-pending {
+  color: var(--color-info);
+  background: var(--color-info-soft);
+}
+
+.student-status-in-progress,
+.lead-status-contacted,
+.lead-status-consultation-scheduled,
+.application-status-under-review,
+.document-status-under-review,
+.task-status-in-progress {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.student-status-offer-received,
+.lead-status-interested,
+.application-status-conditional-offer,
+.application-status-unconditional-offer,
+.document-status-approved,
+.task-status-completed,
+.employee-status-active {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.student-status-visa-approved,
+.lead-status-converted,
+.application-status-submitted,
+.document-status-uploaded {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.student-status-on-hold,
+.lead-status-follow-up-required,
+.application-status-documents-pending,
+.document-status-expired,
+.task-status-cancelled,
+.employee-status-inactive {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.sidebar-backdrop {
+  background: rgba(5, 12, 24, 0.52);
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    box-shadow: var(--shadow-lg);
+  }
+}

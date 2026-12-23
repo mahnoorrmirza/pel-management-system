@@ -25,7 +25,9 @@ import { PermissionsGuard } from "../auth/guards/permissions.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
+import { SetTemporaryPasswordDto } from "./dto/set-temporary-password.dto";
 import { UpdateEmployeeProfileDto } from "./dto/update-employee-profile.dto";
+import { UpdateEmployeeRolesDto } from "./dto/update-employee-roles.dto";
 import { UpdateEmployeeStatusDto } from "./dto/update-employee-status.dto";
 import { EmployeesService } from "./employees.service";
 
@@ -42,7 +44,7 @@ export class EmployeesController {
     summary: "List employee accounts in the current organization",
   })
   list(@CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.list(user.organizationId);
+    return this.employeesService.list(user);
   }
 
   @Post()
@@ -66,7 +68,7 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param("employeeId", new ParseUUIDPipe()) employeeId: string,
   ) {
-    return this.employeesService.findOne(user.organizationId, employeeId);
+    return this.employeesService.findOne(user, employeeId);
   }
 
   @Patch(":employeeId")
@@ -74,7 +76,7 @@ export class EmployeesController {
   @ApiOperation({
     summary: "Update an employee's persisted profile fields",
     description:
-      "Updates name, email, and phone only. Role and account status changes use separate protected operations.",
+      "Updates contact, employment, and reporting-manager fields. Role and account status changes use separate protected operations.",
   })
   @ApiOkResponse({ description: "Employee profile updated." })
   @ApiBadRequestResponse({
@@ -107,5 +109,29 @@ export class EmployeesController {
     @Body() dto: UpdateEmployeeStatusDto,
   ) {
     return this.employeesService.updateStatus(user, employeeId, dto);
+  }
+
+  @Patch(":employeeId/roles")
+  @RequirePermissions("roles.manage")
+  @ApiOperation({ summary: "Replace an employee's role assignments" })
+  updateRoles(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+    @Body() dto: UpdateEmployeeRolesDto,
+  ) {
+    return this.employeesService.updateRoles(user, employeeId, dto);
+  }
+
+  @Patch(":employeeId/temporary-password")
+  @RequirePermissions("employees.manage")
+  @ApiOperation({
+    summary: "Set a temporary password and require a forced password change",
+  })
+  setTemporaryPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+    @Body() dto: SetTemporaryPasswordDto,
+  ) {
+    return this.employeesService.setTemporaryPassword(user, employeeId, dto);
   }
 }

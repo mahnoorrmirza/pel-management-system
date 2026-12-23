@@ -1,11 +1,14 @@
 import type { Statistic } from '../data/dashboardData'
 import Icon from './Icon'
 
-type StatCardProps = { statistic: Statistic }
+type StatCardProps = {
+  onClick?: () => void
+  statistic: Statistic
+}
 
-function StatCard({ statistic }: StatCardProps) {
-  return (
-    <article className="stat-card">
+function StatCard({ onClick, statistic }: StatCardProps) {
+  const content = (
+    <>
       <div className="stat-topline">
         <span className="stat-label">{statistic.label}</span>
         <span className={`stat-icon stat-icon-${statistic.icon}`}>
@@ -19,7 +22,22 @@ function StatCard({ statistic }: StatCardProps) {
       </div>
       <div className="stat-bottomline">
         <span className="stat-note">{statistic.note}</span>
+        {onClick && <span aria-hidden="true" className="stat-arrow">→</span>}
       </div>
+    </>
+  )
+
+  if (onClick) {
+    return (
+      <button className="stat-card stat-card-button" onClick={onClick} type="button">
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <article className="stat-card">
+      {content}
     </article>
   )
 }

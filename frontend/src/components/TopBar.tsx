@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import GlobalSearch from '../features/global-search/GlobalSearch'
 import NotificationCenter from '../features/global-search/NotificationCenter'
+import { ThemeToggle } from './ThemeToggle'
 import type { SearchPage } from '../features/global-search/globalSearchData'
 import '../features/global-search/Module10.css'
 
@@ -12,7 +14,7 @@ type TopBarProps = {
   profileName: string
   profileSubtitle: string
   profilePhotoDataUrl: string | null
-  onProfileClick: () => void
+  onSettingsClick: () => void
   onLogout: () => void
 }
 
@@ -24,15 +26,34 @@ function TopBar({
   profileName,
   profileSubtitle,
   profilePhotoDataUrl,
-  onProfileClick,
+  onSettingsClick,
   onLogout,
 }: TopBarProps) {
+  const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
   const initials = profileName
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('')
+
+  useEffect(() => {
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (!profileRef.current?.contains(event.target as Node)) {
+        setProfileOpen(false)
+      }
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProfileOpen(false)
+    }
+    window.addEventListener('pointerdown', handleOutsideClick)
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      window.removeEventListener('pointerdown', handleOutsideClick)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [])
 
   return (
     <header className="topbar">
@@ -52,30 +73,61 @@ function TopBar({
       />
 
       <div className="topbar-actions">
+        <ThemeToggle />
         <NotificationCenter onOpenRecord={onOpenRecord} />
         <span aria-hidden="true" className="topbar-divider" />
-        <button aria-label={`User profile: ${profileName}`} className="profile-button" onClick={onProfileClick} type="button">
-          <span className="profile-avatar">
-            {profilePhotoDataUrl ? (
-              <img alt="" src={profilePhotoDataUrl} />
-            ) : (
-              initials
-            )}
-          </span>
-          <span className="profile-copy">
-            <strong>{profileName}</strong>
-            <small>{profileSubtitle}</small>
-          </span>
-          <Icon name="chevron" size={16} />
-        </button>
+        <div className="profile-menu" ref={profileRef}>
           <button
-            aria-label="Sign out"
-            className="topbar-signout"
-            onClick={onLogout}
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
+            aria-label={`User profile: ${profileName}`}
+            className="profile-button"
+            onClick={() => setProfileOpen((open) => !open)}
             type="button"
           >
-            Sign out
+            <span className="profile-avatar">
+              {profilePhotoDataUrl ? (
+                <img alt="" src={profilePhotoDataUrl} />
+              ) : (
+                initials
+              )}
+            </span>
+            <span className="profile-copy">
+              <strong>{profileName}</strong>
+              <small>{profileSubtitle}</small>
+            </span>
+            <Icon name="chevron" size={16} />
           </button>
+          {profileOpen && (
+            <div className="profile-menu-popover" role="menu">
+              <div className="profile-menu-heading">
+                <strong>{profileName}</strong>
+                <span>{profileSubtitle}</span>
+              </div>
+              <button
+                onClick={() => {
+                  setProfileOpen(false)
+                  onSettingsClick()
+                }}
+                role="menuitem"
+                type="button"
+              >
+                Account settings
+              </button>
+              <button
+                className="profile-menu-danger"
+                onClick={() => {
+                  setProfileOpen(false)
+                  onLogout()
+                }}
+                role="menuitem"
+                type="button"
+              >
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )

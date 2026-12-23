@@ -6,6 +6,7 @@ import {
   PrismaService,
 } from "../src/prisma/prisma.service";
 import { PrismaModule } from "../src/prisma/prisma.module";
+import { validateEnvironment } from "../src/app.module";
 
 const TEST_DATABASE_URL = "mysql://test:test@localhost:3306/test";
 
@@ -101,5 +102,57 @@ test("Prisma client configuration rejects PostgreSQL URLs", () => {
         /DATABASE_URL must use the mysql:\/\/ scheme/,
       );
     },
+  );
+});
+
+test("environment validation accepts an encoded MySQL URL", () => {
+  const value = validateEnvironment({
+    NODE_ENV: "development",
+    FRONTEND_ORIGIN: "http://localhost:5173",
+    DATABASE_URL: "mysql://demo:encoded%40password@localhost:3306/pel_demo",
+    JWT_ACCESS_SECRET: "a".repeat(32),
+  });
+
+  assert.equal(
+    value.DATABASE_URL,
+    "mysql://demo:encoded%40password@localhost:3306/pel_demo",
+  );
+});
+
+test("environment validation rejects non-MySQL database URLs", () => {
+  assert.throws(
+    () =>
+      validateEnvironment({
+        NODE_ENV: "development",
+        FRONTEND_ORIGIN: "http://localhost:5173",
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        JWT_ACCESS_SECRET: "a".repeat(32),
+      }),
+    /valid mysql:\/\/ URL/,
+  );
+});
+
+test("production environment validation preserves strict MySQL TLS and HTTPS checks", () => {
+  assert.throws(
+    () =>
+      validateEnvironment({
+        NODE_ENV: "production",
+        FRONTEND_ORIGIN: "https://portal.pakeurolinks.com",
+        DATABASE_URL: "mysql://demo:password@localhost:3306/pel_demo",
+        JWT_ACCESS_SECRET: "a".repeat(32),
+      }),
+    /sslaccept=strict/,
+  );
+
+  assert.throws(
+    () =>
+      validateEnvironment({
+        NODE_ENV: "production",
+        FRONTEND_ORIGIN: "http://portal.pakeurolinks.com",
+        DATABASE_URL:
+          "mysql://demo:password@localhost:3306/pel_demo?sslaccept=strict",
+        JWT_ACCESS_SECRET: "a".repeat(32),
+      }),
+    /FRONTEND_ORIGIN must use HTTPS/,
   );
 });

@@ -3,10 +3,12 @@ import { Transform } from "class-transformer";
 import {
   ArrayUnique,
   IsArray,
+  IsDateString,
   IsEmail,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -46,6 +48,31 @@ export class CreateEmployeeDto {
   @IsString()
   @MaxLength(40)
   phone?: string;
+
+  @ApiPropertyOptional({ example: "Education Counsellor", maxLength: 120 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(120)
+  jobTitle?: string;
+
+  @ApiPropertyOptional({ example: "Student Counselling", maxLength: 120 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(120)
+  department?: string;
+
+  @ApiPropertyOptional({ type: String, format: "date" })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  joiningDate?: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID("4")
+  managerId?: string | null;
 
   @ApiPropertyOptional({
     type: [String],

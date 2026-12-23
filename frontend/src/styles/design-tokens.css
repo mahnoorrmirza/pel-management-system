@@ -1,0 +1,125 @@
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-background: #f5f7fa;
+  --color-background-subtle: #eef1f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #f8f9fb;
+  --color-text: #1f2d42;
+  --color-text-secondary: #667287;
+  --color-text-muted: #8b96a7;
+  --color-border: #e2e6eb;
+  --color-border-strong: #ccd4df;
+  --color-primary: #172a43;
+  --color-primary-hover: #243d60;
+  --color-primary-soft: #edf2f8;
+  --color-on-primary: #ffffff;
+  --color-accent: #a98545;
+  --color-accent-soft: #f6f0e3;
+  --color-success: #2f7652;
+  --color-success-soft: #eaf5ef;
+  --color-warning: #946b2f;
+  --color-warning-soft: #faf3e7;
+  --color-danger: #b94a48;
+  --color-danger-soft: #fbeceb;
+  --color-info: #3f658f;
+  --color-info-soft: #eaf1f8;
+  --color-sidebar: #101d32;
+  --color-sidebar-raised: #17263d;
+  --color-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --color-sidebar-border: rgba(215, 184, 111, 0.22);
+  --color-sidebar-heading: #f4f6fa;
+  --color-sidebar-text: #b8c3d2;
+  --color-sidebar-muted: #8794a7;
+
+  --font-sans:
+    Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial,
+    sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-3xl: 2.25rem;
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 27, 44, 0.05);
+  --shadow-md: 0 8px 24px rgba(15, 27, 44, 0.08);
+  --shadow-lg: 0 18px 50px rgba(15, 27, 44, 0.16);
+  --shadow-focus: 0 0 0 3px rgba(63, 101, 143, 0.18);
+
+  --transition-fast: 140ms;
+  --transition-normal: 220ms;
+  --transition-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --z-sidebar: 30;
+  --z-topbar: 20;
+  --z-modal: 80;
+  --z-popover: 60;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-background: #0b1220;
+  --color-background-subtle: #101827;
+  --color-surface: #111827;
+  --color-surface-raised: #172235;
+  --color-surface-muted: #0f1726;
+  --color-text: #f2f5f9;
+  --color-text-secondary: #bec8d6;
+  --color-text-muted: #8995a8;
+  --color-border: #293449;
+  --color-border-strong: #3b4960;
+  --color-primary: #d7b86f;
+  --color-primary-hover: #e8ca86;
+  --color-primary-soft: rgba(215, 184, 111, 0.14);
+  --color-on-primary: #111827;
+  --color-accent: #d7b86f;
+  --color-accent-soft: rgba(215, 184, 111, 0.13);
+  --color-success: #72c29a;
+  --color-success-soft: rgba(83, 164, 124, 0.16);
+  --color-warning: #dfb96f;
+  --color-warning-soft: rgba(223, 185, 111, 0.16);
+  --color-danger: #f08c87;
+  --color-danger-soft: rgba(240, 140, 135, 0.16);
+  --color-info: #91b8df;
+  --color-info-soft: rgba(145, 184, 223, 0.15);
+  --color-sidebar: #080f1c;
+  --color-sidebar-raised: #111d2e;
+  --color-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --color-sidebar-border: rgba(215, 184, 111, 0.24);
+  --color-sidebar-heading: #f7f9fc;
+  --color-sidebar-text: #b9c5d5;
+  --color-sidebar-muted: #8290a4;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 22px 58px rgba(0, 0, 0, 0.42);
+  --shadow-focus: 0 0 0 3px rgba(215, 184, 111, 0.22);
+}

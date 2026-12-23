@@ -5,12 +5,15 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Prisma } from "../generated/prisma/client";
+import { Prisma, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
-import { hashPassword } from "../auth/password-hasher";
+import { hashPassword, verifyPassword } from "../auth/password-hasher";
+import { SYSTEM_ROLE_KEYS } from "../auth/rbac-catalog";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
+import { SetTemporaryPasswordDto } from "./dto/set-temporary-password.dto";
 import { UpdateEmployeeProfileDto } from "./dto/update-employee-profile.dto";
+import { UpdateEmployeeRolesDto } from "./dto/update-employee-roles.dto";
 import { UpdateEmployeeStatusDto } from "./dto/update-employee-status.dto";
 
 const employeeSelect = {
@@ -20,6 +23,11 @@ const employeeSelect = {
   firstName: true,
   lastName: true,
   phone: true,
+  jobTitle: true,
+  department: true,
+  joiningDate: true,
+  managerId: true,
+  mustChangePassword: true,
   status: true,
   deactivatedAt: true,
   lastLoginAt: true,
@@ -32,13 +40,29 @@ const employeeSelect = {
   },
 } satisfies Prisma.UserSelect;
 
+function isAdministrator(user: AuthenticatedUser): boolean {
+  return user.roles.some((role) => role.key === SYSTEM_ROLE_KEYS.ADMIN);
+}
+
+function toDatabaseDate(value: string | null | undefined): Date | null {
+  return value ? new Date(`${value}T00:00:00.000Z`) : null;
+}
+
 @Injectable()
 export class EmployeesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(organizationId: string) {
+  async list(actorOrOrganizationId: AuthenticatedUser | string) {
+    const organizationId =
+      typeof actorOrOrganizationId === "string"
+        ? actorOrOrganizationId
+        : actorOrOrganizationId.organizationId;
+    const scope =
+      typeof actorOrOrganizationId === "string"
+        ? {}
+        : this.employeeScope(actorOrOrganizationId);
     const employees = await this.prisma.user.findMany({
-      where: { organizationId },
+      where: { organizationId, ...scope },
       select: employeeSelect,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
@@ -46,9 +70,20 @@ export class EmployeesService {
     return employees.map((employee) => this.toEmployeeResponse(employee));
   }
 
-  async findOne(organizationId: string, employeeId: string) {
+  async findOne(
+    actorOrOrganizationId: AuthenticatedUser | string,
+    employeeId: string,
+  ) {
+    const organizationId =
+      typeof actorOrOrganizationId === "string"
+        ? actorOrOrganizationId
+        : actorOrOrganizationId.organizationId;
+    const scope =
+      typeof actorOrOrganizationId === "string"
+        ? {}
+        : this.employeeScope(actorOrOrganizationId);
     const employee = await this.prisma.user.findFirst({
-      where: { id: employeeId, organizationId },
+      where: { id: employeeId, organizationId, ...scope },
       select: employeeSelect,
     });
 
@@ -60,28 +95,20 @@ export class EmployeesService {
   }
 
   async create(creator: AuthenticatedUser, dto: CreateEmployeeDto) {
-    const roleIds = dto.roleIds ?? [];
-    if (roleIds.length > 0) {
-      const roles = await this.prisma.role.findMany({
-        where: {
-          id: { in: roleIds },
-          organizationId: creator.organizationId,
-          deactivatedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (roles.length !== roleIds.length) {
-        throw new BadRequestException(
-          "One or more roles are unavailable in this organization",
-        );
-      }
-    }
+    const roles = await this.resolveAssignableRoles(creator, dto.roleIds ?? []);
 
     const passwordHash = await hashPassword(dto.password);
 
     try {
       const employee = await this.prisma.$transaction(async (transaction) => {
+        if (dto.managerId) {
+          await this.assertManagerAvailable(
+            transaction,
+            creator.organizationId,
+            dto.managerId,
+          );
+        }
+
         const created = await transaction.user.create({
           data: {
             organizationId: creator.organizationId,
@@ -90,17 +117,21 @@ export class EmployeesService {
             firstName: dto.firstName,
             lastName: dto.lastName,
             phone: dto.phone || null,
+            jobTitle: dto.jobTitle || null,
+            department: dto.department || null,
+            joiningDate: toDatabaseDate(dto.joiningDate),
+            managerId: dto.managerId ?? null,
             status: "INVITED",
           },
           select: { id: true, organizationId: true },
         });
 
-        if (roleIds.length > 0) {
+        if (roles.length > 0) {
           await transaction.userRole.createMany({
-            data: roleIds.map((roleId) => ({
+            data: roles.map((role) => ({
               organizationId: creator.organizationId,
               userId: created.id,
-              roleId,
+              roleId: role.id,
             })),
           });
         }
@@ -144,11 +175,21 @@ export class EmployeesService {
     employeeId: string,
     dto: UpdateEmployeeProfileDto,
   ) {
-    const data: Prisma.UserUpdateInput = {};
+    const data: Prisma.UserUncheckedUpdateInput = {};
     if (dto.email !== undefined) data.email = dto.email;
     if (dto.firstName !== undefined) data.firstName = dto.firstName;
     if (dto.lastName !== undefined) data.lastName = dto.lastName;
     if (dto.phone !== undefined) data.phone = dto.phone || null;
+    if (dto.jobTitle !== undefined) data.jobTitle = dto.jobTitle || null;
+    if (dto.department !== undefined) {
+      data.department = dto.department || null;
+    }
+    if (dto.joiningDate !== undefined) {
+      data.joiningDate = toDatabaseDate(dto.joiningDate);
+    }
+    if (dto.managerId !== undefined) {
+      data.managerId = dto.managerId ?? null;
+    }
 
     if (Object.keys(data).length === 0) {
       throw new BadRequestException(
@@ -171,11 +212,10 @@ export class EmployeesService {
       throw new NotFoundException("Employee not found");
     }
 
-    const targetIsAdministrator = current.userRoles.some(
+    const targetIsAdministrator = current.userRoles?.some(
       ({ role }) => role.key === "admin",
     );
-    const actorIsAdministrator = actor.roles.some(({ key }) => key === "admin");
-    if (targetIsAdministrator && !actorIsAdministrator) {
+    if (targetIsAdministrator && !isAdministrator(actor)) {
       throw new ForbiddenException(
         "Only an administrator can update an administrator account",
       );
@@ -183,6 +223,15 @@ export class EmployeesService {
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
+        if (dto.managerId) {
+          await this.assertManagerAvailable(
+            transaction,
+            actor.organizationId,
+            dto.managerId,
+            employeeId,
+          );
+        }
+
         const updated = await transaction.user.update({
           where: {
             id_organizationId: {
@@ -242,14 +291,42 @@ export class EmployeesService {
 
     const current = await this.prisma.user.findFirst({
       where: { id: employeeId, organizationId: actor.organizationId },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        userRoles: {
+          where: { organizationId: actor.organizationId },
+          select: { role: { select: { key: true } } },
+        },
+      },
     });
     if (!current) {
       throw new NotFoundException("Employee not found");
     }
 
+    const targetIsAdministrator = current.userRoles?.some(
+      ({ role }) => role.key === SYSTEM_ROLE_KEYS.ADMIN,
+    );
+    if (targetIsAdministrator && !isAdministrator(actor)) {
+      throw new ForbiddenException(
+        "Only an administrator can change an administrator account status",
+      );
+    }
+
     const changedAt = new Date();
     const employee = await this.prisma.$transaction(async (transaction) => {
+      if (
+        targetIsAdministrator &&
+        dto.status === "DEACTIVATED" &&
+        current.status === UserStatus.ACTIVE
+      ) {
+        await this.assertAnotherActiveAdministrator(
+          transaction,
+          actor.organizationId,
+          employeeId,
+        );
+      }
+
       const updated = await transaction.user.update({
         where: {
           id_organizationId: {
@@ -300,6 +377,337 @@ export class EmployeesService {
     return this.toEmployeeResponse(employee);
   }
 
+  async setTemporaryPassword(
+    actor: AuthenticatedUser,
+    employeeId: string,
+    dto: SetTemporaryPasswordDto,
+  ) {
+    const current = await this.prisma.user.findFirst({
+      where: { id: employeeId, organizationId: actor.organizationId },
+      select: {
+        id: true,
+        passwordHash: true,
+        userRoles: {
+          where: { organizationId: actor.organizationId },
+          select: { role: { select: { key: true } } },
+        },
+      },
+    });
+    if (!current) {
+      throw new NotFoundException("Employee not found");
+    }
+
+    const targetIsAdministrator = current.userRoles?.some(
+      ({ role }) => role.key === SYSTEM_ROLE_KEYS.ADMIN,
+    );
+    if (targetIsAdministrator && !isAdministrator(actor)) {
+      throw new ForbiddenException(
+        "Only an administrator can reset an administrator password",
+      );
+    }
+
+    if (await verifyPassword(current.passwordHash, dto.temporaryPassword)) {
+      throw new BadRequestException(
+        "Temporary password must differ from the current password",
+      );
+    }
+
+    const passwordHash = await hashPassword(dto.temporaryPassword);
+    const changedAt = new Date();
+    const employee = await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: {
+          id_organizationId: {
+            id: employeeId,
+            organizationId: actor.organizationId,
+          },
+        },
+        data: {
+          passwordHash,
+          mustChangePassword: true,
+        },
+        select: { id: true },
+      });
+
+      await transaction.authSession.updateMany({
+        where: {
+          userId: employeeId,
+          organizationId: actor.organizationId,
+          revokedAt: null,
+        },
+        data: { revokedAt: changedAt },
+      });
+
+      await transaction.auditLog.create({
+        data: {
+          organizationId: actor.organizationId,
+          actorUserId: actor.id,
+          action: "employee.temporary_password_set",
+          entityType: "User",
+          entityId: employeeId,
+        },
+      });
+
+      return transaction.user.findFirstOrThrow({
+        where: {
+          id: employeeId,
+          organizationId: actor.organizationId,
+        },
+        select: employeeSelect,
+      });
+    });
+
+    return this.toEmployeeResponse(employee);
+  }
+
+  async updateRoles(
+    actor: AuthenticatedUser,
+    employeeId: string,
+    dto: UpdateEmployeeRolesDto,
+  ) {
+    if (
+      !isAdministrator(actor) &&
+      !actor.permissions.includes("roles.manage")
+    ) {
+      throw new ForbiddenException(
+        "Only administrators or role managers can assign roles",
+      );
+    }
+
+    const current = await this.prisma.user.findFirst({
+      where: { id: employeeId, organizationId: actor.organizationId },
+      select: {
+        id: true,
+        status: true,
+        userRoles: {
+          where: { organizationId: actor.organizationId },
+          select: { role: { select: { key: true } } },
+        },
+      },
+    });
+    if (!current) {
+      throw new NotFoundException("Employee not found");
+    }
+
+    const targetIsAdministrator = current.userRoles?.some(
+      ({ role }) => role.key === SYSTEM_ROLE_KEYS.ADMIN,
+    );
+    if (targetIsAdministrator && !isAdministrator(actor)) {
+      throw new ForbiddenException(
+        "Only an administrator can change an administrator role assignment",
+      );
+    }
+
+    const roles = await this.resolveAssignableRoles(actor, dto.roleIds);
+    const retainsAdministratorRole = roles.some(
+      ({ key }) => key === SYSTEM_ROLE_KEYS.ADMIN,
+    );
+    const employee = await this.prisma.$transaction(async (transaction) => {
+      if (
+        targetIsAdministrator &&
+        current.status === UserStatus.ACTIVE &&
+        !retainsAdministratorRole
+      ) {
+        await this.assertAnotherActiveAdministrator(
+          transaction,
+          actor.organizationId,
+          employeeId,
+        );
+      }
+
+      await transaction.userRole.deleteMany({
+        where: {
+          userId: employeeId,
+          organizationId: actor.organizationId,
+        },
+      });
+
+      if (roles.length > 0) {
+        await transaction.userRole.createMany({
+          data: roles.map((role) => ({
+            organizationId: actor.organizationId,
+            userId: employeeId,
+            roleId: role.id,
+          })),
+        });
+      }
+
+      await transaction.auditLog.create({
+        data: {
+          organizationId: actor.organizationId,
+          actorUserId: actor.id,
+          action: "employee.roles_updated",
+          entityType: "User",
+          entityId: employeeId,
+          metadata: {
+            roleIds: roles.map((role) => role.id),
+          } satisfies Prisma.InputJsonObject,
+        },
+      });
+
+      return transaction.user.findFirstOrThrow({
+        where: {
+          id: employeeId,
+          organizationId: actor.organizationId,
+        },
+        select: employeeSelect,
+      });
+    });
+
+    return this.toEmployeeResponse(employee);
+  }
+
+  private employeeScope(actor: AuthenticatedUser): Prisma.UserWhereInput {
+    if (
+      isAdministrator(actor) ||
+      actor.permissions.includes("employees.view.all")
+    ) {
+      return {};
+    }
+    if (actor.permissions.includes("employees.view.team")) {
+      return { managerId: actor.id };
+    }
+    throw new ForbiddenException(
+      "You do not have permission to view employee accounts",
+    );
+  }
+
+  private async resolveAssignableRoles(
+    actor: AuthenticatedUser,
+    roleIds: string[],
+  ): Promise<{ id: string; key: string; permissionKeys: string[] }[]> {
+    if (roleIds.length === 0) {
+      return [];
+    }
+    if (
+      !isAdministrator(actor) &&
+      !actor.permissions.includes("roles.manage")
+    ) {
+      throw new ForbiddenException(
+        "You do not have permission to assign roles",
+      );
+    }
+
+    const roles = await this.prisma.role.findMany({
+      where: {
+        id: { in: roleIds },
+        organizationId: actor.organizationId,
+        deactivatedAt: null,
+      },
+      select: {
+        id: true,
+        key: true,
+        rolePermissions: {
+          select: { permission: { select: { key: true } } },
+        },
+      },
+    });
+    if (roles.length !== roleIds.length) {
+      throw new BadRequestException(
+        "One or more roles are unavailable in this organization",
+      );
+    }
+
+    if (!isAdministrator(actor)) {
+      for (const role of roles) {
+        if (role.key === SYSTEM_ROLE_KEYS.ADMIN) {
+          throw new ForbiddenException(
+            "Only an administrator can assign the administrator role",
+          );
+        }
+        const missingPermission = role.rolePermissions.find(
+          ({ permission }) => !actor.permissions.includes(permission.key),
+        );
+        if (missingPermission) {
+          throw new ForbiddenException(
+            "You cannot assign permissions you do not hold",
+          );
+        }
+      }
+    }
+
+    return roles.map((role) => ({
+      id: role.id,
+      key: role.key,
+      permissionKeys: role.rolePermissions.map(
+        ({ permission }) => permission.key,
+      ),
+    }));
+  }
+
+  private async assertManagerAvailable(
+    transaction: Prisma.TransactionClient,
+    organizationId: string,
+    managerId: string,
+    employeeId?: string,
+  ): Promise<void> {
+    if (managerId === employeeId) {
+      throw new BadRequestException("An employee cannot manage themselves");
+    }
+
+    const manager = await transaction.user.findFirst({
+      where: {
+        id: managerId,
+        organizationId,
+        status: UserStatus.ACTIVE,
+        deactivatedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!manager) {
+      throw new BadRequestException(
+        "Manager must be an active employee in this organization",
+      );
+    }
+
+    const visited = new Set<string>();
+    let currentId: string | null = managerId;
+    while (currentId) {
+      if (employeeId && currentId === employeeId) {
+        throw new BadRequestException(
+          "A manager assignment cannot create a hierarchy cycle",
+        );
+      }
+      if (visited.has(currentId)) {
+        throw new BadRequestException(
+          "A manager assignment cannot create a hierarchy cycle",
+        );
+      }
+      visited.add(currentId);
+      const current: { managerId: string | null } | null =
+        await transaction.user.findFirst({
+          where: { id: currentId, organizationId },
+          select: { managerId: true },
+        });
+      currentId = current?.managerId ?? null;
+    }
+  }
+
+  private async assertAnotherActiveAdministrator(
+    prisma: PrismaService | Prisma.TransactionClient,
+    organizationId: string,
+    employeeId: string,
+  ): Promise<void> {
+    const activeAdministratorCount = await prisma.userRole.count({
+      where: {
+        organizationId,
+        role: { is: { key: SYSTEM_ROLE_KEYS.ADMIN, deactivatedAt: null } },
+        user: {
+          is: {
+            id: { not: employeeId },
+            status: UserStatus.ACTIVE,
+            deactivatedAt: null,
+          },
+        },
+      },
+    });
+    if (activeAdministratorCount === 0) {
+      throw new BadRequestException(
+        "At least one active administrator must remain",
+      );
+    }
+  }
+
   private toEmployeeResponse(employee: {
     userRoles: { role: { id: string; key: string; name: string } }[];
     id: string;
@@ -308,6 +716,11 @@ export class EmployeesService {
     firstName: string;
     lastName: string;
     phone: string | null;
+    jobTitle: string | null;
+    department: string | null;
+    joiningDate: Date | null;
+    managerId: string | null;
+    mustChangePassword: boolean;
     status: string;
     deactivatedAt: Date | null;
     lastLoginAt: Date | null;
@@ -321,6 +734,11 @@ export class EmployeesService {
       firstName: employee.firstName,
       lastName: employee.lastName,
       phone: employee.phone,
+      jobTitle: employee.jobTitle,
+      department: employee.department,
+      joiningDate: employee.joiningDate,
+      managerId: employee.managerId,
+      mustChangePassword: employee.mustChangePassword,
       status: employee.status,
       deactivatedAt: employee.deactivatedAt,
       lastLoginAt: employee.lastLoginAt,

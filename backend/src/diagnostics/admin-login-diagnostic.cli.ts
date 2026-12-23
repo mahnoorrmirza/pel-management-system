@@ -16,6 +16,7 @@ const OUTPUT_KEYS = [
 
 async function main(): Promise<void> {
   let prisma: PrismaClient | undefined;
+  let stage = "prisma_client_initialization";
 
   try {
     const args = process.argv.slice(2);
@@ -44,6 +45,7 @@ async function main(): Promise<void> {
     prisma = createPrismaClient([]);
     const diagnostic = new AdminLoginDiagnosticService(prisma);
     if (findAdmin) {
+      stage = "find_organization_admins";
       const admins = await diagnostic.findOrganizationAdmins("pak-euro-links");
       if (admins.length === 0) {
         console.info("No administrator account was found.");
@@ -85,6 +87,7 @@ async function main(): Promise<void> {
     }
 
     const checkPassword = args.includes("--check-password");
+    stage = "admin_login_diagnostic_query";
     const password = checkPassword
       ? await promptForHiddenPassword(
           "Password to verify (input hidden): ",
@@ -104,9 +107,32 @@ async function main(): Promise<void> {
     if (checkPassword) {
       console.info(`PASSWORD_MATCH=${result.passwordMatch === true}`);
     }
-  } catch {
+  } catch (error: unknown) {
+    const errorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : undefined;
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorMessage =
+      error instanceof Error
+        ? error.message
+            .replace(
+              /(?:mysql|postgres(?:ql)?):\/\/[^@\s]+@[^\s]+/gi,
+              "[database-url]",
+            )
+            .replace(/(?:password|pwd)\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+        : "Unhandled exception";
     console.error(
-      "Administrator diagnostic failed. Check local configuration and database connectivity.",
+      JSON.stringify({
+        event: "admin_login_diagnostic.failed",
+        stage,
+        errorName,
+        ...(errorCode ? { errorCode } : {}),
+        message: errorMessage,
+      }),
     );
     process.exitCode = 1;
   } finally {

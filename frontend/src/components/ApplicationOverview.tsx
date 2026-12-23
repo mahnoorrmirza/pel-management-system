@@ -1,4 +1,8 @@
-function ApplicationOverview() {
+function ApplicationOverview({
+  onOpenApplications,
+}: {
+  onOpenApplications: () => void
+}) {
   return (
     <section aria-labelledby="applications-title" className="panel applications-panel">
       <div className="panel-heading">
@@ -9,27 +13,23 @@ function ApplicationOverview() {
         <span className="connection-status">Not connected</span>
       </div>
 
-      <div className="table-scroll">
-        <table className="applications-table">
-          <thead>
-            <tr>
-              <th scope="col">STUDENT</th>
-              <th scope="col">DESTINATION / PROGRAM</th>
-              <th scope="col">SUBMITTED</th>
-              <th scope="col">STATUS</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="empty-table" colSpan={4}>
-                Application data is not connected. No records are displayed.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div className="panel-footnote">
-        Application metrics and records will appear when backend support is available.
+      <div className="application-pipeline-empty">
+        <div className="application-pipeline-steps" aria-hidden="true">
+          {['Draft', 'Submitted', 'Review', 'Offer', 'Visa'].map((stage, index) => (
+            <span key={stage}>
+              <i>{index + 1}</i>
+              <b>{stage}</b>
+            </span>
+          ))}
+        </div>
+        <strong>No application pipeline data yet</strong>
+        <p>
+          The dashboard API does not currently expose application records.
+          Open the applications workspace to continue with the available local workflow.
+        </p>
+        <button className="pel-text-action" onClick={onOpenApplications} type="button">
+          Open applications <span aria-hidden="true">→</span>
+        </button>
       </div>
     </section>
   )

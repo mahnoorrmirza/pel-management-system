@@ -47,20 +47,27 @@ model Organization {
 }
 
 model User {
-  id             String     @id @default(uuid()) @db.Char(36)
-  organizationId String     @db.Char(36)
-  email          String     @db.VarChar(254)
-  passwordHash   String     @db.VarChar(255)
-  firstName      String     @db.VarChar(100)
-  lastName       String     @db.VarChar(100)
-  phone          String?    @db.VarChar(40)
-  status         UserStatus @default(INVITED)
-  deactivatedAt  DateTime?  @db.DateTime(3)
-  lastLoginAt    DateTime?  @db.DateTime(3)
-  createdAt      DateTime   @default(now()) @db.DateTime(3)
-  updatedAt      DateTime   @updatedAt @db.DateTime(3)
+  id                 String     @id @default(uuid()) @db.Char(36)
+  organizationId     String     @db.Char(36)
+  email              String     @db.VarChar(254)
+  passwordHash       String     @db.VarChar(255)
+  firstName          String     @db.VarChar(100)
+  lastName           String     @db.VarChar(100)
+  phone              String?    @db.VarChar(40)
+  jobTitle           String?    @db.VarChar(120)
+  department         String?    @db.VarChar(120)
+  joiningDate        DateTime?  @db.Date
+  managerId          String?    @db.Char(36)
+  mustChangePassword Boolean    @default(false)
+  status             UserStatus @default(INVITED)
+  deactivatedAt      DateTime?  @db.DateTime(3)
+  lastLoginAt        DateTime?  @db.DateTime(3)
+  createdAt          DateTime   @default(now()) @db.DateTime(3)
+  updatedAt          DateTime   @updatedAt @db.DateTime(3)
 
   organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  manager          User?         @relation("TeamHierarchy", fields: [managerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  teamMembers      User[]        @relation("TeamHierarchy")
   userRoles        UserRole[]
   assignedStudents Student[]     @relation("StudentAssignee")
   auditLogs        AuditLog[]    @relation("AuditActor")
@@ -69,6 +76,7 @@ model User {
   @@unique([organizationId, email])
   @@unique([id, organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, managerId])
   @@index([organizationId, lastName, firstName])
 }
 

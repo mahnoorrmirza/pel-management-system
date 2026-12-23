@@ -50,9 +50,17 @@ function ActivityFeed({
 
       <div className="activity-list">
         {status === 'not_authorized' ? (
-          <p className="panel-empty-state">Your account cannot view recent activity.</p>
+          <div className="pel-empty-state">
+            <span aria-hidden="true">◎</span>
+            <strong>Activity is restricted</strong>
+            <p>Your account cannot view recent activity.</p>
+          </div>
         ) : activities.length === 0 ? (
-          <p className="panel-empty-state">No recent activity has been recorded.</p>
+          <div className="pel-empty-state">
+            <span aria-hidden="true">◎</span>
+            <strong>No recent activity</strong>
+            <p>New team activity will appear here when it is recorded.</p>
+          </div>
         ) : (
           activities.map((activity) => (
             <article className="activity-item" key={activity.id}>

@@ -4,14 +4,20 @@ import { useAuth } from './auth/AuthContext'
 import LoginPage from './auth/LoginPage'
 import ActivityFeed from './components/ActivityFeed'
 import ApplicationOverview from './components/ApplicationOverview'
+import DashboardSnapshot from './components/DashboardSnapshot'
+import Drawer from './components/Drawer'
+import SearchableSelect from './components/SearchableSelect'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import TopBar from './components/TopBar'
+import ToastStack, { type ToastMessage } from './components/Toast'
+import { UiModal } from './components/ui/Ui'
 import ApplicationManagement from './features/applications/ApplicationManagement'
 import DocumentManagement from './features/documents/DocumentManagement'
 import EmployeeManagement from './features/employees/EmployeeManagement'
 import LeadsEnquiries from './features/leads/LeadsEnquiries'
 import ReportsAnalytics from './features/reports/ReportsAnalytics'
+import './styles/pel20-dashboard.css'
 const SettingsManagement = lazy(
   () => import('./features/settings/SettingsManagement'),
 )
@@ -29,6 +35,7 @@ import type {
   Statistic,
 } from './data/dashboardData'
 import './App.css'
+import './styles/app-redesign.css'
 
 type DashboardLoadState =
   | { status: 'loading' }
@@ -68,93 +75,224 @@ function toStatistic(
 
 function DashboardHome({
   summary,
-  onViewReports,
-  onViewTasks,
+  onNavigate,
+  onRefresh,
 }: {
   summary: DashboardSummary
-  onViewReports: () => void
-  onViewTasks: () => void
+  onNavigate: (page: string) => void
+  onRefresh: () => void
 }) {
+  const [createOpen, setCreateOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const statistics = [
-    toStatistic(
-      'Total Students',
-      'students',
-      summary.metrics.totalStudents,
-      'Students in your organization',
-      'Student data is not connected.',
-    ),
-    toStatistic(
-      'Active Applications',
-      'applications',
-      summary.metrics.activeApplications,
-      'Applications currently in progress',
-      'Application data is not connected.',
-    ),
-    toStatistic(
-      'New Enquiries',
-      'enquiries',
-      summary.metrics.newEnquiries,
-      'Student records marked New enquiry',
-      'Student enquiry data is not connected.',
-    ),
-    toStatistic(
-      'Visa Approved',
-      'visa',
-      summary.metrics.visaApproved,
-      'Student records marked Visa approved',
-      'Student visa data is not connected.',
-    ),
+    {
+      page: 'Students',
+      statistic: toStatistic(
+        'Total Students',
+        'students',
+        summary.metrics.totalStudents,
+        'Students in your organization',
+        'Student data is not connected.',
+      ),
+    },
+    {
+      page: 'Applications',
+      statistic: toStatistic(
+        'Active Applications',
+        'applications',
+        summary.metrics.activeApplications,
+        'Applications currently in progress',
+        'Application data is not connected.',
+      ),
+    },
+    {
+      page: 'Leads & Enquiries',
+      statistic: toStatistic(
+        'New Enquiries',
+        'enquiries',
+        summary.metrics.newEnquiries,
+        'Student records marked New enquiry',
+        'Student enquiry data is not connected.',
+      ),
+    },
+    {
+      page: 'Students',
+      statistic: toStatistic(
+        'Visa Approved',
+        'visa',
+        summary.metrics.visaApproved,
+        'Student records marked Visa approved',
+        'Student visa data is not connected.',
+      ),
+    },
+  ]
+  const workspaceOptions = [
+    { value: 'Students', label: 'Students', description: 'Profiles and study plans' },
+    { value: 'Leads & Enquiries', label: 'Leads & Enquiries', description: 'Pipeline and follow-ups' },
+    { value: 'Applications', label: 'Applications', description: 'Admission workflow' },
+    { value: 'Documents', label: 'Documents', description: 'Student document records' },
+    { value: 'Tasks & Follow-ups', label: 'Tasks & Follow-ups', description: 'Team planning' },
+    { value: 'Employees', label: 'Employees', description: 'Directory and permissions' },
+    { value: 'Reports', label: 'Reports', description: 'Analytics and exports' },
+  ]
+  const quickCreateOptions = [
+    { value: 'Students', label: 'Student workspace', description: 'Open the student directory' },
+    { value: 'Leads & Enquiries', label: 'Enquiry workspace', description: 'Open the enquiry pipeline' },
+    { value: 'Applications', label: 'Application workspace', description: 'Open the application register' },
+    { value: 'Tasks & Follow-ups', label: 'Task workspace', description: 'Open task planning' },
   ]
 
   return (
-    <>
-      <section aria-labelledby="page-title" className="welcome-row">
+    <div className="pel-dashboard">
+      <section aria-labelledby="page-title" className="pel-dashboard-header">
         <div>
-          <p className="eyebrow">OVERVIEW</p>
-          <h1 id="page-title">Dashboard</h1>
-          <p className="welcome-copy">
-            Current organization records and connected system activity.
+          <p className="pel-dashboard-eyebrow">ORGANIZATION OVERVIEW</p>
+          <h1 id="page-title">Good day, here is your workspace.</h1>
+          <p>
+            A focused view of the records and actions that need your attention.
           </p>
         </div>
-        <div className="date-chip">
-          <span className="calendar-mark" aria-hidden="true">
-            <svg viewBox="0 0 20 20">
-              <rect x="3" y="5" width="14" height="12" rx="2" />
-              <path d="M6.5 3v4M13.5 3v4M3 8.5h14" />
-            </svg>
-          </span>
-          <span>
-            {new Intl.DateTimeFormat(undefined, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            }).format(new Date())}
-          </span>
+        <div className="pel-dashboard-header-actions">
+          <SearchableSelect
+            label="Jump to workspace"
+            onChange={onNavigate}
+            options={workspaceOptions}
+            placeholder="Jump to workspace"
+          />
+          <button
+            className="pel-secondary-action"
+            onClick={onRefresh}
+            type="button"
+          >
+            Refresh
+          </button>
+          <button
+            className="pel-primary-action"
+            onClick={() => setCreateOpen(true)}
+            type="button"
+          >
+            <span aria-hidden="true">+</span> Quick navigation
+          </button>
         </div>
       </section>
 
-      <section aria-label="Key statistics" className="stats-grid">
-        {statistics.map((statistic) => (
-          <StatCard key={statistic.label} statistic={statistic} />
+      <section aria-label="Key statistics" className="pel-kpi-grid">
+        {statistics.map(({ page, statistic }) => (
+          <StatCard
+            key={statistic.label}
+            onClick={() => onNavigate(page)}
+            statistic={statistic}
+          />
         ))}
       </section>
 
-      <section className="insights-grid">
-        <ApplicationOverview />
-        <ActivityFeed
-          activities={summary.recentActivity.activities}
-          status={summary.recentActivity.status}
-          onViewReports={onViewReports}
-          onViewTasks={onViewTasks}
-        />
+      <section className="pel-dashboard-grid">
+        <DashboardSnapshot onNavigate={onNavigate} summary={summary} />
+        <div className="pel-dashboard-side-stack">
+          <section className="pel-quick-actions">
+            <div>
+              <p className="pel-panel-eyebrow">SHORTCUTS</p>
+              <h2>Quick actions</h2>
+            </div>
+            <button onClick={() => onNavigate('Students')} type="button">
+              <span>Manage students</span><b>→</b>
+            </button>
+            <button onClick={() => onNavigate('Leads & Enquiries')} type="button">
+              <span>Review enquiries</span><b>→</b>
+            </button>
+            <button onClick={() => onNavigate('Tasks & Follow-ups')} type="button">
+              <span>Open task queue</span><b>→</b>
+            </button>
+            <button onClick={() => setDrawerOpen(true)} type="button">
+              <span>Workspace summary</span><b>→</b>
+            </button>
+          </section>
+          <ActivityFeed
+            activities={summary.recentActivity.activities}
+            status={summary.recentActivity.status}
+            onViewReports={() => onNavigate('Reports')}
+            onViewTasks={() => onNavigate('Tasks & Follow-ups')}
+          />
+        </div>
       </section>
 
-      <footer className="dashboard-footer">
+      <section className="pel-dashboard-bottom-grid">
+        <ApplicationOverview onOpenApplications={() => onNavigate('Applications')} />
+      </section>
+
+      {createOpen && (
+        <UiModal
+          ariaLabelledBy="quick-create-title"
+          onClose={() => setCreateOpen(false)}
+          size="sm"
+        >
+          <div className="pel-modal-header">
+            <div>
+              <p className="pel-panel-eyebrow">QUICK NAVIGATION</p>
+              <h2 id="quick-create-title">Choose a workspace</h2>
+              <p>Select the module where you want to continue.</p>
+            </div>
+            <button
+              aria-label="Close quick navigation"
+              className="pel-icon-button"
+              onClick={() => setCreateOpen(false)}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          <div className="pel-modal-options">
+            {quickCreateOptions.map((option) => (
+              <button
+                key={option.value}
+                onClick={() => {
+                  setCreateOpen(false)
+                  onNavigate(option.value)
+                }}
+                type="button"
+              >
+                <strong>{option.label}</strong>
+                <span>{option.description}</span>
+                <b aria-hidden="true">→</b>
+              </button>
+            ))}
+          </div>
+        </UiModal>
+      )}
+
+      {drawerOpen && (
+        <Drawer
+          description="Current API-visible values for this organization."
+          onClose={() => setDrawerOpen(false)}
+          title="Workspace summary"
+        >
+          <div className="pel-drawer-metrics">
+            {statistics.map(({ statistic }) => (
+              <div key={statistic.label}>
+                <span>{statistic.label}</span>
+                <strong>{statistic.value}</strong>
+                <p>{statistic.note}</p>
+              </div>
+            ))}
+          </div>
+          <button
+            className="pel-primary-action pel-drawer-action"
+            onClick={() => {
+              setDrawerOpen(false)
+              onNavigate('Reports')
+            }}
+            type="button"
+          >
+            Open reports
+          </button>
+        </Drawer>
+      )}
+
+      <footer className="pel-dashboard-footer">
         <span>Pak Euro Links Management System</span>
         <span>Internal use only</span>
       </footer>
-    </>
+    </div>
   )
 }
 
@@ -169,6 +307,14 @@ function DashboardApp({
   const [systemSettings, setSystemSettings] = useState(getSystemSettings)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('pel-sidebar-collapsed') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [toast, setToast] = useState<ToastMessage | null>(null)
   const [recordToOpen, setRecordToOpen] = useState<{
     page: SearchPage
     id: string
@@ -178,11 +324,18 @@ function DashboardApp({
     status: 'loading',
   })
 
-  const refreshDashboardData = useCallback(async () => {
+  const refreshDashboardData = useCallback(async (announce: boolean) => {
     setDashboardState({ status: 'loading' })
     try {
       const summary = await apiClient.getDashboardSummary()
       setDashboardState({ status: 'ready', summary })
+      if (announce) {
+        setToast({
+          id: Date.now(),
+          message: 'Dashboard data refreshed.',
+          tone: 'success',
+        })
+      }
     } catch (error) {
       setDashboardState({
         status: 'error',
@@ -191,12 +344,19 @@ function DashboardApp({
             ? error.message
             : 'Dashboard data could not be loaded. Please try again.',
       })
+      if (announce) {
+        setToast({
+          id: Date.now(),
+          message: 'Dashboard refresh failed. Please try again.',
+          tone: 'error',
+        })
+      }
     }
   }, [])
 
   useEffect(() => {
     if (activePage === 'Dashboard') {
-      void Promise.resolve().then(refreshDashboardData)
+      void Promise.resolve().then(() => refreshDashboardData(false))
     }
   }, [activePage, refreshDashboardData])
 
@@ -214,15 +374,34 @@ function DashboardApp({
     <div className="app-shell">
       <Sidebar
         activePage={activePage}
+        currentRole={
+  user.roles.some((role) => role.name.toLowerCase() === 'admin')
+    ? 'Admin'
+    : user.roles.some((role) => role.name.toLowerCase() === 'manager')
+      ? 'Manager'
+      : 'Employee'
+}
         isOpen={sidebarOpen}
         companyName={systemSettings.general.companyName}
         companyLogoDataUrl={systemSettings.general.logoDataUrl}
+        isCollapsed={sidebarCollapsed}
         onClose={() => setSidebarOpen(false)}
         onNavigate={(page) => {
           setActivePage(page)
           setSearch('')
           setRecordToOpen(null)
           setSidebarOpen(false)
+        }}
+        onToggleCollapse={() => {
+          setSidebarCollapsed((collapsed) => {
+            const next = !collapsed
+            try {
+              window.localStorage.setItem('pel-sidebar-collapsed', String(next))
+            } catch {
+              // The collapse state remains available for this session.
+            }
+            return next
+          })
         }}
       />
       {sidebarOpen && (
@@ -234,10 +413,10 @@ function DashboardApp({
         />
       )}
 
-      <div className="main-area">
+      <div className={`main-area${sidebarCollapsed ? ' main-area-collapsed' : ''}`}>
         <TopBar
           onMenuClick={() => setSidebarOpen(true)}
-          onProfileClick={() => {
+          onSettingsClick={() => {
             setActivePage('Settings')
             setSearch('')
             setSidebarOpen(false)
@@ -304,7 +483,15 @@ function DashboardApp({
             <ReportsAnalytics searchQuery={search} />
           ) : activePage === 'Settings' ? (
             <Suspense fallback={<div className="settings-loading">Loading settings…</div>}>
-              <SettingsManagement currentRole="Admin" />
+             <SettingsManagement
+  currentRole={
+    user.roles.some((role) => role.name.toLowerCase() === 'admin')
+      ? 'Admin'
+      : user.roles.some((role) => role.name.toLowerCase() === 'manager')
+        ? 'Manager'
+        : 'Employee'
+  }
+/>
             </Suspense>
           ) : (
             <>
@@ -316,27 +503,28 @@ function DashboardApp({
                 <section aria-labelledby="dashboard-error-title" className="dashboard-state">
                   <h1 id="dashboard-error-title">Dashboard unavailable</h1>
                   <p role="alert">{dashboardState.message}</p>
-                  <button onClick={() => void refreshDashboardData()} type="button">
+                  <button onClick={() => void refreshDashboardData(true)} type="button">
                     Try again
                   </button>
                 </section>
               ) : (
                 <DashboardHome
+                  onNavigate={(page) => {
+                    setActivePage(page)
+                    setSearch('')
+                  }}
+                  onRefresh={() => void refreshDashboardData(true)}
                   summary={dashboardState.summary}
-                  onViewReports={() => {
-                    setActivePage('Reports')
-                    setSearch('')
-                  }}
-                  onViewTasks={() => {
-                    setActivePage('Tasks & Follow-ups')
-                    setSearch('')
-                  }}
                 />
               )}
             </>
           )}
         </main>
       </div>
+      <ToastStack
+        onDismiss={() => setToast(null)}
+        toasts={toast ? [toast] : []}
+      />
     </div>
   )
 }
@@ -375,7 +563,12 @@ function App() {
     return <LoginPage />
   }
 
-  return <DashboardApp user={state.user} onLogout={() => void logout()} />
+    return (
+    <DashboardApp
+      user={state.user}
+      onLogout={() => void logout()}
+    />
+  )
 }
 
 export default App

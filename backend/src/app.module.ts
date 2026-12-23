@@ -5,6 +5,7 @@ import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { EmployeesModule } from "./employees/employees.module";
+import { RolesModule } from "./roles/roles.module";
 import { StudentsModule } from "./students/students.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 
@@ -17,13 +18,31 @@ const environmentSchema = Joi.object({
     .uri({ scheme: ["http", "https"] })
     .required(),
   DATABASE_URL: Joi.string()
-    .uri({ scheme: ["mysql"] })
-    .required(),
+    .required()
+    .custom((value, helpers) => {
+      try {
+        const databaseUrl = new URL(value);
+        if (
+          databaseUrl.protocol !== "mysql:" ||
+          !databaseUrl.hostname ||
+          !databaseUrl.pathname.slice(1)
+        ) {
+          return helpers.error("string.mysqlUrl");
+        }
+      } catch {
+        return helpers.error("string.mysqlUrl");
+      }
+      return value;
+    })
+    .messages({
+      "string.mysqlUrl":
+        '"{{#label}}" must be a valid mysql:// URL with a host and database name',
+    }),
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
 }).unknown(true);
 
-function validateEnvironment(
+export function validateEnvironment(
   environment: Record<string, unknown>,
 ): Record<string, unknown> {
   const { error, value } = environmentSchema.validate(environment, {
@@ -66,6 +85,7 @@ function validateEnvironment(
     PrismaModule,
     HealthModule,
     AuthModule,
+    RolesModule,
     EmployeesModule,
     StudentsModule,
     DashboardModule,
