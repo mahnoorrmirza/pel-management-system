@@ -83,3 +83,19 @@ CREATE TABLE `RecentRecordView` (
   CONSTRAINT `RecentRecordView_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `RecentRecordView_userId_organizationId_fkey` FOREIGN KEY (`userId`, `organizationId`) REFERENCES `User`(`id`, `organizationId`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `PasswordResetToken` (
+  `id` CHAR(36) NOT NULL,
+  `organizationId` CHAR(36) NOT NULL,
+  `userId` CHAR(36) NOT NULL,
+  `tokenHash` CHAR(64) NOT NULL,
+  `expiresAt` DATETIME(3) NOT NULL,
+  `usedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `PasswordResetToken_tokenHash_key` (`tokenHash`),
+  INDEX `PasswordResetToken_organizationId_userId_expiresAt_idx` (`organizationId`, `userId`, `expiresAt`),
+  INDEX `PasswordResetToken_expiresAt_idx` (`expiresAt`),
+  CONSTRAINT `PasswordResetToken_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `PasswordResetToken_userId_organizationId_fkey` FOREIGN KEY (`userId`, `organizationId`) REFERENCES `User`(`id`, `organizationId`) ON DELETE CASCADE ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

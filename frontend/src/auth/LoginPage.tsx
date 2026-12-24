@@ -9,9 +9,31 @@ import './LoginPage.css'
 const DEFAULT_ORGANIZATION_SLUG = 'pak-euro-links'
 const isApiConfigured = Boolean((import.meta.env?.VITE_API_BASE_URL ?? '').trim())
 
+function readInitialResetToken(): string {
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const token = (params.get('resetToken') ?? '').trim()
+    if (token) {
+      params.delete('resetToken')
+      const next = params.toString()
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`,
+      )
+    }
+    return token
+  } catch {
+    return ''
+  }
+}
+
 export default function LoginPage() {
   const { login, retrySession, state } = useAuth()
-  const [mode, setMode] = useState<'login' | 'forgot' | 'activate'>('login')
+  const [resetToken, setResetToken] = useState(() => readInitialResetToken())
+  const [mode, setMode] = useState<'login' | 'forgot' | 'activate' | 'reset'>(
+    () => (resetToken ? 'reset' : 'login'),
+  )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -39,6 +61,12 @@ export default function LoginPage() {
           email: email.trim(),
         })
         setInfoMessage(result.message)
+      } else if (mode === 'reset') {
+        await apiClient.resetPassword(resetToken, newPassword)
+        setResetToken('')
+        setNewPassword('')
+        setMode('login')
+        setInfoMessage('Your password has been updated. Please sign in with your new password.')
       } else {
         await apiClient.activateAccount({
           organizationSlug: DEFAULT_ORGANIZATION_SLUG,
@@ -56,7 +84,9 @@ export default function LoginPage() {
           ? error.message
           : mode === 'forgot'
             ? 'Could not process the password reset request. Please try again.'
-            : 'Could not activate your account. Check your details and try again.',
+            : mode === 'reset'
+              ? 'Could not reset your password. Your link may have expired.'
+              : 'Could not activate your account. Check your details and try again.',
       )
     } finally {
       setIsSubmitting(false)
@@ -105,7 +135,7 @@ export default function LoginPage() {
             <span className="pel-login-kicker">
               {mode === 'login'
                 ? 'WELCOME BACK'
-                : mode === 'forgot'
+                : mode === 'forgot' || mode === 'reset'
                   ? 'PASSWORD RECOVERY'
                   : 'FIRST-TIME SETUP'}
             </span>
@@ -114,14 +144,18 @@ export default function LoginPage() {
                 ? 'Sign in to your workspace'
                 : mode === 'forgot'
                   ? 'Forgot password'
-                  : 'Activate your account'}
+                  : mode === 'reset'
+                    ? 'Set a new password'
+                    : 'Activate your account'}
             </h2>
             <p className="pel-login-intro">
               {mode === 'login'
                 ? 'Use the work email and password provided by your administrator.'
                 : mode === 'forgot'
                   ? 'Enter your work email to request password recovery instructions.'
-                  : 'Enter the temporary password you received and pick a strong new password.'}
+                  : mode === 'reset'
+                    ? 'Choose a strong new password of at least 12 characters for your account.'
+                    : 'Enter the temporary password you received and pick a strong new password.'}
             </p>
 
             {error && (
@@ -138,20 +172,22 @@ export default function LoginPage() {
             )}
 
             <form className="pel-login-form" onSubmit={handleSubmit}>
-              <label className="pel-login-field">
-                <span>Work email</span>
-                <input
-                  autoComplete="username"
-                  maxLength={254}
-                  placeholder="name@pakeurolinks.com"
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </label>
+              {mode !== 'reset' && (
+                <label className="pel-login-field">
+                  <span>Work email</span>
+                  <input
+                    autoComplete="username"
+                    maxLength={254}
+                    placeholder="name@pakeurolinks.com"
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+              )}
 
-              {mode !== 'forgot' && (
+              {(mode === 'login' || mode === 'activate') && (
                 <label className="pel-login-field">
                   <span>{mode === 'login' ? 'Password' : 'Temporary password'}</span>
                   <span className="pel-login-password-wrap">
@@ -180,7 +216,7 @@ export default function LoginPage() {
                 </label>
               )}
 
-              {mode === 'activate' && (
+              {(mode === 'activate' || mode === 'reset') && (
                 <label className="pel-login-field">
                   <span>New password</span>
                   <input
@@ -220,7 +256,9 @@ export default function LoginPage() {
                       ? 'Signing in…'
                       : mode === 'forgot'
                         ? 'Submitting…'
-                        : 'Activating…'}
+                        : mode === 'reset'
+                          ? 'Updating password…'
+                          : 'Activating…'}
                   </>
                 ) : (
                   <>
@@ -228,7 +266,9 @@ export default function LoginPage() {
                       ? 'Sign In'
                       : mode === 'forgot'
                         ? 'Send recovery request'
-                        : 'Activate & sign in'}{' '}
+                        : mode === 'reset'
+                          ? 'Update password'
+                          : 'Activate & sign in'}{' '}
                     <span aria-hidden="true">→</span>
                   </>
                 )}

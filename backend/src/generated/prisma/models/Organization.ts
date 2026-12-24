@@ -226,6 +226,7 @@ export type OrganizationWhereInput = {
   userFavorites?: Prisma.UserFavoriteListRelationFilter
   savedFilters?: Prisma.SavedFilterListRelationFilter
   recentRecordViews?: Prisma.RecentRecordViewListRelationFilter
+  passwordResetTokens?: Prisma.PasswordResetTokenListRelationFilter
 }
 
 export type OrganizationOrderByWithRelationInput = {
@@ -261,6 +262,7 @@ export type OrganizationOrderByWithRelationInput = {
   userFavorites?: Prisma.UserFavoriteOrderByRelationAggregateInput
   savedFilters?: Prisma.SavedFilterOrderByRelationAggregateInput
   recentRecordViews?: Prisma.RecentRecordViewOrderByRelationAggregateInput
+  passwordResetTokens?: Prisma.PasswordResetTokenOrderByRelationAggregateInput
   _relevance?: Prisma.OrganizationOrderByRelevanceInput
 }
 
@@ -300,6 +302,7 @@ export type OrganizationWhereUniqueInput = Prisma.AtLeast<{
   userFavorites?: Prisma.UserFavoriteListRelationFilter
   savedFilters?: Prisma.SavedFilterListRelationFilter
   recentRecordViews?: Prisma.RecentRecordViewListRelationFilter
+  passwordResetTokens?: Prisma.PasswordResetTokenListRelationFilter
 }, "id" | "slug">
 
 export type OrganizationOrderByWithAggregationInput = {
@@ -363,6 +366,7 @@ export type OrganizationCreateInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateInput = {
@@ -398,6 +402,7 @@ export type OrganizationUncheckedCreateInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUpdateInput = {
@@ -433,6 +438,7 @@ export type OrganizationUpdateInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateInput = {
@@ -468,6 +474,7 @@ export type OrganizationUncheckedUpdateInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateManyInput = {
@@ -897,6 +904,20 @@ export type OrganizationUpdateOneRequiredWithoutRecentRecordViewsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OrganizationUpdateToOneWithWhereWithoutRecentRecordViewsInput, Prisma.OrganizationUpdateWithoutRecentRecordViewsInput>, Prisma.OrganizationUncheckedUpdateWithoutRecentRecordViewsInput>
 }
 
+export type OrganizationCreateNestedOneWithoutPasswordResetTokensInput = {
+  create?: Prisma.XOR<Prisma.OrganizationCreateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedCreateWithoutPasswordResetTokensInput>
+  connectOrCreate?: Prisma.OrganizationCreateOrConnectWithoutPasswordResetTokensInput
+  connect?: Prisma.OrganizationWhereUniqueInput
+}
+
+export type OrganizationUpdateOneRequiredWithoutPasswordResetTokensNestedInput = {
+  create?: Prisma.XOR<Prisma.OrganizationCreateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedCreateWithoutPasswordResetTokensInput>
+  connectOrCreate?: Prisma.OrganizationCreateOrConnectWithoutPasswordResetTokensInput
+  upsert?: Prisma.OrganizationUpsertWithoutPasswordResetTokensInput
+  connect?: Prisma.OrganizationWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.OrganizationUpdateToOneWithWhereWithoutPasswordResetTokensInput, Prisma.OrganizationUpdateWithoutPasswordResetTokensInput>, Prisma.OrganizationUncheckedUpdateWithoutPasswordResetTokensInput>
+}
+
 export type OrganizationCreateWithoutUsersInput = {
   id?: string
   name: string
@@ -929,6 +950,7 @@ export type OrganizationCreateWithoutUsersInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutUsersInput = {
@@ -963,6 +985,7 @@ export type OrganizationUncheckedCreateWithoutUsersInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutUsersInput = {
@@ -1013,6 +1036,7 @@ export type OrganizationUpdateWithoutUsersInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutUsersInput = {
@@ -1047,6 +1071,7 @@ export type OrganizationUncheckedUpdateWithoutUsersInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutStudentsInput = {
@@ -1081,6 +1106,7 @@ export type OrganizationCreateWithoutStudentsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutStudentsInput = {
@@ -1115,6 +1141,7 @@ export type OrganizationUncheckedCreateWithoutStudentsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutStudentsInput = {
@@ -1165,6 +1192,7 @@ export type OrganizationUpdateWithoutStudentsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutStudentsInput = {
@@ -1199,6 +1227,7 @@ export type OrganizationUncheckedUpdateWithoutStudentsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutAcademicRecordsInput = {
@@ -1233,6 +1262,7 @@ export type OrganizationCreateWithoutAcademicRecordsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutAcademicRecordsInput = {
@@ -1267,6 +1297,7 @@ export type OrganizationUncheckedCreateWithoutAcademicRecordsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutAcademicRecordsInput = {
@@ -1317,6 +1348,7 @@ export type OrganizationUpdateWithoutAcademicRecordsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutAcademicRecordsInput = {
@@ -1351,6 +1383,7 @@ export type OrganizationUncheckedUpdateWithoutAcademicRecordsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutLeadsInput = {
@@ -1385,6 +1418,7 @@ export type OrganizationCreateWithoutLeadsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutLeadsInput = {
@@ -1419,6 +1453,7 @@ export type OrganizationUncheckedCreateWithoutLeadsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutLeadsInput = {
@@ -1469,6 +1504,7 @@ export type OrganizationUpdateWithoutLeadsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutLeadsInput = {
@@ -1503,6 +1539,7 @@ export type OrganizationUncheckedUpdateWithoutLeadsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutLeadContactsInput = {
@@ -1537,6 +1574,7 @@ export type OrganizationCreateWithoutLeadContactsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutLeadContactsInput = {
@@ -1571,6 +1609,7 @@ export type OrganizationUncheckedCreateWithoutLeadContactsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutLeadContactsInput = {
@@ -1621,6 +1660,7 @@ export type OrganizationUpdateWithoutLeadContactsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutLeadContactsInput = {
@@ -1655,6 +1695,7 @@ export type OrganizationUncheckedUpdateWithoutLeadContactsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutApplicationsInput = {
@@ -1689,6 +1730,7 @@ export type OrganizationCreateWithoutApplicationsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutApplicationsInput = {
@@ -1723,6 +1765,7 @@ export type OrganizationUncheckedCreateWithoutApplicationsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutApplicationsInput = {
@@ -1773,6 +1816,7 @@ export type OrganizationUpdateWithoutApplicationsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutApplicationsInput = {
@@ -1807,6 +1851,7 @@ export type OrganizationUncheckedUpdateWithoutApplicationsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutApplicationDeadlinesInput = {
@@ -1841,6 +1886,7 @@ export type OrganizationCreateWithoutApplicationDeadlinesInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutApplicationDeadlinesInput = {
@@ -1875,6 +1921,7 @@ export type OrganizationUncheckedCreateWithoutApplicationDeadlinesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutApplicationDeadlinesInput = {
@@ -1925,6 +1972,7 @@ export type OrganizationUpdateWithoutApplicationDeadlinesInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutApplicationDeadlinesInput = {
@@ -1959,6 +2007,7 @@ export type OrganizationUncheckedUpdateWithoutApplicationDeadlinesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutApplicationStatusHistoryInput = {
@@ -1993,6 +2042,7 @@ export type OrganizationCreateWithoutApplicationStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutApplicationStatusHistoryInput = {
@@ -2027,6 +2077,7 @@ export type OrganizationUncheckedCreateWithoutApplicationStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutApplicationStatusHistoryInput = {
@@ -2077,6 +2128,7 @@ export type OrganizationUpdateWithoutApplicationStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutApplicationStatusHistoryInput = {
@@ -2111,6 +2163,7 @@ export type OrganizationUncheckedUpdateWithoutApplicationStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutApplicationUpdatesInput = {
@@ -2145,6 +2198,7 @@ export type OrganizationCreateWithoutApplicationUpdatesInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutApplicationUpdatesInput = {
@@ -2179,6 +2233,7 @@ export type OrganizationUncheckedCreateWithoutApplicationUpdatesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutApplicationUpdatesInput = {
@@ -2229,6 +2284,7 @@ export type OrganizationUpdateWithoutApplicationUpdatesInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutApplicationUpdatesInput = {
@@ -2263,6 +2319,7 @@ export type OrganizationUncheckedUpdateWithoutApplicationUpdatesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutDocumentsInput = {
@@ -2297,6 +2354,7 @@ export type OrganizationCreateWithoutDocumentsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutDocumentsInput = {
@@ -2331,6 +2389,7 @@ export type OrganizationUncheckedCreateWithoutDocumentsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutDocumentsInput = {
@@ -2381,6 +2440,7 @@ export type OrganizationUpdateWithoutDocumentsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutDocumentsInput = {
@@ -2415,6 +2475,7 @@ export type OrganizationUncheckedUpdateWithoutDocumentsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutDocumentStatusHistoryInput = {
@@ -2449,6 +2510,7 @@ export type OrganizationCreateWithoutDocumentStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutDocumentStatusHistoryInput = {
@@ -2483,6 +2545,7 @@ export type OrganizationUncheckedCreateWithoutDocumentStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutDocumentStatusHistoryInput = {
@@ -2533,6 +2596,7 @@ export type OrganizationUpdateWithoutDocumentStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutDocumentStatusHistoryInput = {
@@ -2567,6 +2631,7 @@ export type OrganizationUncheckedUpdateWithoutDocumentStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutDocumentReviewNotesInput = {
@@ -2601,6 +2666,7 @@ export type OrganizationCreateWithoutDocumentReviewNotesInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutDocumentReviewNotesInput = {
@@ -2635,6 +2701,7 @@ export type OrganizationUncheckedCreateWithoutDocumentReviewNotesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutDocumentReviewNotesInput = {
@@ -2685,6 +2752,7 @@ export type OrganizationUpdateWithoutDocumentReviewNotesInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutDocumentReviewNotesInput = {
@@ -2719,6 +2787,7 @@ export type OrganizationUncheckedUpdateWithoutDocumentReviewNotesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutTasksInput = {
@@ -2753,6 +2822,7 @@ export type OrganizationCreateWithoutTasksInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutTasksInput = {
@@ -2787,6 +2857,7 @@ export type OrganizationUncheckedCreateWithoutTasksInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutTasksInput = {
@@ -2837,6 +2908,7 @@ export type OrganizationUpdateWithoutTasksInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutTasksInput = {
@@ -2871,6 +2943,7 @@ export type OrganizationUncheckedUpdateWithoutTasksInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutTaskStatusHistoryInput = {
@@ -2905,6 +2978,7 @@ export type OrganizationCreateWithoutTaskStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutTaskStatusHistoryInput = {
@@ -2939,6 +3013,7 @@ export type OrganizationUncheckedCreateWithoutTaskStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutTaskStatusHistoryInput = {
@@ -2989,6 +3064,7 @@ export type OrganizationUpdateWithoutTaskStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutTaskStatusHistoryInput = {
@@ -3023,6 +3099,7 @@ export type OrganizationUncheckedUpdateWithoutTaskStatusHistoryInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutFollowUpsInput = {
@@ -3057,6 +3134,7 @@ export type OrganizationCreateWithoutFollowUpsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutFollowUpsInput = {
@@ -3091,6 +3169,7 @@ export type OrganizationUncheckedCreateWithoutFollowUpsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutFollowUpsInput = {
@@ -3141,6 +3220,7 @@ export type OrganizationUpdateWithoutFollowUpsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutFollowUpsInput = {
@@ -3175,6 +3255,7 @@ export type OrganizationUncheckedUpdateWithoutFollowUpsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutSystemOptionsInput = {
@@ -3209,6 +3290,7 @@ export type OrganizationCreateWithoutSystemOptionsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutSystemOptionsInput = {
@@ -3243,6 +3325,7 @@ export type OrganizationUncheckedCreateWithoutSystemOptionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutSystemOptionsInput = {
@@ -3293,6 +3376,7 @@ export type OrganizationUpdateWithoutSystemOptionsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutSystemOptionsInput = {
@@ -3327,6 +3411,7 @@ export type OrganizationUncheckedUpdateWithoutSystemOptionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutCustomFieldDefinitionsInput = {
@@ -3361,6 +3446,7 @@ export type OrganizationCreateWithoutCustomFieldDefinitionsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutCustomFieldDefinitionsInput = {
@@ -3395,6 +3481,7 @@ export type OrganizationUncheckedCreateWithoutCustomFieldDefinitionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutCustomFieldDefinitionsInput = {
@@ -3445,6 +3532,7 @@ export type OrganizationUpdateWithoutCustomFieldDefinitionsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutCustomFieldDefinitionsInput = {
@@ -3479,6 +3567,7 @@ export type OrganizationUncheckedUpdateWithoutCustomFieldDefinitionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutRolesInput = {
@@ -3513,6 +3602,7 @@ export type OrganizationCreateWithoutRolesInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutRolesInput = {
@@ -3547,6 +3637,7 @@ export type OrganizationUncheckedCreateWithoutRolesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutRolesInput = {
@@ -3597,6 +3688,7 @@ export type OrganizationUpdateWithoutRolesInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutRolesInput = {
@@ -3631,6 +3723,7 @@ export type OrganizationUncheckedUpdateWithoutRolesInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutAuditLogsInput = {
@@ -3665,6 +3758,7 @@ export type OrganizationCreateWithoutAuditLogsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutAuditLogsInput = {
@@ -3699,6 +3793,7 @@ export type OrganizationUncheckedCreateWithoutAuditLogsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutAuditLogsInput = {
@@ -3749,6 +3844,7 @@ export type OrganizationUpdateWithoutAuditLogsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutAuditLogsInput = {
@@ -3783,6 +3879,7 @@ export type OrganizationUncheckedUpdateWithoutAuditLogsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutAuthSessionsInput = {
@@ -3817,6 +3914,7 @@ export type OrganizationCreateWithoutAuthSessionsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutAuthSessionsInput = {
@@ -3851,6 +3949,7 @@ export type OrganizationUncheckedCreateWithoutAuthSessionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutAuthSessionsInput = {
@@ -3901,6 +4000,7 @@ export type OrganizationUpdateWithoutAuthSessionsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutAuthSessionsInput = {
@@ -3935,6 +4035,7 @@ export type OrganizationUncheckedUpdateWithoutAuthSessionsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutNotificationsInput = {
@@ -3969,6 +4070,7 @@ export type OrganizationCreateWithoutNotificationsInput = {
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutNotificationsInput = {
@@ -4003,6 +4105,7 @@ export type OrganizationUncheckedCreateWithoutNotificationsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutNotificationsInput = {
@@ -4053,6 +4156,7 @@ export type OrganizationUpdateWithoutNotificationsInput = {
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutNotificationsInput = {
@@ -4087,6 +4191,7 @@ export type OrganizationUncheckedUpdateWithoutNotificationsInput = {
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutUserFavoritesInput = {
@@ -4121,6 +4226,7 @@ export type OrganizationCreateWithoutUserFavoritesInput = {
   notifications?: Prisma.NotificationCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutUserFavoritesInput = {
@@ -4155,6 +4261,7 @@ export type OrganizationUncheckedCreateWithoutUserFavoritesInput = {
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutUserFavoritesInput = {
@@ -4205,6 +4312,7 @@ export type OrganizationUpdateWithoutUserFavoritesInput = {
   notifications?: Prisma.NotificationUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutUserFavoritesInput = {
@@ -4239,6 +4347,7 @@ export type OrganizationUncheckedUpdateWithoutUserFavoritesInput = {
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutSavedFiltersInput = {
@@ -4273,6 +4382,7 @@ export type OrganizationCreateWithoutSavedFiltersInput = {
   notifications?: Prisma.NotificationCreateNestedManyWithoutOrganizationInput
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutSavedFiltersInput = {
@@ -4307,6 +4417,7 @@ export type OrganizationUncheckedCreateWithoutSavedFiltersInput = {
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutOrganizationInput
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutSavedFiltersInput = {
@@ -4357,6 +4468,7 @@ export type OrganizationUpdateWithoutSavedFiltersInput = {
   notifications?: Prisma.NotificationUpdateManyWithoutOrganizationNestedInput
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutSavedFiltersInput = {
@@ -4391,6 +4503,7 @@ export type OrganizationUncheckedUpdateWithoutSavedFiltersInput = {
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutOrganizationNestedInput
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationCreateWithoutRecentRecordViewsInput = {
@@ -4425,6 +4538,7 @@ export type OrganizationCreateWithoutRecentRecordViewsInput = {
   notifications?: Prisma.NotificationCreateNestedManyWithoutOrganizationInput
   userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationUncheckedCreateWithoutRecentRecordViewsInput = {
@@ -4459,6 +4573,7 @@ export type OrganizationUncheckedCreateWithoutRecentRecordViewsInput = {
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutOrganizationInput
   userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
   savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
 export type OrganizationCreateOrConnectWithoutRecentRecordViewsInput = {
@@ -4509,6 +4624,7 @@ export type OrganizationUpdateWithoutRecentRecordViewsInput = {
   notifications?: Prisma.NotificationUpdateManyWithoutOrganizationNestedInput
   userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUpdateManyWithoutOrganizationNestedInput
 }
 
 export type OrganizationUncheckedUpdateWithoutRecentRecordViewsInput = {
@@ -4543,6 +4659,163 @@ export type OrganizationUncheckedUpdateWithoutRecentRecordViewsInput = {
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutOrganizationNestedInput
   userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
   savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
+  passwordResetTokens?: Prisma.PasswordResetTokenUncheckedUpdateManyWithoutOrganizationNestedInput
+}
+
+export type OrganizationCreateWithoutPasswordResetTokensInput = {
+  id?: string
+  name: string
+  slug: string
+  status?: $Enums.OrganizationStatus
+  settings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  deactivatedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  users?: Prisma.UserCreateNestedManyWithoutOrganizationInput
+  students?: Prisma.StudentCreateNestedManyWithoutOrganizationInput
+  academicRecords?: Prisma.StudentAcademicRecordCreateNestedManyWithoutOrganizationInput
+  leads?: Prisma.LeadCreateNestedManyWithoutOrganizationInput
+  leadContacts?: Prisma.LeadContactCreateNestedManyWithoutOrganizationInput
+  applications?: Prisma.ApplicationCreateNestedManyWithoutOrganizationInput
+  applicationDeadlines?: Prisma.ApplicationDeadlineCreateNestedManyWithoutOrganizationInput
+  applicationStatusHistory?: Prisma.ApplicationStatusHistoryCreateNestedManyWithoutOrganizationInput
+  applicationUpdates?: Prisma.ApplicationUpdateCreateNestedManyWithoutOrganizationInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutOrganizationInput
+  documentStatusHistory?: Prisma.DocumentStatusHistoryCreateNestedManyWithoutOrganizationInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteCreateNestedManyWithoutOrganizationInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutOrganizationInput
+  taskStatusHistory?: Prisma.TaskStatusHistoryCreateNestedManyWithoutOrganizationInput
+  followUps?: Prisma.FollowUpCreateNestedManyWithoutOrganizationInput
+  systemOptions?: Prisma.SystemOptionCreateNestedManyWithoutOrganizationInput
+  customFieldDefinitions?: Prisma.CustomFieldDefinitionCreateNestedManyWithoutOrganizationInput
+  roles?: Prisma.RoleCreateNestedManyWithoutOrganizationInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutOrganizationInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutOrganizationInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutOrganizationInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutOrganizationInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutOrganizationInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutOrganizationInput
+}
+
+export type OrganizationUncheckedCreateWithoutPasswordResetTokensInput = {
+  id?: string
+  name: string
+  slug: string
+  status?: $Enums.OrganizationStatus
+  settings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  deactivatedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  users?: Prisma.UserUncheckedCreateNestedManyWithoutOrganizationInput
+  students?: Prisma.StudentUncheckedCreateNestedManyWithoutOrganizationInput
+  academicRecords?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutOrganizationInput
+  leads?: Prisma.LeadUncheckedCreateNestedManyWithoutOrganizationInput
+  leadContacts?: Prisma.LeadContactUncheckedCreateNestedManyWithoutOrganizationInput
+  applications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutOrganizationInput
+  applicationDeadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutOrganizationInput
+  applicationStatusHistory?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutOrganizationInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedCreateNestedManyWithoutOrganizationInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutOrganizationInput
+  documentStatusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutOrganizationInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutOrganizationInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutOrganizationInput
+  taskStatusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutOrganizationInput
+  followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutOrganizationInput
+  systemOptions?: Prisma.SystemOptionUncheckedCreateNestedManyWithoutOrganizationInput
+  customFieldDefinitions?: Prisma.CustomFieldDefinitionUncheckedCreateNestedManyWithoutOrganizationInput
+  roles?: Prisma.RoleUncheckedCreateNestedManyWithoutOrganizationInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutOrganizationInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutOrganizationInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutOrganizationInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutOrganizationInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutOrganizationInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutOrganizationInput
+}
+
+export type OrganizationCreateOrConnectWithoutPasswordResetTokensInput = {
+  where: Prisma.OrganizationWhereUniqueInput
+  create: Prisma.XOR<Prisma.OrganizationCreateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedCreateWithoutPasswordResetTokensInput>
+}
+
+export type OrganizationUpsertWithoutPasswordResetTokensInput = {
+  update: Prisma.XOR<Prisma.OrganizationUpdateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedUpdateWithoutPasswordResetTokensInput>
+  create: Prisma.XOR<Prisma.OrganizationCreateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedCreateWithoutPasswordResetTokensInput>
+  where?: Prisma.OrganizationWhereInput
+}
+
+export type OrganizationUpdateToOneWithWhereWithoutPasswordResetTokensInput = {
+  where?: Prisma.OrganizationWhereInput
+  data: Prisma.XOR<Prisma.OrganizationUpdateWithoutPasswordResetTokensInput, Prisma.OrganizationUncheckedUpdateWithoutPasswordResetTokensInput>
+}
+
+export type OrganizationUpdateWithoutPasswordResetTokensInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumOrganizationStatusFieldUpdateOperationsInput | $Enums.OrganizationStatus
+  settings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  users?: Prisma.UserUpdateManyWithoutOrganizationNestedInput
+  students?: Prisma.StudentUpdateManyWithoutOrganizationNestedInput
+  academicRecords?: Prisma.StudentAcademicRecordUpdateManyWithoutOrganizationNestedInput
+  leads?: Prisma.LeadUpdateManyWithoutOrganizationNestedInput
+  leadContacts?: Prisma.LeadContactUpdateManyWithoutOrganizationNestedInput
+  applications?: Prisma.ApplicationUpdateManyWithoutOrganizationNestedInput
+  applicationDeadlines?: Prisma.ApplicationDeadlineUpdateManyWithoutOrganizationNestedInput
+  applicationStatusHistory?: Prisma.ApplicationStatusHistoryUpdateManyWithoutOrganizationNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUpdateManyWithoutOrganizationNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutOrganizationNestedInput
+  documentStatusHistory?: Prisma.DocumentStatusHistoryUpdateManyWithoutOrganizationNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUpdateManyWithoutOrganizationNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutOrganizationNestedInput
+  taskStatusHistory?: Prisma.TaskStatusHistoryUpdateManyWithoutOrganizationNestedInput
+  followUps?: Prisma.FollowUpUpdateManyWithoutOrganizationNestedInput
+  systemOptions?: Prisma.SystemOptionUpdateManyWithoutOrganizationNestedInput
+  customFieldDefinitions?: Prisma.CustomFieldDefinitionUpdateManyWithoutOrganizationNestedInput
+  roles?: Prisma.RoleUpdateManyWithoutOrganizationNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutOrganizationNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutOrganizationNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutOrganizationNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutOrganizationNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutOrganizationNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutOrganizationNestedInput
+}
+
+export type OrganizationUncheckedUpdateWithoutPasswordResetTokensInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumOrganizationStatusFieldUpdateOperationsInput | $Enums.OrganizationStatus
+  settings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  users?: Prisma.UserUncheckedUpdateManyWithoutOrganizationNestedInput
+  students?: Prisma.StudentUncheckedUpdateManyWithoutOrganizationNestedInput
+  academicRecords?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutOrganizationNestedInput
+  leads?: Prisma.LeadUncheckedUpdateManyWithoutOrganizationNestedInput
+  leadContacts?: Prisma.LeadContactUncheckedUpdateManyWithoutOrganizationNestedInput
+  applications?: Prisma.ApplicationUncheckedUpdateManyWithoutOrganizationNestedInput
+  applicationDeadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutOrganizationNestedInput
+  applicationStatusHistory?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutOrganizationNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedUpdateManyWithoutOrganizationNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutOrganizationNestedInput
+  documentStatusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutOrganizationNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutOrganizationNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutOrganizationNestedInput
+  taskStatusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutOrganizationNestedInput
+  followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutOrganizationNestedInput
+  systemOptions?: Prisma.SystemOptionUncheckedUpdateManyWithoutOrganizationNestedInput
+  customFieldDefinitions?: Prisma.CustomFieldDefinitionUncheckedUpdateManyWithoutOrganizationNestedInput
+  roles?: Prisma.RoleUncheckedUpdateManyWithoutOrganizationNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutOrganizationNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutOrganizationNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutOrganizationNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutOrganizationNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
 
@@ -4575,6 +4848,7 @@ export type OrganizationCountOutputType = {
   userFavorites: number
   savedFilters: number
   recentRecordViews: number
+  passwordResetTokens: number
 }
 
 export type OrganizationCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -4602,6 +4876,7 @@ export type OrganizationCountOutputTypeSelect<ExtArgs extends runtime.Types.Exte
   userFavorites?: boolean | OrganizationCountOutputTypeCountUserFavoritesArgs
   savedFilters?: boolean | OrganizationCountOutputTypeCountSavedFiltersArgs
   recentRecordViews?: boolean | OrganizationCountOutputTypeCountRecentRecordViewsArgs
+  passwordResetTokens?: boolean | OrganizationCountOutputTypeCountPasswordResetTokensArgs
 }
 
 /**
@@ -4782,6 +5057,13 @@ export type OrganizationCountOutputTypeCountRecentRecordViewsArgs<ExtArgs extend
   where?: Prisma.RecentRecordViewWhereInput
 }
 
+/**
+ * OrganizationCountOutputType without action
+ */
+export type OrganizationCountOutputTypeCountPasswordResetTokensArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PasswordResetTokenWhereInput
+}
+
 
 export type OrganizationSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -4816,6 +5098,7 @@ export type OrganizationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   userFavorites?: boolean | Prisma.Organization$userFavoritesArgs<ExtArgs>
   savedFilters?: boolean | Prisma.Organization$savedFiltersArgs<ExtArgs>
   recentRecordViews?: boolean | Prisma.Organization$recentRecordViewsArgs<ExtArgs>
+  passwordResetTokens?: boolean | Prisma.Organization$passwordResetTokensArgs<ExtArgs>
   _count?: boolean | Prisma.OrganizationCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["organization"]>
 
@@ -4858,6 +5141,7 @@ export type OrganizationInclude<ExtArgs extends runtime.Types.Extensions.Interna
   userFavorites?: boolean | Prisma.Organization$userFavoritesArgs<ExtArgs>
   savedFilters?: boolean | Prisma.Organization$savedFiltersArgs<ExtArgs>
   recentRecordViews?: boolean | Prisma.Organization$recentRecordViewsArgs<ExtArgs>
+  passwordResetTokens?: boolean | Prisma.Organization$passwordResetTokensArgs<ExtArgs>
   _count?: boolean | Prisma.OrganizationCountOutputTypeDefaultArgs<ExtArgs>
 }
 
@@ -4888,6 +5172,7 @@ export type $OrganizationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     userFavorites: Prisma.$UserFavoritePayload<ExtArgs>[]
     savedFilters: Prisma.$SavedFilterPayload<ExtArgs>[]
     recentRecordViews: Prisma.$RecentRecordViewPayload<ExtArgs>[]
+    passwordResetTokens: Prisma.$PasswordResetTokenPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -5262,6 +5547,7 @@ export interface Prisma__OrganizationClient<T, Null = never, ExtArgs extends run
   userFavorites<T extends Prisma.Organization$userFavoritesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$userFavoritesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserFavoritePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   savedFilters<T extends Prisma.Organization$savedFiltersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$savedFiltersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SavedFilterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   recentRecordViews<T extends Prisma.Organization$recentRecordViewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$recentRecordViewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RecentRecordViewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  passwordResetTokens<T extends Prisma.Organization$passwordResetTokensArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$passwordResetTokensArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PasswordResetTokenPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -6220,6 +6506,30 @@ export type Organization$recentRecordViewsArgs<ExtArgs extends runtime.Types.Ext
   take?: number
   skip?: number
   distinct?: Prisma.RecentRecordViewScalarFieldEnum | Prisma.RecentRecordViewScalarFieldEnum[]
+}
+
+/**
+ * Organization.passwordResetTokens
+ */
+export type Organization$passwordResetTokensArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PasswordResetToken
+   */
+  select?: Prisma.PasswordResetTokenSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PasswordResetToken
+   */
+  omit?: Prisma.PasswordResetTokenOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PasswordResetTokenInclude<ExtArgs> | null
+  where?: Prisma.PasswordResetTokenWhereInput
+  orderBy?: Prisma.PasswordResetTokenOrderByWithRelationInput | Prisma.PasswordResetTokenOrderByWithRelationInput[]
+  cursor?: Prisma.PasswordResetTokenWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PasswordResetTokenScalarFieldEnum | Prisma.PasswordResetTokenScalarFieldEnum[]
 }
 
 /**

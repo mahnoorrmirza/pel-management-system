@@ -23,6 +23,7 @@ import { ActivateAccountDto } from "./dto/activate-account.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { AuthenticationGuard } from "./guards/authentication.guard";
 import { AuthenticatedUser } from "./interfaces/authenticated-user.interface";
 
@@ -57,6 +58,19 @@ export class AuthController {
   })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
+  }
+
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Complete a password reset using a valid single-use reset token",
+  })
+  @ApiOkResponse({ description: "Password reset completed." })
+  @ApiUnauthorizedResponse({ description: "Invalid or expired reset token." })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Post("activate")

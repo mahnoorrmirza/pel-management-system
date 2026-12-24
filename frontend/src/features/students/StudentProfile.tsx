@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiClient } from '../../api/apiClient'
+import { ArchiveActionButton, FavoriteToggleButton } from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { formatFileSize, getInitials } from './studentPresentation'
 import type { Student } from './types'
@@ -9,6 +10,7 @@ type StudentProfileProps = {
   isLoadingDetail?: boolean
   onBack: () => void
   onEdit?: () => void
+  onArchived?: () => void
 }
 
 type ProfileTab =
@@ -61,10 +63,22 @@ function StudentProfile({
   isLoadingDetail = false,
   onBack,
   onEdit,
+  onArchived,
 }: StudentProfileProps) {
   const { formatDate, formatDateTime, getActiveStudentFields } = useWorkspaceSettings()
   const [activeTab, setActiveTab] = useState<ProfileTab>('personal')
   const [downloadError, setDownloadError] = useState('')
+
+  useEffect(() => {
+    if (!student.backendId) return
+    void apiClient
+      .recordRecentView({
+        entityType: 'Student',
+        entityId: student.backendId,
+        label: student.fullName,
+      })
+      .catch(() => undefined)
+  }, [student.backendId, student.fullName])
   const customFieldDefs = getActiveStudentFields()
   const customEntries = customFieldDefs
     .map((field) => ({
@@ -119,10 +133,25 @@ function StudentProfile({
           </div>
         </div>
         <div className="student-profile-actions">
+          {student.backendId && (
+            <FavoriteToggleButton
+              entityId={student.backendId}
+              entityType="Student"
+              label={student.fullName}
+            />
+          )}
           {onEdit && (
             <button className="student-secondary-button" onClick={onEdit} type="button">
               Edit profile
             </button>
+          )}
+          {onArchived && student.backendId && (
+            <ArchiveActionButton
+              entityId={student.backendId}
+              entityType="student"
+              label={student.fullName}
+              onArchived={onArchived}
+            />
           )}
           <span className={`pel-tone-badge ${statusTone(student.status)}`}>
             {student.status}

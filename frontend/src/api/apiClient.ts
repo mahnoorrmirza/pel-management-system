@@ -1001,6 +1001,18 @@ export function createApiClient({
       }
     },
 
+    async resetPassword(token: string, newPassword: string): Promise<{ success: true }> {
+      const response = await request<unknown>('auth/reset-password', {
+        method: 'POST',
+        authenticated: false,
+        body: { token: token.trim(), newPassword },
+      })
+      if (!isRecord(response) || response.success !== true) {
+        throw new ApiError('Invalid password reset response from server.', 'invalid-response')
+      }
+      return { success: true }
+    },
+
     // Dashboard
     async getDashboardSummary(): Promise<DashboardSummary> {
       const summary = await request<unknown>('dashboard/summary')

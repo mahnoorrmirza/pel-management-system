@@ -78,7 +78,8 @@ export const ModelName = {
   Notification: 'Notification',
   UserFavorite: 'UserFavorite',
   SavedFilter: 'SavedFilter',
-  RecentRecordView: 'RecentRecordView'
+  RecentRecordView: 'RecentRecordView',
+  PasswordResetToken: 'PasswordResetToken'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -559,6 +560,19 @@ export const RecentRecordViewScalarFieldEnum = {
 export type RecentRecordViewScalarFieldEnum = (typeof RecentRecordViewScalarFieldEnum)[keyof typeof RecentRecordViewScalarFieldEnum]
 
 
+export const PasswordResetTokenScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  tokenHash: 'tokenHash',
+  expiresAt: 'expiresAt',
+  usedAt: 'usedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PasswordResetTokenScalarFieldEnum = (typeof PasswordResetTokenScalarFieldEnum)[keyof typeof PasswordResetTokenScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -972,4 +986,14 @@ export const RecentRecordViewOrderByRelevanceFieldEnum = {
 } as const
 
 export type RecentRecordViewOrderByRelevanceFieldEnum = (typeof RecentRecordViewOrderByRelevanceFieldEnum)[keyof typeof RecentRecordViewOrderByRelevanceFieldEnum]
+
+
+export const PasswordResetTokenOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  tokenHash: 'tokenHash'
+} as const
+
+export type PasswordResetTokenOrderByRelevanceFieldEnum = (typeof PasswordResetTokenOrderByRelevanceFieldEnum)[keyof typeof PasswordResetTokenOrderByRelevanceFieldEnum]
 

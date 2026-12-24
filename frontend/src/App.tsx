@@ -13,6 +13,7 @@ import Sidebar, { type NavItem } from './components/Sidebar'
 import StatCard from './components/StatCard'
 import TopBar from './components/TopBar'
 import ToastStack, { type ToastMessage } from './components/Toast'
+import { WorkspaceQuickPanel } from './components/WorkspaceBar'
 import { UiModal } from './components/ui/Ui'
 import ApplicationManagement from './features/applications/ApplicationManagement'
 import DocumentManagement from './features/documents/DocumentManagement'
@@ -126,12 +127,14 @@ function DashboardHome({
   allowedPages,
   user,
   onNavigate,
+  onOpenRecord,
   onRefresh,
 }: {
   summary: DashboardSummary
   allowedPages: Set<string>
   user: AuthenticatedUser
   onNavigate: (page: string) => void
+  onOpenRecord: (page: SearchPage, id: string) => void
   onRefresh: () => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
@@ -361,6 +364,11 @@ function DashboardHome({
           )}
         </section>
       </section>
+
+      <WorkspaceQuickPanel
+        allowedPages={allowedPages}
+        onOpenRecord={onOpenRecord}
+      />
 
       {createOpen && (
         <UiModal
@@ -665,6 +673,13 @@ function DashboardApp({
                 <DashboardHome
                   allowedPages={allowedPages}
                   onNavigate={navigate}
+                  onOpenRecord={(page, id) => {
+                    if (!allowedPages.has(page)) return
+                    setActivePage(page)
+                    setSearch('')
+                    setRecordToOpen({ page, id, token: Date.now() })
+                    setSidebarOpen(false)
+                  }}
                   onRefresh={() => void refreshDashboardData(true)}
                   summary={dashboardState.summary}
                   user={user}

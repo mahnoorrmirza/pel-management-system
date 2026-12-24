@@ -6,6 +6,11 @@ import {
   type StudentApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import {
+  ArchiveActionButton,
+  FavoriteToggleButton,
+  SavedFiltersBar,
+} from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Applications.css'
 
@@ -130,6 +135,17 @@ export default function ApplicationManagement({
     if (!recordToOpen?.id) return
     void apiClient.getApplication(recordToOpen.id).then(setSelected).catch(() => undefined)
   }, [recordToOpen?.id, recordToOpen?.token])
+
+  useEffect(() => {
+    if (!selected?.id) return
+    void apiClient
+      .recordRecentView({
+        entityType: 'Application',
+        entityId: selected.id,
+        label: selected.university,
+      })
+      .catch(() => undefined)
+  }, [selected?.id, selected?.university])
 
   async function ensurePickerData() {
     const tasks: Promise<void>[] = []
@@ -286,6 +302,21 @@ export default function ApplicationManagement({
       {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
 
+      <SavedFiltersBar
+        currentFilters={{
+          search: localSearch,
+          status: statusFilter,
+          visaStatus: visaFilter,
+        }}
+        module="applications"
+        onApply={(filters) => {
+          setPage(1)
+          setLocalSearch(filters.search ?? '')
+          setStatusFilter(filters.status ?? '')
+          setVisaFilter(filters.visaStatus ?? '')
+        }}
+      />
+
       <section className="pel-filter-bar">
         <input
           aria-label="Search applications"
@@ -426,13 +457,30 @@ export default function ApplicationManagement({
             </div>
 
             {selected.notes && <p className="pel-note-box">{selected.notes}</p>}
-            {canManage && (
-              <div className="pel-modal-actions">
-                <button className="pel-secondary-action" onClick={() => openEdit(selected)} type="button">
-                  Edit application
-                </button>
-              </div>
-            )}
+            <div className="pel-modal-actions">
+              <FavoriteToggleButton
+                entityId={selected.id}
+                entityType="Application"
+                label={selected.university}
+              />
+              {canManage && (
+                <>
+                  <button className="pel-secondary-action" onClick={() => openEdit(selected)} type="button">
+                    Edit application
+                  </button>
+                  <ArchiveActionButton
+                    entityId={selected.id}
+                    entityType="application"
+                    label={`${selected.university} (${selected.reference})`}
+                    onArchived={() => {
+                      setNotice(`Archived "${selected.reference}".`)
+                      setSelected(null)
+                      void load()
+                    }}
+                  />
+                </>
+              )}
+            </div>
             {canManage && (
               <form className="pel-inline-form" onSubmit={handleAddUpdate}>
                 <h3>Add progress update</h3>

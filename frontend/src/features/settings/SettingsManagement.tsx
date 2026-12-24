@@ -5,11 +5,8 @@ import {
   type SystemOptionApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
-import {
-  useWorkspaceSettings,
-  type OrganizationProfileSettings,
-  type UserNotificationPreferences,
-} from '../../settings/WorkspaceSettingsContext'
+import { useWorkspaceSettings, type OrganizationProfileSettings, type UserNotificationPreferences } from '../../settings/WorkspaceSettingsContext'
+import ArchivePanel from '../archive/ArchivePanel'
 import './Settings.css'
 
 const OPTION_GROUPS = [
@@ -93,7 +90,7 @@ export default function SettingsManagement() {
     return items
   }, [isAdmin, perms])
 
-  const [tab, setTab] = useState<'preferences' | 'organization' | 'lists' | 'fields'>(
+  const [tab, setTab] = useState<'preferences' | 'organization' | 'lists' | 'fields' | 'archive'>(
     canOrg ? 'organization' : 'preferences',
   )
   const [error, setError] = useState('')
@@ -440,6 +437,15 @@ export default function SettingsManagement() {
             Custom student fields
           </button>
         )}
+        <button
+          aria-selected={tab === 'archive'}
+          className={`pel-tab-btn${tab === 'archive' ? ' is-active' : ''}`}
+          onClick={() => setTab('archive')}
+          role="tab"
+          type="button"
+        >
+          Archived records
+        </button>
       </div>
 
       {loading && !payload ? (
@@ -847,6 +853,8 @@ export default function SettingsManagement() {
             </table>
           </div>
         </section>
+      ) : tab === 'archive' ? (
+        <ArchivePanel />
       ) : null}
 
       {editingField && (

@@ -179,3 +179,8 @@ export type SavedFilter = Prisma.SavedFilterModel
  * 
  */
 export type RecentRecordView = Prisma.RecentRecordViewModel
+/**
+ * Model PasswordResetToken
+ * 
+ */
+export type PasswordResetToken = Prisma.PasswordResetTokenModel

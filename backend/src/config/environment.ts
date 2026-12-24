@@ -37,6 +37,16 @@ export const environmentSchema = Joi.object({
     .min(1024)
     .max(50 * 1024 * 1024)
     .optional(),
+  SMTP_HOST: Joi.string().allow("").optional(),
+  SMTP_PORT: Joi.number().port().default(587),
+  SMTP_SECURE: Joi.string().valid("true", "false", "1", "0", "").optional(),
+  SMTP_USER: Joi.string().allow("").optional(),
+  SMTP_PASS: Joi.string().allow("").optional(),
+  SMTP_FROM: Joi.string().allow("").optional(),
+  PASSWORD_RESET_URL_BASE: Joi.string()
+    .uri({ scheme: ["http", "https"] })
+    .allow("")
+    .optional(),
 }).unknown(true);
 
 export function validateEnvironment(
@@ -66,6 +76,28 @@ export function validateEnvironment(
     if (frontendOrigin.protocol !== "https:") {
       throw new Error(
         "Invalid environment configuration: production FRONTEND_ORIGIN must use HTTPS",
+      );
+    }
+
+    const smtpHost = typeof value.SMTP_HOST === "string" ? value.SMTP_HOST.trim() : "";
+    if (smtpHost) {
+      const missingSmtp = ["SMTP_USER", "SMTP_PASS", "SMTP_FROM"].filter(
+        (key) => typeof value[key] !== "string" || !(value[key] as string).trim(),
+      );
+      if (missingSmtp.length > 0) {
+        throw new Error(
+          `Invalid environment configuration: SMTP_HOST is set but missing ${missingSmtp.join(", ")}`,
+        );
+      }
+    }
+
+    const resetBase =
+      typeof value.PASSWORD_RESET_URL_BASE === "string"
+        ? value.PASSWORD_RESET_URL_BASE.trim()
+        : "";
+    if (resetBase && new URL(resetBase).protocol !== "https:") {
+      throw new Error(
+        "Invalid environment configuration: production PASSWORD_RESET_URL_BASE must use HTTPS",
       );
     }
 

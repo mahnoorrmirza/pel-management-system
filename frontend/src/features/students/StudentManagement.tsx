@@ -7,6 +7,7 @@ import {
   type StudentMutationPayload,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import { SavedFiltersBar } from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import StudentProfile from './StudentProfile'
 import StudentRegistrationForm from './StudentRegistrationForm'
@@ -396,6 +397,16 @@ function StudentManagement({
                 }
               : undefined
           }
+          onArchived={
+            canUpdate
+              ? () => {
+                  setConfirmation(`${activeSelectedStudent.fullName} moved to Archive.`)
+                  setSelectedStudentId(null)
+                  setSelectedDetail(null)
+                  setRefreshKey((current) => current + 1)
+                }
+              : undefined
+          }
           student={activeSelectedStudent}
         />
       ) : (
@@ -455,6 +466,31 @@ function StudentManagement({
               </div>
               <span className="student-list-caption">Select a student to open their profile</span>
             </div>
+
+            <SavedFiltersBar
+              currentFilters={{
+                search: searchQuery,
+                status: statusFilter,
+                destination: destinationFilter,
+                sort: sortOption,
+              }}
+              module="students"
+              onApply={(filters) => {
+                setPage(1)
+                onSearchQueryChange(filters.search ?? '')
+                setStatusFilter(filters.status ?? '')
+                setDestinationFilter(filters.destination ?? '')
+                const nextSort = filters.sort as SortOption | undefined
+                if (
+                  nextSort === 'newest' ||
+                  nextSort === 'oldest' ||
+                  nextSort === 'name-asc' ||
+                  nextSort === 'name-desc'
+                ) {
+                  setSortOption(nextSort)
+                }
+              }}
+            />
 
             <div className="student-filter-row">
               <label>

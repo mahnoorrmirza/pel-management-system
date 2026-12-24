@@ -1,6 +1,11 @@
 import { apiClient, type EmployeeApiRecord, type LeadApiRecord } from '../../api/apiClient'
 import { useEffect, useState, useCallback, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import {
+  ArchiveActionButton,
+  FavoriteToggleButton,
+  SavedFiltersBar,
+} from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './LeadsEnquiries.css'
 
@@ -134,6 +139,17 @@ export default function LeadsEnquiries({
       .then((lead) => setSelected(lead))
       .catch(() => undefined)
   }, [recordToOpen?.id, recordToOpen?.token])
+
+  useEffect(() => {
+    if (!selected?.id) return
+    void apiClient
+      .recordRecentView({
+        entityType: 'Lead',
+        entityId: selected.id,
+        label: selected.fullName,
+      })
+      .catch(() => undefined)
+  }, [selected?.id, selected?.fullName])
 
   async function ensureEmployeesLoaded() {
     if (!canAssign || employees.length > 0) return
@@ -272,6 +288,30 @@ export default function LeadsEnquiries({
 
       {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
+
+      <SavedFiltersBar
+        currentFilters={{
+          search: localSearch,
+          status: statusFilter,
+          source: sourceFilter,
+          sort: `${sortBy}:${sortOrder}`,
+        }}
+        module="leads"
+        onApply={(filters) => {
+          setPage(1)
+          setLocalSearch(filters.search ?? '')
+          setStatusFilter(filters.status ?? '')
+          setSourceFilter(filters.source ?? '')
+          if (filters.sort?.includes(':')) {
+            const [col, dir] = filters.sort.split(':') as [
+              'createdAt' | 'followUpDate' | 'fullName',
+              'asc' | 'desc',
+            ]
+            setSortBy(col)
+            setSortOrder(dir)
+          }
+        }}
+      />
 
       <section className="pel-filter-bar">
         <input
@@ -438,6 +478,11 @@ export default function LeadsEnquiries({
             {selected.notes && <p className="pel-note-box">{selected.notes}</p>}
 
             <div className="pel-modal-actions">
+              <FavoriteToggleButton
+                entityId={selected.id}
+                entityType="Lead"
+                label={selected.fullName}
+              />
               {canManage && !selected.convertedStudentId && (
                 <button className="pel-secondary-action" onClick={() => openEdit(selected)} type="button">
                   Edit enquiry
@@ -447,6 +492,18 @@ export default function LeadsEnquiries({
                 <button className="pel-primary-action" onClick={() => setConvertOpen(true)} type="button">
                   Convert to student
                 </button>
+              )}
+              {canManage && (
+                <ArchiveActionButton
+                  entityId={selected.id}
+                  entityType="lead"
+                  label={selected.fullName}
+                  onArchived={() => {
+                    setNotice(`Archived "${selected.fullName}".`)
+                    setSelected(null)
+                    void load()
+                  }}
+                />
               )}
             </div>
 

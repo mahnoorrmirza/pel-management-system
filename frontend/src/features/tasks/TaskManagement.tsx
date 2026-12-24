@@ -8,6 +8,11 @@ import {
   type TaskApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import {
+  ArchiveActionButton,
+  FavoriteToggleButton,
+  SavedFiltersBar,
+} from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Tasks.css'
 
@@ -162,6 +167,17 @@ export default function TaskManagement({
     if (!recordToOpen?.id) return
     void apiClient.getTask(recordToOpen.id).then(setSelected).catch(() => undefined)
   }, [recordToOpen?.id, recordToOpen?.token])
+
+  useEffect(() => {
+    if (!selected?.id) return
+    void apiClient
+      .recordRecentView({
+        entityType: 'Task',
+        entityId: selected.id,
+        label: selected.title,
+      })
+      .catch(() => undefined)
+  }, [selected?.id, selected?.title])
 
   async function ensurePickerData() {
     const jobs: Promise<void>[] = []
@@ -368,7 +384,22 @@ export default function TaskManagement({
       </div>
 
       {view !== 'followups' && (
-        <section className="pel-filter-bar">
+        <>
+          <SavedFiltersBar
+            currentFilters={{
+              view,
+              priority: priorityFilter,
+              search: localSearch,
+            }}
+            module="tasks"
+            onApply={(filters) => {
+              setPage(1)
+              if (filters.view) setView(filters.view)
+              setPriorityFilter(filters.priority ?? '')
+              setLocalSearch(filters.search ?? '')
+            }}
+          />
+          <section className="pel-filter-bar">
           <input
             aria-label="Search tasks"
             onChange={(e) => {
@@ -391,6 +422,7 @@ export default function TaskManagement({
             {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </section>
+        </>
       )}
 
       <section className="pel-table-card">
@@ -550,21 +582,38 @@ export default function TaskManagement({
             </div>
             {selected.description && <p className="pel-note-box">{selected.description}</p>}
             {selected.notes && <p className="pel-note-box">{selected.notes}</p>}
-            {canManage && (
-              <div className="pel-modal-actions">
-                <button className="pel-secondary-action" onClick={() => void openEdit(selected)} type="button">
-                  Edit task
-                </button>
-                <button className="pel-secondary-action" onClick={() => void openLogFollowUp(selected)} type="button">
-                  Log follow-up
-                </button>
-                {selected.status !== 'COMPLETED' && (
-                  <button className="pel-primary-action" onClick={() => void handleComplete(selected)} type="button">
-                    Mark complete
+            <div className="pel-modal-actions">
+              <FavoriteToggleButton
+                entityId={selected.id}
+                entityType="Task"
+                label={selected.title}
+              />
+              {canManage && (
+                <>
+                  <button className="pel-secondary-action" onClick={() => void openEdit(selected)} type="button">
+                    Edit task
                   </button>
-                )}
-              </div>
-            )}
+                  <button className="pel-secondary-action" onClick={() => void openLogFollowUp(selected)} type="button">
+                    Log follow-up
+                  </button>
+                  {selected.status !== 'COMPLETED' && (
+                    <button className="pel-primary-action" onClick={() => void handleComplete(selected)} type="button">
+                      Mark complete
+                    </button>
+                  )}
+                  <ArchiveActionButton
+                    entityId={selected.id}
+                    entityType="task"
+                    label={selected.title}
+                    onArchived={() => {
+                      setNotice(`Archived "${selected.title}".`)
+                      setSelected(null)
+                      void load()
+                    }}
+                  />
+                </>
+              )}
+            </div>
             <div className="pel-history-list">
               <h3>Follow-ups ({selected.followUps.length})</h3>
               {selected.followUps.length === 0 ? (

@@ -8,6 +8,7 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthenticationGuard } from "./guards/authentication.guard";
 import { PermissionsGuard } from "./guards/permissions.guard";
+import { MailService } from "./mail.service";
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { PermissionsGuard } from "./guards/permissions.guard";
   controllers: [AuthController],
   providers: [
     AuthService,
+    MailService,
     AccessScopeService,
     ReferenceSequenceService,
     AuthenticationGuard,

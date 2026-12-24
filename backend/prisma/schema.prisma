@@ -129,6 +129,7 @@ model Organization {
   userFavorites            UserFavorite[]
   savedFilters             SavedFilter[]
   recentRecordViews        RecentRecordView[]
+  passwordResetTokens      PasswordResetToken[]
 
   @@index([status])
 }
@@ -179,6 +180,7 @@ model User {
   userFavorites            UserFavorite[]
   savedFilters             SavedFilter[]
   recentRecordViews        RecentRecordView[]
+  passwordResetTokens      PasswordResetToken[]
 
   @@unique([organizationId, email])
   @@unique([id, organizationId])
@@ -747,5 +749,21 @@ model RecentRecordView {
 
   @@unique([organizationId, userId, entityType, entityId])
   @@index([organizationId, userId, viewedAt])
+}
+
+model PasswordResetToken {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
+  userId         String    @db.Char(36)
+  tokenHash      String    @unique @db.Char(64)
+  expiresAt      DateTime  @db.DateTime(3)
+  usedAt         DateTime? @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, userId, expiresAt])
+  @@index([expiresAt])
 }
 

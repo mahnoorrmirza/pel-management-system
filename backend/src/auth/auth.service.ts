@@ -2,17 +2,20 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OrganizationStatus, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { ActivateAccountDto } from "./dto/activate-account.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
+import { MailService } from "./mail.service";
 import { hashPassword, verifyPassword } from "./password-hasher";
 import {
   AccessTokenPayload,
@@ -23,6 +26,7 @@ const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 const DEFAULT_ORGANIZATION_SLUG = "pak-euro-links";
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
 const ABSOLUTE_SESSION_LIMIT_MS = 12 * 60 * 60 * 1000;
+const PASSWORD_RESET_TTL_MINUTES = 30;
 
 @Injectable()
 export class AuthService {
@@ -35,6 +39,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   async login(dto: LoginDto): Promise<{
@@ -452,27 +457,187 @@ export class AuthService {
     return { success: true };
   }
 
-  forgotPassword(dto: ForgotPasswordDto): {
+  async forgotPassword(dto: ForgotPasswordDto): Promise<{
     message: string;
     emailDeliveryConfigured: boolean;
-  } {
-    const emailDeliveryConfigured = Boolean(
-      process.env.SMTP_HOST?.trim() &&
-        process.env.SMTP_USER?.trim() &&
-        process.env.SMTP_PASS?.trim(),
-    );
-    this.logger.log(
-      JSON.stringify({
-        event: "auth.forgot_password.requested",
-        organizationSlug: this.resolveOrganizationSlug(dto.organizationSlug),
-        emailDeliveryConfigured,
-      }),
-    );
+  }> {
+    const emailDeliveryConfigured = this.mailService
+      ? this.mailService.getStatus().configured
+      : Boolean(
+          process.env.SMTP_HOST?.trim() &&
+            process.env.SMTP_USER?.trim() &&
+            process.env.SMTP_PASS?.trim() &&
+            process.env.SMTP_FROM?.trim(),
+        );
+    const organizationSlug = this.resolveOrganizationSlug(dto.organizationSlug);
+
+    if (!emailDeliveryConfigured || !this.mailService) {
+      this.logger.log(
+        JSON.stringify({
+          event: "auth.forgot_password.requested",
+          organizationSlug,
+          emailDeliveryConfigured: false,
+        }),
+      );
+      return {
+        emailDeliveryConfigured: false,
+        message:
+          "If an account exists for this work email, automated password-reset email delivery is not yet enabled on this server. Please contact an administrator to receive a temporary password.",
+      };
+    }
+
+    const organization = await this.prisma.organization.findUnique({
+      where: { slug: organizationSlug },
+      select: { id: true, status: true, deactivatedAt: true },
+    });
+
+    if (
+      organization &&
+      organization.status === OrganizationStatus.ACTIVE &&
+      organization.deactivatedAt === null
+    ) {
+      const account = await this.prisma.user.findFirst({
+        where: {
+          organizationId: organization.id,
+          email: dto.email.trim().toLowerCase(),
+          status: UserStatus.ACTIVE,
+          deactivatedAt: null,
+        },
+        select: { id: true, organizationId: true, email: true },
+      });
+
+      if (account) {
+        const rawToken = randomBytes(32).toString("base64url");
+        const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+        const now = new Date();
+        const expiresAt = new Date(
+          now.getTime() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000,
+        );
+
+        await this.prisma.$transaction(async (transaction) => {
+          await transaction.passwordResetToken.updateMany({
+            where: {
+              organizationId: account.organizationId,
+              userId: account.id,
+              usedAt: null,
+            },
+            data: { usedAt: now },
+          });
+          await transaction.passwordResetToken.create({
+            data: {
+              organizationId: account.organizationId,
+              userId: account.id,
+              tokenHash,
+              expiresAt,
+            },
+          });
+          await transaction.auditLog.create({
+            data: {
+              organizationId: account.organizationId,
+              actorUserId: account.id,
+              action: "auth.password_reset_requested",
+              entityType: "User",
+              entityId: account.id,
+            },
+          });
+        });
+
+        const baseUrl = (
+          this.config.get<string>("PASSWORD_RESET_URL_BASE") ||
+          this.config.get<string>("FRONTEND_ORIGIN") ||
+          ""
+        ).replace(/\/+$/, "");
+        const resetUrl = `${baseUrl}/?resetToken=${encodeURIComponent(rawToken)}`;
+
+        try {
+          await this.mailService.sendPasswordResetEmail(
+            account.email,
+            resetUrl,
+            PASSWORD_RESET_TTL_MINUTES,
+          );
+        } catch (error) {
+          this.logger.error(
+            JSON.stringify({
+              event: "auth.forgot_password.send_failed",
+              errorName: error instanceof Error ? error.name : "UnknownError",
+            }),
+          );
+          throw error;
+        }
+      }
+    }
+
     return {
-      emailDeliveryConfigured,
+      emailDeliveryConfigured: true,
       message:
-        "If an account exists for this work email, automated password-reset email delivery is not yet enabled on this server. Please contact an administrator to receive a temporary password.",
+        "If an active account matches that work email, a password reset link has been sent.",
     };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ success: true }> {
+    const tokenHash = createHash("sha256").update(dto.token.trim()).digest("hex");
+    const now = new Date();
+
+    const tokenRecord = await this.prisma.passwordResetToken.findFirst({
+      where: {
+        tokenHash,
+        usedAt: null,
+        expiresAt: { gt: now },
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        userId: true,
+      },
+    });
+
+    if (!tokenRecord) {
+      throw new UnauthorizedException("Invalid or expired password reset token");
+    }
+
+    const newPasswordHash = await hashPassword(dto.newPassword);
+
+    await this.prisma.$transaction(async (transaction) => {
+      const claimed = await transaction.passwordResetToken.updateMany({
+        where: { id: tokenRecord.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) {
+        throw new UnauthorizedException("Invalid or expired password reset token");
+      }
+
+      await transaction.user.update({
+        where: {
+          id_organizationId: {
+            id: tokenRecord.userId,
+            organizationId: tokenRecord.organizationId,
+          },
+        },
+        data: {
+          passwordHash: newPasswordHash,
+          mustChangePassword: false,
+        },
+      });
+      await transaction.authSession.updateMany({
+        where: {
+          userId: tokenRecord.userId,
+          organizationId: tokenRecord.organizationId,
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      });
+      await transaction.auditLog.create({
+        data: {
+          organizationId: tokenRecord.organizationId,
+          actorUserId: tokenRecord.userId,
+          action: "auth.password_reset_completed",
+          entityType: "User",
+          entityId: tokenRecord.userId,
+        },
+      });
+    });
+
+    return { success: true };
   }
 
   private resolveOrganizationSlug(slug?: string): string {
