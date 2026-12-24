@@ -152,10 +152,15 @@ export class SettingsService {
       }),
     ]);
 
+    const usageMap = await this.buildOptionUsageMap(actor.organizationId);
+
     return {
       organization,
       preferences: user.preferences ?? {},
-      options,
+      options: options.map((opt) => ({
+        ...opt,
+        usageCount: usageMap.get(`${opt.group}:${opt.value}`) ?? 0,
+      })),
       customFields,
     };
   }
@@ -241,14 +246,22 @@ export class SettingsService {
   async listOptions(actor: AuthenticatedUser, query: ListOptionsQueryDto) {
     await this.ensureBuiltInOptions(actor.organizationId);
 
-    return this.prisma.systemOption.findMany({
-      where: {
-        organizationId: actor.organizationId,
-        ...(query.group ? { group: query.group } : {}),
-        ...(query.includeInactive ? {} : { isActive: true }),
-      },
-      orderBy: [{ group: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
-    });
+    const [options, usageMap] = await Promise.all([
+      this.prisma.systemOption.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          ...(query.group ? { group: query.group } : {}),
+          ...(query.includeInactive ? {} : { isActive: true }),
+        },
+        orderBy: [{ group: "asc" }, { sortOrder: "asc" }, { label: "asc" }],
+      }),
+      this.buildOptionUsageMap(actor.organizationId),
+    ]);
+
+    return options.map((opt) => ({
+      ...opt,
+      usageCount: usageMap.get(`${opt.group}:${opt.value}`) ?? 0,
+    }));
   }
 
   async createOption(actor: AuthenticatedUser, dto: CreateSystemOptionDto) {
@@ -355,6 +368,17 @@ export class SettingsService {
     if (existing.isBuiltIn) {
       throw new BadRequestException(
         "Built-in options are protected and cannot be deleted.",
+      );
+    }
+
+    const usageCount = await this.getOptionUsageCount(
+      actor.organizationId,
+      existing.group,
+      existing.value,
+    );
+    if (usageCount > 0) {
+      throw new ConflictException(
+        `This option is in use by ${usageCount} existing record${usageCount === 1 ? "" : "s"}. Deactivate it instead.`,
       );
     }
 
@@ -561,5 +585,191 @@ export class SettingsService {
         skipDuplicates: true,
       });
     }
+  }
+
+  private async getOptionUsageCount(
+    organizationId: string,
+    group: SystemOptionGroup,
+    value: string,
+  ): Promise<number> {
+    switch (group) {
+      case SystemOptionGroup.COUNTRIES: {
+        const [students, leads, applications] = await Promise.all([
+          this.prisma.student.count({
+            where: { organizationId, intendedDestination: value },
+          }),
+          this.prisma.lead.count({
+            where: { organizationId, intendedDestination: value },
+          }),
+          this.prisma.application.count({
+            where: { organizationId, country: value },
+          }),
+        ]);
+        return students + leads + applications;
+      }
+      case SystemOptionGroup.UNIVERSITIES:
+        return this.prisma.application.count({
+          where: { organizationId, university: value },
+        });
+      case SystemOptionGroup.DEGREE_LEVELS: {
+        const [studentsEdu, studentsDeg, leadsDeg] = await Promise.all([
+          this.prisma.student.count({
+            where: { organizationId, educationLevel: value },
+          }),
+          this.prisma.student.count({
+            where: { organizationId, intendedDegree: value },
+          }),
+          this.prisma.lead.count({
+            where: { organizationId, intendedDegree: value },
+          }),
+        ]);
+        return studentsEdu + studentsDeg + leadsDeg;
+      }
+      case SystemOptionGroup.INTAKES:
+        return this.prisma.application.count({
+          where: { organizationId, intake: value },
+        });
+      case SystemOptionGroup.APPLICATION_STATUSES:
+        return this.prisma.application.count({
+          where: { organizationId, status: value },
+        });
+      case SystemOptionGroup.LEAD_SOURCES:
+        return this.prisma.lead.count({
+          where: { organizationId, source: value },
+        });
+      case SystemOptionGroup.LEAD_STATUSES:
+        return this.prisma.lead.count({
+          where: { organizationId, status: value },
+        });
+      case SystemOptionGroup.DOCUMENT_CATEGORIES:
+        return this.prisma.document.count({
+          where: { organizationId, category: value },
+        });
+      case SystemOptionGroup.TASK_CATEGORIES:
+        return this.prisma.task.count({
+          where: { organizationId, category: value },
+        });
+      default:
+        return 0;
+    }
+  }
+
+  private async buildOptionUsageMap(
+    organizationId: string,
+  ): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    const add = (group: SystemOptionGroup, value: string | null, count: number) => {
+      if (!value) return;
+      const key = `${group}:${value}`;
+      map.set(key, (map.get(key) ?? 0) + count);
+    };
+
+    if (
+      typeof this.prisma.student?.groupBy !== "function" ||
+      typeof this.prisma.lead?.groupBy !== "function" ||
+      typeof this.prisma.application?.groupBy !== "function" ||
+      typeof this.prisma.document?.groupBy !== "function" ||
+      typeof this.prisma.task?.groupBy !== "function"
+    ) {
+      return map;
+    }
+
+    const [
+      studentDest,
+      studentEdu,
+      studentDeg,
+      leadDest,
+      leadDeg,
+      leadSource,
+      leadStatus,
+      appCountry,
+      appUni,
+      appIntake,
+      appStatus,
+      docCat,
+      taskCat,
+    ] = await Promise.all([
+      this.prisma.student.groupBy({
+        by: ["intendedDestination"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.student.groupBy({
+        by: ["educationLevel"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.student.groupBy({
+        by: ["intendedDegree"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.lead.groupBy({
+        by: ["intendedDestination"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.lead.groupBy({
+        by: ["intendedDegree"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.lead.groupBy({
+        by: ["source"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.lead.groupBy({
+        by: ["status"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.application.groupBy({
+        by: ["country"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.application.groupBy({
+        by: ["university"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.application.groupBy({
+        by: ["intake"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.application.groupBy({
+        by: ["status"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.document.groupBy({
+        by: ["category"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+      this.prisma.task.groupBy({
+        by: ["category"],
+        where: { organizationId },
+        _count: { _all: true },
+      }),
+    ]);
+
+    for (const r of studentDest) add(SystemOptionGroup.COUNTRIES, r.intendedDestination, r._count._all);
+    for (const r of leadDest) add(SystemOptionGroup.COUNTRIES, r.intendedDestination, r._count._all);
+    for (const r of appCountry) add(SystemOptionGroup.COUNTRIES, r.country, r._count._all);
+    for (const r of appUni) add(SystemOptionGroup.UNIVERSITIES, r.university, r._count._all);
+    for (const r of studentEdu) add(SystemOptionGroup.DEGREE_LEVELS, r.educationLevel, r._count._all);
+    for (const r of studentDeg) add(SystemOptionGroup.DEGREE_LEVELS, r.intendedDegree, r._count._all);
+    for (const r of leadDeg) add(SystemOptionGroup.DEGREE_LEVELS, r.intendedDegree, r._count._all);
+    for (const r of appIntake) add(SystemOptionGroup.INTAKES, r.intake, r._count._all);
+    for (const r of appStatus) add(SystemOptionGroup.APPLICATION_STATUSES, r.status, r._count._all);
+    for (const r of leadSource) add(SystemOptionGroup.LEAD_SOURCES, r.source, r._count._all);
+    for (const r of leadStatus) add(SystemOptionGroup.LEAD_STATUSES, r.status, r._count._all);
+    for (const r of docCat) add(SystemOptionGroup.DOCUMENT_CATEGORIES, r.category, r._count._all);
+    for (const r of taskCat) add(SystemOptionGroup.TASK_CATEGORIES, r.category, r._count._all);
+
+    return map;
   }
 }

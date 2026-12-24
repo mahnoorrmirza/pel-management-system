@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiClient, ApiError } from '../../api/apiClient'
+import { apiClient, ApiError, type NotificationApiRecord } from '../../api/apiClient'
 import Icon from '../../components/Icon'
 import type { SearchPage } from './types'
-
-type ActivityItem = {
-  id: string
-  action: string
-  entityType: string
-  entityId: string | null
-  createdAt: string
-  actor: { id: string; firstName: string; lastName: string; email: string } | null
-}
 
 type NotificationCenterProps = {
   onOpenRecord: (page: SearchPage, id: string) => void
@@ -27,22 +18,25 @@ const ENTITY_PAGE_MAP: Record<string, SearchPage> = {
 
 function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [items, setItems] = useState<ActivityItem[]>([])
+  const [items, setItems] = useState<NotificationApiRecord[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const loadActivity = useCallback(async () => {
+  const loadNotifications = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const response = await apiClient.listActivity({ page: 1, pageSize: 15 })
+      const response = await apiClient.listNotifications({ page: 1, pageSize: 20 })
       setItems(response.data)
+      setUnreadCount(response.unreadCount)
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 403) {
         setItems([])
+        setUnreadCount(0)
       } else {
-        setError('Couldn’t load recent activity right now.')
+        setError('Couldn’t load notifications right now.')
       }
     } finally {
       setLoading(false)
@@ -52,10 +46,10 @@ function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {
   useEffect(() => {
     if (!isOpen) return
     const timer = window.setTimeout(() => {
-      void loadActivity()
+      void loadNotifications()
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [isOpen, loadActivity])
+  }, [isOpen, loadNotifications])
 
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
@@ -72,31 +66,84 @@ function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {
     }
   }, [])
 
+  async function handleOpenItem(item: NotificationApiRecord) {
+    if (!item.isRead) {
+      try {
+        await apiClient.markNotificationRead(item.id)
+        setItems((prev) =>
+          prev.map((row) =>
+            row.id === item.id
+              ? { ...row, isRead: true, readAt: new Date().toISOString() }
+              : row,
+          ),
+        )
+        setUnreadCount((count) => Math.max(0, count - 1))
+      } catch {
+        setError('Couldn’t mark that notification as read.')
+        return
+      }
+    }
+
+    const page = item.entityType ? ENTITY_PAGE_MAP[item.entityType] : undefined
+    if (page && item.entityId) {
+      setIsOpen(false)
+      onOpenRecord(page, item.entityId)
+    }
+  }
+
+  async function handleMarkAllRead() {
+    setError('')
+    try {
+      await apiClient.markAllNotificationsRead()
+      const nowIso = new Date().toISOString()
+      setItems((prev) => prev.map((row) => ({ ...row, isRead: true, readAt: nowIso })))
+      setUnreadCount(0)
+    } catch {
+      setError('Couldn’t mark notifications as read.')
+    }
+  }
+
   return (
     <div className="notification-center" ref={containerRef}>
       <button
         aria-expanded={isOpen}
-        aria-label="Recent activity"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         className="notification-button"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
         <Icon name="bell" size={20} />
+        {unreadCount > 0 && (
+          <span className="notification-badge" aria-hidden="true">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
       </button>
       {isOpen && (
-        <section aria-label="Recent activity" className="notification-panel">
+        <section aria-label="Notifications" className="notification-panel">
           <header className="notification-panel-heading">
             <div>
-              <h2>Activity feed</h2>
-              <span>Live updates from the database</span>
+              <h2>Notifications</h2>
+              <span>{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</span>
             </div>
-            <button
-              className="notification-mark-all"
-              onClick={() => void loadActivity()}
-              type="button"
-            >
-              Refresh
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {unreadCount > 0 && (
+                <button
+                  className="notification-mark-all"
+                  onClick={() => void handleMarkAllRead()}
+                  type="button"
+                >
+                  Mark all read
+                </button>
+              )}
+              <button
+                className="notification-mark-all"
+                onClick={() => void loadNotifications()}
+                type="button"
+              >
+                Refresh
+              </button>
+            </div>
           </header>
           {error && <div className="notification-error" role="alert">{error}</div>}
           {loading ? (
@@ -106,31 +153,31 @@ function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {
           ) : items.length === 0 ? (
             <div className="notification-empty">
               <strong>You’re all caught up.</strong>
-              <span>No recent activity to show yet.</span>
+              <span>No notifications right now.</span>
             </div>
           ) : (
             <div className="notification-list">
               {items.map((item) => {
-                const page = ENTITY_PAGE_MAP[item.entityType]
-                const actorName = item.actor
-                  ? `${item.actor.firstName} ${item.actor.lastName}`
-                  : 'System'
+                const page = item.entityType ? ENTITY_PAGE_MAP[item.entityType] : undefined
                 return (
-                  <article className="notification-item" key={item.id}>
+                  <article
+                    className={`notification-item${item.isRead ? '' : ' is-unread'}`}
+                    key={item.id}
+                  >
                     <button
                       className="notification-item-open"
-                      disabled={!page || !item.entityId}
-                      onClick={() => {
-                        if (page && item.entityId) {
-                          setIsOpen(false)
-                          onOpenRecord(page, item.entityId)
-                        }
-                      }}
+                      onClick={() => void handleOpenItem(item)}
                       type="button"
                     >
-                      <span className="notification-item-type">{item.entityType}</span>
-                      <strong>{item.action.replaceAll('.', ' ').replaceAll('_', ' ')}</strong>
-                      <span className="notification-description">By {actorName}</span>
+                      <span className="notification-item-type">
+                        {item.entityType ?? 'Update'}
+                        {!item.isRead ? ' · Unread' : ''}
+                      </span>
+                      <strong>{item.title}</strong>
+                      <span className="notification-description">{item.message}</span>
+                      {page && item.entityId && (
+                        <span className="notification-description">Open {page}</span>
+                      )}
                       <time dateTime={item.createdAt}>
                         {new Date(item.createdAt).toLocaleString()}
                       </time>

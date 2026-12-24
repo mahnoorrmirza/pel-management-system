@@ -40,6 +40,8 @@ export type ApplicationMinAggregateOutputType = {
   assignedEmployeeId: string | null
   createdByUserId: string | null
   notes: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -60,6 +62,8 @@ export type ApplicationMaxAggregateOutputType = {
   assignedEmployeeId: string | null
   createdByUserId: string | null
   notes: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -80,6 +84,8 @@ export type ApplicationCountAggregateOutputType = {
   assignedEmployeeId: number
   createdByUserId: number
   notes: number
+  archivedAt: number
+  archivedByUserId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -102,6 +108,8 @@ export type ApplicationMinAggregateInputType = {
   assignedEmployeeId?: true
   createdByUserId?: true
   notes?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -122,6 +130,8 @@ export type ApplicationMaxAggregateInputType = {
   assignedEmployeeId?: true
   createdByUserId?: true
   notes?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -142,6 +152,8 @@ export type ApplicationCountAggregateInputType = {
   assignedEmployeeId?: true
   createdByUserId?: true
   notes?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -235,6 +247,8 @@ export type ApplicationGroupByOutputType = {
   assignedEmployeeId: string | null
   createdByUserId: string | null
   notes: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date
   updatedAt: Date
   _count: ApplicationCountAggregateOutputType | null
@@ -276,6 +290,8 @@ export type ApplicationWhereInput = {
   assignedEmployeeId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   notes?: Prisma.StringNullableFilter<"Application"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Application"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Application"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Application"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -305,6 +321,8 @@ export type ApplicationOrderByWithRelationInput = {
   assignedEmployeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -340,6 +358,8 @@ export type ApplicationWhereUniqueInput = Prisma.AtLeast<{
   assignedEmployeeId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   notes?: Prisma.StringNullableFilter<"Application"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Application"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Application"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Application"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -369,6 +389,8 @@ export type ApplicationOrderByWithAggregationInput = {
   assignedEmployeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ApplicationCountOrderByAggregateInput
@@ -395,6 +417,8 @@ export type ApplicationScalarWhereWithAggregatesInput = {
   assignedEmployeeId?: Prisma.StringNullableWithAggregatesFilter<"Application"> | string | null
   createdByUserId?: Prisma.StringNullableWithAggregatesFilter<"Application"> | string | null
   notes?: Prisma.StringNullableWithAggregatesFilter<"Application"> | string | null
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Application"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Application"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Application"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Application"> | Date | string
 }
@@ -411,6 +435,8 @@ export type ApplicationCreateInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -440,6 +466,8 @@ export type ApplicationUncheckedCreateInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -461,6 +489,8 @@ export type ApplicationUpdateInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -490,6 +520,8 @@ export type ApplicationUncheckedUpdateInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -515,6 +547,8 @@ export type ApplicationCreateManyInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -531,6 +565,8 @@ export type ApplicationUpdateManyMutationInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -551,6 +587,8 @@ export type ApplicationUncheckedUpdateManyInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -597,6 +635,8 @@ export type ApplicationCountOrderByAggregateInput = {
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -617,6 +657,8 @@ export type ApplicationMaxOrderByAggregateInput = {
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -637,6 +679,8 @@ export type ApplicationMinOrderByAggregateInput = {
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -909,6 +953,8 @@ export type ApplicationCreateWithoutOrganizationInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   student: Prisma.StudentCreateNestedOneWithoutApplicationsInput
@@ -936,6 +982,8 @@ export type ApplicationUncheckedCreateWithoutOrganizationInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -990,6 +1038,8 @@ export type ApplicationScalarWhereInput = {
   assignedEmployeeId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   notes?: Prisma.StringNullableFilter<"Application"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Application"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Application"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Application"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Application"> | Date | string
 }
@@ -1006,6 +1056,8 @@ export type ApplicationCreateWithoutAssignedEmployeeInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1032,6 +1084,8 @@ export type ApplicationUncheckedCreateWithoutAssignedEmployeeInput = {
   submissionDate?: Date | string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1063,6 +1117,8 @@ export type ApplicationCreateWithoutCreatedByInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1089,6 +1145,8 @@ export type ApplicationUncheckedCreateWithoutCreatedByInput = {
   submissionDate?: Date | string | null
   assignedEmployeeId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1152,6 +1210,8 @@ export type ApplicationCreateWithoutStudentInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1178,6 +1238,8 @@ export type ApplicationUncheckedCreateWithoutStudentInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1225,6 +1287,8 @@ export type ApplicationCreateWithoutDeadlinesInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1253,6 +1317,8 @@ export type ApplicationUncheckedCreateWithoutDeadlinesInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutApplicationInput
@@ -1289,6 +1355,8 @@ export type ApplicationUpdateWithoutDeadlinesInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1317,6 +1385,8 @@ export type ApplicationUncheckedUpdateWithoutDeadlinesInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1337,6 +1407,8 @@ export type ApplicationCreateWithoutStatusHistoryInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1365,6 +1437,8 @@ export type ApplicationUncheckedCreateWithoutStatusHistoryInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1401,6 +1475,8 @@ export type ApplicationUpdateWithoutStatusHistoryInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1429,6 +1505,8 @@ export type ApplicationUncheckedUpdateWithoutStatusHistoryInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1449,6 +1527,8 @@ export type ApplicationCreateWithoutUpdatesInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1477,6 +1557,8 @@ export type ApplicationUncheckedCreateWithoutUpdatesInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1513,6 +1595,8 @@ export type ApplicationUpdateWithoutUpdatesInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1541,6 +1625,8 @@ export type ApplicationUncheckedUpdateWithoutUpdatesInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1561,6 +1647,8 @@ export type ApplicationCreateWithoutDocumentsInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1589,6 +1677,8 @@ export type ApplicationUncheckedCreateWithoutDocumentsInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1625,6 +1715,8 @@ export type ApplicationUpdateWithoutDocumentsInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1653,6 +1745,8 @@ export type ApplicationUncheckedUpdateWithoutDocumentsInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1673,6 +1767,8 @@ export type ApplicationCreateWithoutTasksInput = {
   offerDetails?: string | null
   submissionDate?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutApplicationsInput
@@ -1701,6 +1797,8 @@ export type ApplicationUncheckedCreateWithoutTasksInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedCreateNestedManyWithoutApplicationInput
@@ -1737,6 +1835,8 @@ export type ApplicationUpdateWithoutTasksInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1765,6 +1865,8 @@ export type ApplicationUncheckedUpdateWithoutTasksInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1788,6 +1890,8 @@ export type ApplicationCreateManyOrganizationInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1804,6 +1908,8 @@ export type ApplicationUpdateWithoutOrganizationInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   student?: Prisma.StudentUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1831,6 +1937,8 @@ export type ApplicationUncheckedUpdateWithoutOrganizationInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1855,6 +1963,8 @@ export type ApplicationUncheckedUpdateManyWithoutOrganizationInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1873,6 +1983,8 @@ export type ApplicationCreateManyAssignedEmployeeInput = {
   submissionDate?: Date | string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1891,6 +2003,8 @@ export type ApplicationCreateManyCreatedByInput = {
   submissionDate?: Date | string | null
   assignedEmployeeId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1907,6 +2021,8 @@ export type ApplicationUpdateWithoutAssignedEmployeeInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1933,6 +2049,8 @@ export type ApplicationUncheckedUpdateWithoutAssignedEmployeeInput = {
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -1956,6 +2074,8 @@ export type ApplicationUncheckedUpdateManyWithoutAssignedEmployeeInput = {
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1972,6 +2092,8 @@ export type ApplicationUpdateWithoutCreatedByInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -1998,6 +2120,8 @@ export type ApplicationUncheckedUpdateWithoutCreatedByInput = {
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -2021,6 +2145,8 @@ export type ApplicationUncheckedUpdateManyWithoutCreatedByInput = {
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2039,6 +2165,8 @@ export type ApplicationCreateManyStudentInput = {
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2055,6 +2183,8 @@ export type ApplicationUpdateWithoutStudentInput = {
   offerDetails?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   submissionDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutApplicationsNestedInput
@@ -2081,6 +2211,8 @@ export type ApplicationUncheckedUpdateWithoutStudentInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deadlines?: Prisma.ApplicationDeadlineUncheckedUpdateManyWithoutApplicationNestedInput
@@ -2104,6 +2236,8 @@ export type ApplicationUncheckedUpdateManyWithoutStudentInput = {
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2191,6 +2325,8 @@ export type ApplicationSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   assignedEmployeeId?: boolean
   createdByUserId?: boolean
   notes?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -2223,11 +2359,13 @@ export type ApplicationSelectScalar = {
   assignedEmployeeId?: boolean
   createdByUserId?: boolean
   notes?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ApplicationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "studentId" | "country" | "university" | "program" | "intake" | "status" | "visaStatus" | "offerDetails" | "submissionDate" | "assignedEmployeeId" | "createdByUserId" | "notes" | "createdAt" | "updatedAt", ExtArgs["result"]["application"]>
+export type ApplicationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "studentId" | "country" | "university" | "program" | "intake" | "status" | "visaStatus" | "offerDetails" | "submissionDate" | "assignedEmployeeId" | "createdByUserId" | "notes" | "archivedAt" | "archivedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["application"]>
 export type ApplicationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   student?: boolean | Prisma.StudentDefaultArgs<ExtArgs>
@@ -2270,6 +2408,8 @@ export type $ApplicationPayload<ExtArgs extends runtime.Types.Extensions.Interna
     assignedEmployeeId: string | null
     createdByUserId: string | null
     notes: string | null
+    archivedAt: Date | null
+    archivedByUserId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["application"]>
@@ -2665,6 +2805,8 @@ export interface ApplicationFieldRefs {
   readonly assignedEmployeeId: Prisma.FieldRef<"Application", 'String'>
   readonly createdByUserId: Prisma.FieldRef<"Application", 'String'>
   readonly notes: Prisma.FieldRef<"Application", 'String'>
+  readonly archivedAt: Prisma.FieldRef<"Application", 'DateTime'>
+  readonly archivedByUserId: Prisma.FieldRef<"Application", 'String'>
   readonly createdAt: Prisma.FieldRef<"Application", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Application", 'DateTime'>
 }

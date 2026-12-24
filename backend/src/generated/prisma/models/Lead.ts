@@ -49,6 +49,8 @@ export type LeadMinAggregateOutputType = {
   convertedStudentId: string | null
   convertedAt: Date | null
   convertedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -78,6 +80,8 @@ export type LeadMaxAggregateOutputType = {
   convertedStudentId: string | null
   convertedAt: Date | null
   convertedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -107,6 +111,8 @@ export type LeadCountAggregateOutputType = {
   convertedStudentId: number
   convertedAt: number
   convertedByUserId: number
+  archivedAt: number
+  archivedByUserId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -138,6 +144,8 @@ export type LeadMinAggregateInputType = {
   convertedStudentId?: true
   convertedAt?: true
   convertedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -167,6 +175,8 @@ export type LeadMaxAggregateInputType = {
   convertedStudentId?: true
   convertedAt?: true
   convertedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -196,6 +206,8 @@ export type LeadCountAggregateInputType = {
   convertedStudentId?: true
   convertedAt?: true
   convertedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -298,6 +310,8 @@ export type LeadGroupByOutputType = {
   convertedStudentId: string | null
   convertedAt: Date | null
   convertedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date
   updatedAt: Date
   _count: LeadCountAggregateOutputType | null
@@ -348,6 +362,8 @@ export type LeadWhereInput = {
   convertedStudentId?: Prisma.StringNullableFilter<"Lead"> | string | null
   convertedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
   convertedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -384,6 +400,8 @@ export type LeadOrderByWithRelationInput = {
   convertedStudentId?: Prisma.SortOrderInput | Prisma.SortOrder
   convertedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   convertedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -427,6 +445,8 @@ export type LeadWhereUniqueInput = Prisma.AtLeast<{
   convertedStudentId?: Prisma.StringNullableFilter<"Lead"> | string | null
   convertedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
   convertedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -463,6 +483,8 @@ export type LeadOrderByWithAggregationInput = {
   convertedStudentId?: Prisma.SortOrderInput | Prisma.SortOrder
   convertedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   convertedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.LeadCountOrderByAggregateInput
@@ -498,6 +520,8 @@ export type LeadScalarWhereWithAggregatesInput = {
   convertedStudentId?: Prisma.StringNullableWithAggregatesFilter<"Lead"> | string | null
   convertedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Lead"> | Date | string | null
   convertedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Lead"> | string | null
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Lead"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Lead"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Lead"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Lead"> | Date | string
 }
@@ -523,6 +547,8 @@ export type LeadCreateInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -559,6 +585,8 @@ export type LeadUncheckedCreateInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -587,6 +615,8 @@ export type LeadUpdateInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -623,6 +653,8 @@ export type LeadUncheckedUpdateInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -655,6 +687,8 @@ export type LeadCreateManyInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -680,6 +714,8 @@ export type LeadUpdateManyMutationInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -709,6 +745,8 @@ export type LeadUncheckedUpdateManyInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -774,6 +812,8 @@ export type LeadCountOrderByAggregateInput = {
   convertedStudentId?: Prisma.SortOrder
   convertedAt?: Prisma.SortOrder
   convertedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -803,6 +843,8 @@ export type LeadMaxOrderByAggregateInput = {
   convertedStudentId?: Prisma.SortOrder
   convertedAt?: Prisma.SortOrder
   convertedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -832,6 +874,8 @@ export type LeadMinOrderByAggregateInput = {
   convertedStudentId?: Prisma.SortOrder
   convertedAt?: Prisma.SortOrder
   convertedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -1066,6 +1110,8 @@ export type LeadCreateWithoutOrganizationInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   assignedEmployee?: Prisma.UserCreateNestedOneWithoutAssignedLeadsInput
@@ -1100,6 +1146,8 @@ export type LeadUncheckedCreateWithoutOrganizationInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1161,6 +1209,8 @@ export type LeadScalarWhereInput = {
   convertedStudentId?: Prisma.StringNullableFilter<"Lead"> | string | null
   convertedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
   convertedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Lead"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Lead"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Lead"> | Date | string
 }
@@ -1186,6 +1236,8 @@ export type LeadCreateWithoutAssignedEmployeeInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1219,6 +1271,8 @@ export type LeadUncheckedCreateWithoutAssignedEmployeeInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1257,6 +1311,8 @@ export type LeadCreateWithoutCreatedByInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1290,6 +1346,8 @@ export type LeadUncheckedCreateWithoutCreatedByInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1360,6 +1418,8 @@ export type LeadCreateWithoutConvertedStudentInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1393,6 +1453,8 @@ export type LeadUncheckedCreateWithoutConvertedStudentInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1437,6 +1499,8 @@ export type LeadUpdateWithoutConvertedStudentInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -1470,6 +1534,8 @@ export type LeadUncheckedUpdateWithoutConvertedStudentInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -1498,6 +1564,8 @@ export type LeadCreateWithoutContactHistoryInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1533,6 +1601,8 @@ export type LeadUncheckedCreateWithoutContactHistoryInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutLeadInput
@@ -1576,6 +1646,8 @@ export type LeadUpdateWithoutContactHistoryInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -1611,6 +1683,8 @@ export type LeadUncheckedUpdateWithoutContactHistoryInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tasks?: Prisma.TaskUncheckedUpdateManyWithoutLeadNestedInput
@@ -1638,6 +1712,8 @@ export type LeadCreateWithoutTasksInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1673,6 +1749,8 @@ export type LeadUncheckedCreateWithoutTasksInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1716,6 +1794,8 @@ export type LeadUpdateWithoutTasksInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -1751,6 +1831,8 @@ export type LeadUncheckedUpdateWithoutTasksInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -1778,6 +1860,8 @@ export type LeadCreateWithoutFollowUpsInput = {
   notes?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutLeadsInput
@@ -1813,6 +1897,8 @@ export type LeadUncheckedCreateWithoutFollowUpsInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   contactHistory?: Prisma.LeadContactUncheckedCreateNestedManyWithoutLeadInput
@@ -1856,6 +1942,8 @@ export type LeadUpdateWithoutFollowUpsInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -1891,6 +1979,8 @@ export type LeadUncheckedUpdateWithoutFollowUpsInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -1921,6 +2011,8 @@ export type LeadCreateManyOrganizationInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1946,6 +2038,8 @@ export type LeadUpdateWithoutOrganizationInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assignedEmployee?: Prisma.UserUpdateOneWithoutAssignedLeadsNestedInput
@@ -1980,6 +2074,8 @@ export type LeadUncheckedUpdateWithoutOrganizationInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -2011,6 +2107,8 @@ export type LeadUncheckedUpdateManyWithoutOrganizationInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2038,6 +2136,8 @@ export type LeadCreateManyAssignedEmployeeInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2065,6 +2165,8 @@ export type LeadCreateManyCreatedByInput = {
   convertedStudentId?: string | null
   convertedAt?: Date | string | null
   convertedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2090,6 +2192,8 @@ export type LeadUpdateWithoutAssignedEmployeeInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -2123,6 +2227,8 @@ export type LeadUncheckedUpdateWithoutAssignedEmployeeInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -2153,6 +2259,8 @@ export type LeadUncheckedUpdateManyWithoutAssignedEmployeeInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2178,6 +2286,8 @@ export type LeadUpdateWithoutCreatedByInput = {
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutLeadsNestedInput
@@ -2211,6 +2321,8 @@ export type LeadUncheckedUpdateWithoutCreatedByInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   contactHistory?: Prisma.LeadContactUncheckedUpdateManyWithoutLeadNestedInput
@@ -2241,6 +2353,8 @@ export type LeadUncheckedUpdateManyWithoutCreatedByInput = {
   convertedStudentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   convertedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   convertedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2319,6 +2433,8 @@ export type LeadSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   convertedStudentId?: boolean
   convertedAt?: boolean
   convertedByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -2358,11 +2474,13 @@ export type LeadSelectScalar = {
   convertedStudentId?: boolean
   convertedAt?: boolean
   convertedByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type LeadOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "fullName" | "phone" | "email" | "city" | "intendedDestination" | "intendedDegree" | "preferredSubject" | "currentEducation" | "academicScore" | "englishProficiency" | "source" | "status" | "assignedEmployeeId" | "createdByUserId" | "enquiryDate" | "followUpDate" | "followUpTaskId" | "notes" | "convertedStudentId" | "convertedAt" | "convertedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["lead"]>
+export type LeadOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "fullName" | "phone" | "email" | "city" | "intendedDestination" | "intendedDegree" | "preferredSubject" | "currentEducation" | "academicScore" | "englishProficiency" | "source" | "status" | "assignedEmployeeId" | "createdByUserId" | "enquiryDate" | "followUpDate" | "followUpTaskId" | "notes" | "convertedStudentId" | "convertedAt" | "convertedByUserId" | "archivedAt" | "archivedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["lead"]>
 export type LeadInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   assignedEmployee?: boolean | Prisma.Lead$assignedEmployeeArgs<ExtArgs>
@@ -2410,6 +2528,8 @@ export type $LeadPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     convertedStudentId: string | null
     convertedAt: Date | null
     convertedByUserId: string | null
+    archivedAt: Date | null
+    archivedByUserId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["lead"]>
@@ -2812,6 +2932,8 @@ export interface LeadFieldRefs {
   readonly convertedStudentId: Prisma.FieldRef<"Lead", 'String'>
   readonly convertedAt: Prisma.FieldRef<"Lead", 'DateTime'>
   readonly convertedByUserId: Prisma.FieldRef<"Lead", 'String'>
+  readonly archivedAt: Prisma.FieldRef<"Lead", 'DateTime'>
+  readonly archivedByUserId: Prisma.FieldRef<"Lead", 'String'>
   readonly createdAt: Prisma.FieldRef<"Lead", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Lead", 'DateTime'>
 }

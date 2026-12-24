@@ -40,6 +40,8 @@ export type TaskMinAggregateOutputType = {
   applicationId: string | null
   assignedEmployeeId: string | null
   createdByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -60,6 +62,8 @@ export type TaskMaxAggregateOutputType = {
   applicationId: string | null
   assignedEmployeeId: string | null
   createdByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -80,6 +84,8 @@ export type TaskCountAggregateOutputType = {
   applicationId: number
   assignedEmployeeId: number
   createdByUserId: number
+  archivedAt: number
+  archivedByUserId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -102,6 +108,8 @@ export type TaskMinAggregateInputType = {
   applicationId?: true
   assignedEmployeeId?: true
   createdByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -122,6 +130,8 @@ export type TaskMaxAggregateInputType = {
   applicationId?: true
   assignedEmployeeId?: true
   createdByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -142,6 +152,8 @@ export type TaskCountAggregateInputType = {
   applicationId?: true
   assignedEmployeeId?: true
   createdByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -235,6 +247,8 @@ export type TaskGroupByOutputType = {
   applicationId: string | null
   assignedEmployeeId: string | null
   createdByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date
   updatedAt: Date
   _count: TaskCountAggregateOutputType | null
@@ -276,6 +290,8 @@ export type TaskWhereInput = {
   applicationId?: Prisma.StringNullableFilter<"Task"> | string | null
   assignedEmployeeId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Task"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Task"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Task"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -304,6 +320,8 @@ export type TaskOrderByWithRelationInput = {
   applicationId?: Prisma.SortOrderInput | Prisma.SortOrder
   assignedEmployeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -337,6 +355,8 @@ export type TaskWhereUniqueInput = Prisma.AtLeast<{
   applicationId?: Prisma.StringNullableFilter<"Task"> | string | null
   assignedEmployeeId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Task"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Task"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Task"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -365,6 +385,8 @@ export type TaskOrderByWithAggregationInput = {
   applicationId?: Prisma.SortOrderInput | Prisma.SortOrder
   assignedEmployeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.TaskCountOrderByAggregateInput
@@ -391,6 +413,8 @@ export type TaskScalarWhereWithAggregatesInput = {
   applicationId?: Prisma.StringNullableWithAggregatesFilter<"Task"> | string | null
   assignedEmployeeId?: Prisma.StringNullableWithAggregatesFilter<"Task"> | string | null
   createdByUserId?: Prisma.StringNullableWithAggregatesFilter<"Task"> | string | null
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Task"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Task"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Task"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Task"> | Date | string
 }
@@ -405,6 +429,8 @@ export type TaskCreateInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -433,6 +459,8 @@ export type TaskUncheckedCreateInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -449,6 +477,8 @@ export type TaskUpdateInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -477,6 +507,8 @@ export type TaskUncheckedUpdateInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -499,6 +531,8 @@ export type TaskCreateManyInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -513,6 +547,8 @@ export type TaskUpdateManyMutationInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -533,6 +569,8 @@ export type TaskUncheckedUpdateManyInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -574,6 +612,8 @@ export type TaskCountOrderByAggregateInput = {
   applicationId?: Prisma.SortOrder
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -594,6 +634,8 @@ export type TaskMaxOrderByAggregateInput = {
   applicationId?: Prisma.SortOrder
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -614,6 +656,8 @@ export type TaskMinOrderByAggregateInput = {
   applicationId?: Prisma.SortOrder
   assignedEmployeeId?: Prisma.SortOrder
   createdByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -928,6 +972,8 @@ export type TaskCreateWithoutOrganizationInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   student?: Prisma.StudentCreateNestedOneWithoutTasksInput
@@ -954,6 +1000,8 @@ export type TaskUncheckedCreateWithoutOrganizationInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1005,6 +1053,8 @@ export type TaskScalarWhereInput = {
   applicationId?: Prisma.StringNullableFilter<"Task"> | string | null
   assignedEmployeeId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Task"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Task"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Task"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Task"> | Date | string
 }
@@ -1019,6 +1069,8 @@ export type TaskCreateWithoutAssignedEmployeeInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1044,6 +1096,8 @@ export type TaskUncheckedCreateWithoutAssignedEmployeeInput = {
   leadId?: string | null
   applicationId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1070,6 +1124,8 @@ export type TaskCreateWithoutCreatedByInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1095,6 +1151,8 @@ export type TaskUncheckedCreateWithoutCreatedByInput = {
   leadId?: string | null
   applicationId?: string | null
   assignedEmployeeId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1153,6 +1211,8 @@ export type TaskCreateWithoutStudentInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1178,6 +1238,8 @@ export type TaskUncheckedCreateWithoutStudentInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1220,6 +1282,8 @@ export type TaskCreateWithoutLeadInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1245,6 +1309,8 @@ export type TaskUncheckedCreateWithoutLeadInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1287,6 +1353,8 @@ export type TaskCreateWithoutApplicationInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1312,6 +1380,8 @@ export type TaskUncheckedCreateWithoutApplicationInput = {
   leadId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1354,6 +1424,8 @@ export type TaskCreateWithoutStatusHistoryInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1381,6 +1453,8 @@ export type TaskUncheckedCreateWithoutStatusHistoryInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutTaskInput
@@ -1412,6 +1486,8 @@ export type TaskUpdateWithoutStatusHistoryInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1439,6 +1515,8 @@ export type TaskUncheckedUpdateWithoutStatusHistoryInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutTaskNestedInput
@@ -1454,6 +1532,8 @@ export type TaskCreateWithoutFollowUpsInput = {
   dueAt: Date | string
   completedAt?: Date | string | null
   notes?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutTasksInput
@@ -1481,6 +1561,8 @@ export type TaskUncheckedCreateWithoutFollowUpsInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutTaskInput
@@ -1512,6 +1594,8 @@ export type TaskUpdateWithoutFollowUpsInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1539,6 +1623,8 @@ export type TaskUncheckedUpdateWithoutFollowUpsInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1559,6 +1645,8 @@ export type TaskCreateManyOrganizationInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1573,6 +1661,8 @@ export type TaskUpdateWithoutOrganizationInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   student?: Prisma.StudentUpdateOneWithoutTasksNestedInput
@@ -1599,6 +1689,8 @@ export type TaskUncheckedUpdateWithoutOrganizationInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1620,6 +1712,8 @@ export type TaskUncheckedUpdateManyWithoutOrganizationInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1638,6 +1732,8 @@ export type TaskCreateManyAssignedEmployeeInput = {
   leadId?: string | null
   applicationId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1656,6 +1752,8 @@ export type TaskCreateManyCreatedByInput = {
   leadId?: string | null
   applicationId?: string | null
   assignedEmployeeId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1670,6 +1768,8 @@ export type TaskUpdateWithoutAssignedEmployeeInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1695,6 +1795,8 @@ export type TaskUncheckedUpdateWithoutAssignedEmployeeInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1715,6 +1817,8 @@ export type TaskUncheckedUpdateManyWithoutAssignedEmployeeInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1729,6 +1833,8 @@ export type TaskUpdateWithoutCreatedByInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1754,6 +1860,8 @@ export type TaskUncheckedUpdateWithoutCreatedByInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1774,6 +1882,8 @@ export type TaskUncheckedUpdateManyWithoutCreatedByInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1792,6 +1902,8 @@ export type TaskCreateManyStudentInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1806,6 +1918,8 @@ export type TaskUpdateWithoutStudentInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1831,6 +1945,8 @@ export type TaskUncheckedUpdateWithoutStudentInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1851,6 +1967,8 @@ export type TaskUncheckedUpdateManyWithoutStudentInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1869,6 +1987,8 @@ export type TaskCreateManyLeadInput = {
   applicationId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1883,6 +2003,8 @@ export type TaskUpdateWithoutLeadInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1908,6 +2030,8 @@ export type TaskUncheckedUpdateWithoutLeadInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -1928,6 +2052,8 @@ export type TaskUncheckedUpdateManyWithoutLeadInput = {
   applicationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1946,6 +2072,8 @@ export type TaskCreateManyApplicationInput = {
   leadId?: string | null
   assignedEmployeeId?: string | null
   createdByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1960,6 +2088,8 @@ export type TaskUpdateWithoutApplicationInput = {
   dueAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutTasksNestedInput
@@ -1985,6 +2115,8 @@ export type TaskUncheckedUpdateWithoutApplicationInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutTaskNestedInput
@@ -2005,6 +2137,8 @@ export type TaskUncheckedUpdateManyWithoutApplicationInput = {
   leadId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assignedEmployeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2065,6 +2199,8 @@ export type TaskSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   applicationId?: boolean
   assignedEmployeeId?: boolean
   createdByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -2096,11 +2232,13 @@ export type TaskSelectScalar = {
   applicationId?: boolean
   assignedEmployeeId?: boolean
   createdByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type TaskOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "title" | "description" | "category" | "priority" | "status" | "dueAt" | "completedAt" | "notes" | "studentId" | "leadId" | "applicationId" | "assignedEmployeeId" | "createdByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["task"]>
+export type TaskOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "title" | "description" | "category" | "priority" | "status" | "dueAt" | "completedAt" | "notes" | "studentId" | "leadId" | "applicationId" | "assignedEmployeeId" | "createdByUserId" | "archivedAt" | "archivedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["task"]>
 export type TaskInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   student?: boolean | Prisma.Task$studentArgs<ExtArgs>
@@ -2141,6 +2279,8 @@ export type $TaskPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     applicationId: string | null
     assignedEmployeeId: string | null
     createdByUserId: string | null
+    archivedAt: Date | null
+    archivedByUserId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["task"]>
@@ -2535,6 +2675,8 @@ export interface TaskFieldRefs {
   readonly applicationId: Prisma.FieldRef<"Task", 'String'>
   readonly assignedEmployeeId: Prisma.FieldRef<"Task", 'String'>
   readonly createdByUserId: Prisma.FieldRef<"Task", 'String'>
+  readonly archivedAt: Prisma.FieldRef<"Task", 'DateTime'>
+  readonly archivedByUserId: Prisma.FieldRef<"Task", 'String'>
   readonly createdAt: Prisma.FieldRef<"Task", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Task", 'DateTime'>
 }

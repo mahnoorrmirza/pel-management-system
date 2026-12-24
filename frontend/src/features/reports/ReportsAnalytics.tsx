@@ -35,6 +35,7 @@ export default function ReportsAnalytics() {
   const [dateTo, setDateTo] = useState('')
   const [report, setReport] = useState<ReportsSummaryApi | null>(null)
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState<'' | 'xlsx' | 'csv' | 'pdf'>('')
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -48,6 +49,31 @@ export default function ReportsAnalytics() {
       setLoading(false)
     }
   }, [dateFrom, dateTo])
+
+  async function handleExport(format: 'xlsx' | 'csv' | 'pdf') {
+    setExporting(format)
+    setError('')
+    try {
+      const { blob, filename } = await apiClient.downloadExport(
+        'reports',
+        format,
+        dateFrom || undefined,
+        dateTo || undefined,
+      )
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed. Please try again.')
+    } finally {
+      setExporting('')
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -67,6 +93,30 @@ export default function ReportsAnalytics() {
         <div className="leads-header-actions">
           <input aria-label="From date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           <input aria-label="To date" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <button
+            className="pel-secondary-action"
+            disabled={Boolean(exporting)}
+            onClick={() => void handleExport('xlsx')}
+            type="button"
+          >
+            {exporting === 'xlsx' ? 'Exporting…' : 'Excel'}
+          </button>
+          <button
+            className="pel-secondary-action"
+            disabled={Boolean(exporting)}
+            onClick={() => void handleExport('csv')}
+            type="button"
+          >
+            {exporting === 'csv' ? 'Exporting…' : 'CSV'}
+          </button>
+          <button
+            className="pel-secondary-action"
+            disabled={Boolean(exporting)}
+            onClick={() => void handleExport('pdf')}
+            type="button"
+          >
+            {exporting === 'pdf' ? 'Exporting…' : 'PDF'}
+          </button>
           <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
         </div>
       </header>

@@ -74,7 +74,11 @@ export const ModelName = {
   UserRole: 'UserRole',
   RolePermission: 'RolePermission',
   AuditLog: 'AuditLog',
-  AuthSession: 'AuthSession'
+  AuthSession: 'AuthSession',
+  Notification: 'Notification',
+  UserFavorite: 'UserFavorite',
+  SavedFilter: 'SavedFilter',
+  RecentRecordView: 'RecentRecordView'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -152,6 +156,8 @@ export const StudentScalarFieldEnum = {
   status: 'status',
   notes: 'notes',
   customFields: 'customFields',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -200,6 +206,8 @@ export const LeadScalarFieldEnum = {
   convertedStudentId: 'convertedStudentId',
   convertedAt: 'convertedAt',
   convertedByUserId: 'convertedByUserId',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -236,6 +244,8 @@ export const ApplicationScalarFieldEnum = {
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
   notes: 'notes',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -344,6 +354,8 @@ export const TaskScalarFieldEnum = {
   applicationId: 'applicationId',
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -491,6 +503,62 @@ export const AuthSessionScalarFieldEnum = {
 export type AuthSessionScalarFieldEnum = (typeof AuthSessionScalarFieldEnum)[keyof typeof AuthSessionScalarFieldEnum]
 
 
+export const NotificationScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  title: 'title',
+  message: 'message',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  isRead: 'isRead',
+  readAt: 'readAt',
+  createdAt: 'createdAt'
+} as const
+
+export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum]
+
+
+export const UserFavoriteScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label',
+  createdAt: 'createdAt'
+} as const
+
+export type UserFavoriteScalarFieldEnum = (typeof UserFavoriteScalarFieldEnum)[keyof typeof UserFavoriteScalarFieldEnum]
+
+
+export const SavedFilterScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  module: 'module',
+  name: 'name',
+  filters: 'filters',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SavedFilterScalarFieldEnum = (typeof SavedFilterScalarFieldEnum)[keyof typeof SavedFilterScalarFieldEnum]
+
+
+export const RecentRecordViewScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label',
+  viewedAt: 'viewedAt'
+} as const
+
+export type RecentRecordViewScalarFieldEnum = (typeof RecentRecordViewScalarFieldEnum)[keyof typeof RecentRecordViewScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -505,6 +573,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const JsonNullValueFilter = {
@@ -574,7 +649,8 @@ export const StudentOrderByRelevanceFieldEnum = {
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
   sourceLeadId: 'sourceLeadId',
-  notes: 'notes'
+  notes: 'notes',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type StudentOrderByRelevanceFieldEnum = (typeof StudentOrderByRelevanceFieldEnum)[keyof typeof StudentOrderByRelevanceFieldEnum]
@@ -614,7 +690,8 @@ export const LeadOrderByRelevanceFieldEnum = {
   followUpTaskId: 'followUpTaskId',
   notes: 'notes',
   convertedStudentId: 'convertedStudentId',
-  convertedByUserId: 'convertedByUserId'
+  convertedByUserId: 'convertedByUserId',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type LeadOrderByRelevanceFieldEnum = (typeof LeadOrderByRelevanceFieldEnum)[keyof typeof LeadOrderByRelevanceFieldEnum]
@@ -644,7 +721,8 @@ export const ApplicationOrderByRelevanceFieldEnum = {
   offerDetails: 'offerDetails',
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
-  notes: 'notes'
+  notes: 'notes',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type ApplicationOrderByRelevanceFieldEnum = (typeof ApplicationOrderByRelevanceFieldEnum)[keyof typeof ApplicationOrderByRelevanceFieldEnum]
@@ -734,7 +812,8 @@ export const TaskOrderByRelevanceFieldEnum = {
   leadId: 'leadId',
   applicationId: 'applicationId',
   assignedEmployeeId: 'assignedEmployeeId',
-  createdByUserId: 'createdByUserId'
+  createdByUserId: 'createdByUserId',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type TaskOrderByRelevanceFieldEnum = (typeof TaskOrderByRelevanceFieldEnum)[keyof typeof TaskOrderByRelevanceFieldEnum]
@@ -845,4 +924,52 @@ export const AuthSessionOrderByRelevanceFieldEnum = {
 } as const
 
 export type AuthSessionOrderByRelevanceFieldEnum = (typeof AuthSessionOrderByRelevanceFieldEnum)[keyof typeof AuthSessionOrderByRelevanceFieldEnum]
+
+
+export const NotificationOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  title: 'title',
+  message: 'message',
+  entityType: 'entityType',
+  entityId: 'entityId'
+} as const
+
+export type NotificationOrderByRelevanceFieldEnum = (typeof NotificationOrderByRelevanceFieldEnum)[keyof typeof NotificationOrderByRelevanceFieldEnum]
+
+
+export const UserFavoriteOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label'
+} as const
+
+export type UserFavoriteOrderByRelevanceFieldEnum = (typeof UserFavoriteOrderByRelevanceFieldEnum)[keyof typeof UserFavoriteOrderByRelevanceFieldEnum]
+
+
+export const SavedFilterOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  module: 'module',
+  name: 'name'
+} as const
+
+export type SavedFilterOrderByRelevanceFieldEnum = (typeof SavedFilterOrderByRelevanceFieldEnum)[keyof typeof SavedFilterOrderByRelevanceFieldEnum]
+
+
+export const RecentRecordViewOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label'
+} as const
+
+export type RecentRecordViewOrderByRelevanceFieldEnum = (typeof RecentRecordViewOrderByRelevanceFieldEnum)[keyof typeof RecentRecordViewOrderByRelevanceFieldEnum]
 

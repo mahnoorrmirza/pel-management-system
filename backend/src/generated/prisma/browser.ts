@@ -137,3 +137,23 @@ export type AuditLog = Prisma.AuditLogModel
  * 
  */
 export type AuthSession = Prisma.AuthSessionModel
+/**
+ * Model Notification
+ * 
+ */
+export type Notification = Prisma.NotificationModel
+/**
+ * Model UserFavorite
+ * 
+ */
+export type UserFavorite = Prisma.UserFavoriteModel
+/**
+ * Model SavedFilter
+ * 
+ */
+export type SavedFilter = Prisma.SavedFilterModel
+/**
+ * Model RecentRecordView
+ * 
+ */
+export type RecentRecordView = Prisma.RecentRecordViewModel

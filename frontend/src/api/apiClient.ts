@@ -359,6 +359,52 @@ export interface SystemOptionApiRecord {
   sortOrder: number
   isBuiltIn: boolean
   isActive: boolean
+  usageCount?: number
+}
+
+export interface NotificationApiRecord {
+  id: string
+  title: string
+  message: string
+  entityType: string | null
+  entityId: string | null
+  isRead: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export interface FavoriteApiRecord {
+  id: string
+  entityType: 'Student' | 'Lead' | 'Application' | 'Document' | 'Task'
+  entityId: string
+  label: string
+  createdAt: string
+}
+
+export interface SavedFilterApiRecord {
+  id: string
+  module: 'students' | 'leads' | 'applications' | 'documents' | 'tasks'
+  name: string
+  filters: Record<string, unknown>
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RecentRecordViewApiRecord {
+  id: string
+  entityType: 'Student' | 'Lead' | 'Application' | 'Document' | 'Task'
+  entityId: string
+  label: string
+  viewedAt: string
+}
+
+export interface ArchivedRecordApiRecord {
+  entityType: 'student' | 'lead' | 'application' | 'task'
+  id: string
+  title: string
+  subtitle: string
+  archivedAt: string
+  archivedByUserId: string | null
 }
 
 export interface CustomFieldApiRecord {
@@ -1344,6 +1390,121 @@ export function createApiClient({
       return request<ReportsSummaryApi>(
         `reports/summary${toQueryString({ dateFrom, dateTo })}`,
       )
+    },
+
+    // Notifications (DB-backed)
+    listNotifications(query: { unreadOnly?: boolean; page?: number; pageSize?: number } = {}) {
+      return request<{
+        data: NotificationApiRecord[]
+        unreadCount: number
+        meta: { page: number; pageSize: number; total: number; totalPages: number }
+      }>(`notifications${toQueryString(query)}`)
+    },
+    markNotificationRead(id: string) {
+      return request<NotificationApiRecord>(`notifications/${encodeURIComponent(id)}/read`, {
+        method: 'PATCH',
+      })
+    },
+    markAllNotificationsRead() {
+      return request<{ updated: number }>('notifications/mark-all-read', {
+        method: 'POST',
+      })
+    },
+
+    // Workspace: favorites, saved filters, recently viewed
+    listFavorites(entityType?: string) {
+      return request<FavoriteApiRecord[]>(`workspace/favorites${toQueryString({ entityType })}`)
+    },
+    toggleFavorite(payload: { entityType: FavoriteApiRecord['entityType']; entityId: string; label?: string }) {
+      return request<{ favorited: boolean; favorite?: FavoriteApiRecord; entityType?: string; entityId?: string }>(
+        'workspace/favorites/toggle',
+        { method: 'POST', body: payload },
+      )
+    },
+    listSavedFilters(module?: string) {
+      return request<SavedFilterApiRecord[]>(`workspace/saved-filters${toQueryString({ module })}`)
+    },
+    createSavedFilter(payload: { module: SavedFilterApiRecord['module']; name: string; filters: Record<string, unknown> }) {
+      return request<SavedFilterApiRecord>('workspace/saved-filters', {
+        method: 'POST',
+        body: payload,
+      })
+    },
+    deleteSavedFilter(id: string) {
+      return request<{ deleted: true; id: string }>(
+        `workspace/saved-filters/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      )
+    },
+    listRecentRecords(entityType?: string) {
+      return request<RecentRecordViewApiRecord[]>(`workspace/recent${toQueryString({ entityType })}`)
+    },
+    recordRecentView(payload: { entityType: RecentRecordViewApiRecord['entityType']; entityId: string; label?: string }) {
+      return request<RecentRecordViewApiRecord>('workspace/recent', {
+        method: 'POST',
+        body: payload,
+      })
+    },
+
+    // Safe Archive & Restore
+    listArchived(query: { entityType?: string; page?: number; pageSize?: number } = {}) {
+      return request<{
+        data: ArchivedRecordApiRecord[]
+        meta: { page: number; pageSize: number; total: number; totalPages: number }
+      }>(`archive${toQueryString(query)}`)
+    },
+    archiveRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
+      return request<unknown>(`archive/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`, {
+        method: 'POST',
+      })
+    },
+    restoreRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
+      return request<unknown>(
+        `archive/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/restore`,
+        { method: 'POST' },
+      )
+    },
+
+    // Exports (XLSX, CSV, PDF)
+    async downloadExport(
+      moduleName: 'students' | 'leads' | 'applications' | 'tasks' | 'reports',
+      format: 'xlsx' | 'csv' | 'pdf',
+      dateFrom?: string,
+      dateTo?: string,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const token = tokenStorage.getToken()
+      const headers = new Headers()
+      if (token) headers.set('Authorization', `Bearer ${token}`)
+      const qs = toQueryString({ format, dateFrom, dateTo })
+      const response = await fetcher(
+        getRequestUrl(`exports/${encodeURIComponent(moduleName)}${qs}`),
+        { method: 'GET', headers },
+      )
+      if (!response.ok) {
+        let serverMessage: string | undefined
+        try {
+          const payload = (await response.json()) as unknown
+          if (isRecord(payload) && typeof payload.message === 'string') {
+            serverMessage = payload.message
+          }
+        } catch {
+          serverMessage = undefined
+        }
+        throw new ApiError(
+          serverMessage || getErrorMessage(undefined, response.status),
+          'http',
+          response.status,
+        )
+      }
+      const disposition = response.headers.get('Content-Disposition') ?? ''
+      const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+      const basicMatch = /filename="([^"]+)"/i.exec(disposition)
+      const filename = utf8Match
+        ? decodeURIComponent(utf8Match[1])
+        : basicMatch
+          ? basicMatch[1]
+          : `pel-${moduleName}.${format}`
+      return { blob: await response.blob(), filename }
     },
 
     // Global search

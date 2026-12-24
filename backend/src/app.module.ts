@@ -17,6 +17,10 @@ import { ActivityModule } from "./activity/activity.module";
 import { ReportsModule } from "./reports/reports.module";
 import { SearchModule } from "./search/search.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
+import { NotificationsModule } from "./notifications/notifications.module";
+import { WorkspaceModule } from "./workspace/workspace.module";
+import { ArchiveModule } from "./archive/archive.module";
+import { ExportsModule } from "./exports/exports.module";
 
 export { validateEnvironment };
 
@@ -43,6 +47,10 @@ export { validateEnvironment };
     ReportsModule,
     SearchModule,
     DashboardModule,
+    NotificationsModule,
+    WorkspaceModule,
+    ArchiveModule,
+    ExportsModule,
   ],
 })
 export class AppModule {}

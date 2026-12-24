@@ -125,6 +125,10 @@ model Organization {
   roles                    Role[]
   auditLogs                AuditLog[]
   authSessions             AuthSession[]
+  notifications            Notification[]
+  userFavorites            UserFavorite[]
+  savedFilters             SavedFilter[]
+  recentRecordViews        RecentRecordView[]
 
   @@index([status])
 }
@@ -171,6 +175,10 @@ model User {
   followUps                FollowUp[]                 @relation("FollowUpAuthor")
   auditLogs                AuditLog[]                 @relation("AuditActor")
   authSessions             AuthSession[]
+  notifications            Notification[]
+  userFavorites            UserFavorite[]
+  savedFilters             SavedFilter[]
+  recentRecordViews        RecentRecordView[]
 
   @@unique([organizationId, email])
   @@unique([id, organizationId])
@@ -200,6 +208,8 @@ model Student {
   status                StudentStatus @default(NEW_ENQUIRY)
   notes                 String?       @db.Text
   customFields          Json?
+  archivedAt            DateTime?     @db.DateTime(3)
+  archivedByUserId      String?       @db.Char(36)
   createdAt             DateTime      @default(now()) @db.DateTime(3)
   updatedAt             DateTime      @updatedAt @db.DateTime(3)
 
@@ -222,6 +232,7 @@ model Student {
   @@index([organizationId, assignedEmployeeId])
   @@index([organizationId, createdByUserId])
   @@index([organizationId, fullName])
+  @@index([organizationId, archivedAt])
 }
 
 model StudentAcademicRecord {
@@ -267,6 +278,8 @@ model Lead {
   convertedStudentId  String?   @db.Char(36)
   convertedAt         DateTime? @db.DateTime(3)
   convertedByUserId   String?   @db.Char(36)
+  archivedAt          DateTime? @db.DateTime(3)
+  archivedByUserId    String?   @db.Char(36)
   createdAt           DateTime  @default(now()) @db.DateTime(3)
   updatedAt           DateTime  @updatedAt @db.DateTime(3)
 
@@ -286,6 +299,7 @@ model Lead {
   @@index([organizationId, createdByUserId])
   @@index([organizationId, followUpDate])
   @@index([organizationId, source])
+  @@index([organizationId, archivedAt])
 }
 
 model LeadContact {
@@ -320,6 +334,8 @@ model Application {
   assignedEmployeeId String?    @db.Char(36)
   createdByUserId    String?    @db.Char(36)
   notes              String?    @db.Text
+  archivedAt         DateTime?  @db.DateTime(3)
+  archivedByUserId   String?    @db.Char(36)
   createdAt          DateTime   @default(now()) @db.DateTime(3)
   updatedAt          DateTime   @updatedAt @db.DateTime(3)
 
@@ -341,6 +357,7 @@ model Application {
   @@index([organizationId, createdByUserId])
   @@index([organizationId, country])
   @@index([organizationId, visaStatus])
+  @@index([organizationId, archivedAt])
 }
 
 model ApplicationDeadline {
@@ -469,6 +486,8 @@ model Task {
   applicationId      String?      @db.Char(36)
   assignedEmployeeId String?      @db.Char(36)
   createdByUserId    String?      @db.Char(36)
+  archivedAt         DateTime?    @db.DateTime(3)
+  archivedByUserId   String?      @db.Char(36)
   createdAt          DateTime     @default(now()) @db.DateTime(3)
   updatedAt          DateTime     @updatedAt @db.DateTime(3)
 
@@ -488,6 +507,7 @@ model Task {
   @@index([organizationId, studentId])
   @@index([organizationId, leadId])
   @@index([organizationId, applicationId])
+  @@index([organizationId, archivedAt])
 }
 
 model TaskStatusHistory {
@@ -662,3 +682,70 @@ model AuthSession {
   @@index([userId, organizationId, revokedAt])
   @@index([expiresAt])
 }
+
+model Notification {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
+  userId         String    @db.Char(36)
+  title          String    @db.VarChar(180)
+  message        String    @db.VarChar(500)
+  entityType     String?   @db.VarChar(60)
+  entityId       String?   @db.Char(36)
+  isRead         Boolean   @default(false)
+  readAt         DateTime? @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, userId, isRead, createdAt])
+}
+
+model UserFavorite {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  userId         String   @db.Char(36)
+  entityType     String   @db.VarChar(60)
+  entityId       String   @db.Char(36)
+  label          String   @db.VarChar(200)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([organizationId, userId, entityType, entityId])
+  @@index([organizationId, userId, createdAt])
+}
+
+model SavedFilter {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  userId         String   @db.Char(36)
+  module         String   @db.VarChar(60)
+  name           String   @db.VarChar(120)
+  filters        Json
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, userId, module])
+}
+
+model RecentRecordView {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  userId         String   @db.Char(36)
+  entityType     String   @db.VarChar(60)
+  entityId       String   @db.Char(36)
+  label          String   @db.VarChar(200)
+  viewedAt       DateTime @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([organizationId, userId, entityType, entityId])
+  @@index([organizationId, userId, viewedAt])
+}
+

@@ -420,7 +420,11 @@ export const ModelName = {
   UserRole: 'UserRole',
   RolePermission: 'RolePermission',
   AuditLog: 'AuditLog',
-  AuthSession: 'AuthSession'
+  AuthSession: 'AuthSession',
+  Notification: 'Notification',
+  UserFavorite: 'UserFavorite',
+  SavedFilter: 'SavedFilter',
+  RecentRecordView: 'RecentRecordView'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -436,7 +440,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "organization" | "user" | "student" | "studentAcademicRecord" | "lead" | "leadContact" | "application" | "applicationDeadline" | "applicationStatusHistory" | "applicationUpdate" | "document" | "documentStatusHistory" | "documentReviewNote" | "task" | "taskStatusHistory" | "followUp" | "systemOption" | "customFieldDefinition" | "role" | "permission" | "userRole" | "rolePermission" | "auditLog" | "authSession"
+    modelProps: "organization" | "user" | "student" | "studentAcademicRecord" | "lead" | "leadContact" | "application" | "applicationDeadline" | "applicationStatusHistory" | "applicationUpdate" | "document" | "documentStatusHistory" | "documentReviewNote" | "task" | "taskStatusHistory" | "followUp" | "systemOption" | "customFieldDefinition" | "role" | "permission" | "userRole" | "rolePermission" | "auditLog" | "authSession" | "notification" | "userFavorite" | "savedFilter" | "recentRecordView"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2024,6 +2028,270 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Notification: {
+      payload: Prisma.$NotificationPayload<ExtArgs>
+      fields: Prisma.NotificationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.NotificationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.NotificationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        findFirst: {
+          args: Prisma.NotificationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.NotificationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        findMany: {
+          args: Prisma.NotificationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>[]
+        }
+        create: {
+          args: Prisma.NotificationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        createMany: {
+          args: Prisma.NotificationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.NotificationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        update: {
+          args: Prisma.NotificationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        deleteMany: {
+          args: Prisma.NotificationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.NotificationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.NotificationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NotificationPayload>
+        }
+        aggregate: {
+          args: Prisma.NotificationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateNotification>
+        }
+        groupBy: {
+          args: Prisma.NotificationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NotificationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.NotificationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NotificationCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserFavorite: {
+      payload: Prisma.$UserFavoritePayload<ExtArgs>
+      fields: Prisma.UserFavoriteFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserFavoriteFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserFavoriteFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        findFirst: {
+          args: Prisma.UserFavoriteFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserFavoriteFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        findMany: {
+          args: Prisma.UserFavoriteFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>[]
+        }
+        create: {
+          args: Prisma.UserFavoriteCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        createMany: {
+          args: Prisma.UserFavoriteCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.UserFavoriteDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        update: {
+          args: Prisma.UserFavoriteUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        deleteMany: {
+          args: Prisma.UserFavoriteDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserFavoriteUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.UserFavoriteUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserFavoritePayload>
+        }
+        aggregate: {
+          args: Prisma.UserFavoriteAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserFavorite>
+        }
+        groupBy: {
+          args: Prisma.UserFavoriteGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserFavoriteGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserFavoriteCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserFavoriteCountAggregateOutputType> | number
+        }
+      }
+    }
+    SavedFilter: {
+      payload: Prisma.$SavedFilterPayload<ExtArgs>
+      fields: Prisma.SavedFilterFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SavedFilterFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SavedFilterFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        findFirst: {
+          args: Prisma.SavedFilterFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SavedFilterFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        findMany: {
+          args: Prisma.SavedFilterFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>[]
+        }
+        create: {
+          args: Prisma.SavedFilterCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        createMany: {
+          args: Prisma.SavedFilterCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.SavedFilterDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        update: {
+          args: Prisma.SavedFilterUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        deleteMany: {
+          args: Prisma.SavedFilterDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SavedFilterUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.SavedFilterUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedFilterPayload>
+        }
+        aggregate: {
+          args: Prisma.SavedFilterAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSavedFilter>
+        }
+        groupBy: {
+          args: Prisma.SavedFilterGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SavedFilterGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SavedFilterCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SavedFilterCountAggregateOutputType> | number
+        }
+      }
+    }
+    RecentRecordView: {
+      payload: Prisma.$RecentRecordViewPayload<ExtArgs>
+      fields: Prisma.RecentRecordViewFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RecentRecordViewFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RecentRecordViewFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        findFirst: {
+          args: Prisma.RecentRecordViewFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RecentRecordViewFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        findMany: {
+          args: Prisma.RecentRecordViewFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>[]
+        }
+        create: {
+          args: Prisma.RecentRecordViewCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        createMany: {
+          args: Prisma.RecentRecordViewCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.RecentRecordViewDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        update: {
+          args: Prisma.RecentRecordViewUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        deleteMany: {
+          args: Prisma.RecentRecordViewDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RecentRecordViewUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.RecentRecordViewUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RecentRecordViewPayload>
+        }
+        aggregate: {
+          args: Prisma.RecentRecordViewAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRecentRecordView>
+        }
+        groupBy: {
+          args: Prisma.RecentRecordViewGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RecentRecordViewGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RecentRecordViewCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RecentRecordViewCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2122,6 +2390,8 @@ export const StudentScalarFieldEnum = {
   status: 'status',
   notes: 'notes',
   customFields: 'customFields',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2170,6 +2440,8 @@ export const LeadScalarFieldEnum = {
   convertedStudentId: 'convertedStudentId',
   convertedAt: 'convertedAt',
   convertedByUserId: 'convertedByUserId',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2206,6 +2478,8 @@ export const ApplicationScalarFieldEnum = {
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
   notes: 'notes',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2314,6 +2588,8 @@ export const TaskScalarFieldEnum = {
   applicationId: 'applicationId',
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2461,6 +2737,62 @@ export const AuthSessionScalarFieldEnum = {
 export type AuthSessionScalarFieldEnum = (typeof AuthSessionScalarFieldEnum)[keyof typeof AuthSessionScalarFieldEnum]
 
 
+export const NotificationScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  title: 'title',
+  message: 'message',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  isRead: 'isRead',
+  readAt: 'readAt',
+  createdAt: 'createdAt'
+} as const
+
+export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum]
+
+
+export const UserFavoriteScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label',
+  createdAt: 'createdAt'
+} as const
+
+export type UserFavoriteScalarFieldEnum = (typeof UserFavoriteScalarFieldEnum)[keyof typeof UserFavoriteScalarFieldEnum]
+
+
+export const SavedFilterScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  module: 'module',
+  name: 'name',
+  filters: 'filters',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SavedFilterScalarFieldEnum = (typeof SavedFilterScalarFieldEnum)[keyof typeof SavedFilterScalarFieldEnum]
+
+
+export const RecentRecordViewScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label',
+  viewedAt: 'viewedAt'
+} as const
+
+export type RecentRecordViewScalarFieldEnum = (typeof RecentRecordViewScalarFieldEnum)[keyof typeof RecentRecordViewScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2475,6 +2807,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const JsonNullValueFilter = {
@@ -2544,7 +2883,8 @@ export const StudentOrderByRelevanceFieldEnum = {
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
   sourceLeadId: 'sourceLeadId',
-  notes: 'notes'
+  notes: 'notes',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type StudentOrderByRelevanceFieldEnum = (typeof StudentOrderByRelevanceFieldEnum)[keyof typeof StudentOrderByRelevanceFieldEnum]
@@ -2584,7 +2924,8 @@ export const LeadOrderByRelevanceFieldEnum = {
   followUpTaskId: 'followUpTaskId',
   notes: 'notes',
   convertedStudentId: 'convertedStudentId',
-  convertedByUserId: 'convertedByUserId'
+  convertedByUserId: 'convertedByUserId',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type LeadOrderByRelevanceFieldEnum = (typeof LeadOrderByRelevanceFieldEnum)[keyof typeof LeadOrderByRelevanceFieldEnum]
@@ -2614,7 +2955,8 @@ export const ApplicationOrderByRelevanceFieldEnum = {
   offerDetails: 'offerDetails',
   assignedEmployeeId: 'assignedEmployeeId',
   createdByUserId: 'createdByUserId',
-  notes: 'notes'
+  notes: 'notes',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type ApplicationOrderByRelevanceFieldEnum = (typeof ApplicationOrderByRelevanceFieldEnum)[keyof typeof ApplicationOrderByRelevanceFieldEnum]
@@ -2704,7 +3046,8 @@ export const TaskOrderByRelevanceFieldEnum = {
   leadId: 'leadId',
   applicationId: 'applicationId',
   assignedEmployeeId: 'assignedEmployeeId',
-  createdByUserId: 'createdByUserId'
+  createdByUserId: 'createdByUserId',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type TaskOrderByRelevanceFieldEnum = (typeof TaskOrderByRelevanceFieldEnum)[keyof typeof TaskOrderByRelevanceFieldEnum]
@@ -2815,6 +3158,54 @@ export const AuthSessionOrderByRelevanceFieldEnum = {
 } as const
 
 export type AuthSessionOrderByRelevanceFieldEnum = (typeof AuthSessionOrderByRelevanceFieldEnum)[keyof typeof AuthSessionOrderByRelevanceFieldEnum]
+
+
+export const NotificationOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  title: 'title',
+  message: 'message',
+  entityType: 'entityType',
+  entityId: 'entityId'
+} as const
+
+export type NotificationOrderByRelevanceFieldEnum = (typeof NotificationOrderByRelevanceFieldEnum)[keyof typeof NotificationOrderByRelevanceFieldEnum]
+
+
+export const UserFavoriteOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label'
+} as const
+
+export type UserFavoriteOrderByRelevanceFieldEnum = (typeof UserFavoriteOrderByRelevanceFieldEnum)[keyof typeof UserFavoriteOrderByRelevanceFieldEnum]
+
+
+export const SavedFilterOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  module: 'module',
+  name: 'name'
+} as const
+
+export type SavedFilterOrderByRelevanceFieldEnum = (typeof SavedFilterOrderByRelevanceFieldEnum)[keyof typeof SavedFilterOrderByRelevanceFieldEnum]
+
+
+export const RecentRecordViewOrderByRelevanceFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  label: 'label'
+} as const
+
+export type RecentRecordViewOrderByRelevanceFieldEnum = (typeof RecentRecordViewOrderByRelevanceFieldEnum)[keyof typeof RecentRecordViewOrderByRelevanceFieldEnum]
 
 
 
@@ -3123,6 +3514,10 @@ export type GlobalOmitConfig = {
   rolePermission?: Prisma.RolePermissionOmit
   auditLog?: Prisma.AuditLogOmit
   authSession?: Prisma.AuthSessionOmit
+  notification?: Prisma.NotificationOmit
+  userFavorite?: Prisma.UserFavoriteOmit
+  savedFilter?: Prisma.SavedFilterOmit
+  recentRecordView?: Prisma.RecentRecordViewOmit
 }
 
 /* Types for Logging */

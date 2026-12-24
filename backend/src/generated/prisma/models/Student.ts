@@ -44,6 +44,8 @@ export type StudentMinAggregateOutputType = {
   sourceLeadId: string | null
   status: $Enums.StudentStatus | null
   notes: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -68,6 +70,8 @@ export type StudentMaxAggregateOutputType = {
   sourceLeadId: string | null
   status: $Enums.StudentStatus | null
   notes: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -93,6 +97,8 @@ export type StudentCountAggregateOutputType = {
   status: number
   notes: number
   customFields: number
+  archivedAt: number
+  archivedByUserId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -119,6 +125,8 @@ export type StudentMinAggregateInputType = {
   sourceLeadId?: true
   status?: true
   notes?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -143,6 +151,8 @@ export type StudentMaxAggregateInputType = {
   sourceLeadId?: true
   status?: true
   notes?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -168,6 +178,8 @@ export type StudentCountAggregateInputType = {
   status?: true
   notes?: true
   customFields?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -266,6 +278,8 @@ export type StudentGroupByOutputType = {
   status: $Enums.StudentStatus
   notes: string | null
   customFields: runtime.JsonValue | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date
   updatedAt: Date
   _count: StudentCountAggregateOutputType | null
@@ -312,6 +326,8 @@ export type StudentWhereInput = {
   status?: Prisma.EnumStudentStatusFilter<"Student"> | $Enums.StudentStatus
   notes?: Prisma.StringNullableFilter<"Student"> | string | null
   customFields?: Prisma.JsonNullableFilter<"Student">
+  archivedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Student"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -346,6 +362,8 @@ export type StudentOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   customFields?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -387,6 +405,8 @@ export type StudentWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumStudentStatusFilter<"Student"> | $Enums.StudentStatus
   notes?: Prisma.StringNullableFilter<"Student"> | string | null
   customFields?: Prisma.JsonNullableFilter<"Student">
+  archivedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Student"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -421,6 +441,8 @@ export type StudentOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   customFields?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.StudentCountOrderByAggregateInput
@@ -452,6 +474,8 @@ export type StudentScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumStudentStatusWithAggregatesFilter<"Student"> | $Enums.StudentStatus
   notes?: Prisma.StringNullableWithAggregatesFilter<"Student"> | string | null
   customFields?: Prisma.JsonNullableWithAggregatesFilter<"Student">
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Student"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Student"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Student"> | Date | string
 }
@@ -474,6 +498,8 @@ export type StudentCreateInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -508,6 +534,8 @@ export type StudentUncheckedCreateInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -536,6 +564,8 @@ export type StudentUpdateInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -570,6 +600,8 @@ export type StudentUncheckedUpdateInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -601,6 +633,8 @@ export type StudentCreateManyInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -623,6 +657,8 @@ export type StudentUpdateManyMutationInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -648,6 +684,8 @@ export type StudentUncheckedUpdateManyInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -704,6 +742,8 @@ export type StudentCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   customFields?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -728,6 +768,8 @@ export type StudentMaxOrderByAggregateInput = {
   sourceLeadId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -752,6 +794,8 @@ export type StudentMinOrderByAggregateInput = {
   sourceLeadId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -1004,6 +1048,8 @@ export type StudentCreateWithoutOrganizationInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   assignedEmployee?: Prisma.UserCreateNestedOneWithoutAssignedStudentsInput
@@ -1036,6 +1082,8 @@ export type StudentUncheckedCreateWithoutOrganizationInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1096,6 +1144,8 @@ export type StudentScalarWhereInput = {
   status?: Prisma.EnumStudentStatusFilter<"Student"> | $Enums.StudentStatus
   notes?: Prisma.StringNullableFilter<"Student"> | string | null
   customFields?: Prisma.JsonNullableFilter<"Student">
+  archivedAt?: Prisma.DateTimeNullableFilter<"Student"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Student"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Student"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Student"> | Date | string
 }
@@ -1118,6 +1168,8 @@ export type StudentCreateWithoutAssignedEmployeeInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1149,6 +1201,8 @@ export type StudentUncheckedCreateWithoutAssignedEmployeeInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1187,6 +1241,8 @@ export type StudentCreateWithoutCreatedByInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1218,6 +1274,8 @@ export type StudentUncheckedCreateWithoutCreatedByInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1288,6 +1346,8 @@ export type StudentCreateWithoutAcademicHistoryInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1321,6 +1381,8 @@ export type StudentUncheckedCreateWithoutAcademicHistoryInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   applications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutStudentInput
@@ -1364,6 +1426,8 @@ export type StudentUpdateWithoutAcademicHistoryInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -1397,6 +1461,8 @@ export type StudentUncheckedUpdateWithoutAcademicHistoryInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   applications?: Prisma.ApplicationUncheckedUpdateManyWithoutStudentNestedInput
@@ -1424,6 +1490,8 @@ export type StudentCreateWithoutConvertedFromInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1457,6 +1525,8 @@ export type StudentUncheckedCreateWithoutConvertedFromInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1500,6 +1570,8 @@ export type StudentUpdateWithoutConvertedFromInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -1533,6 +1605,8 @@ export type StudentUncheckedUpdateWithoutConvertedFromInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -1560,6 +1634,8 @@ export type StudentCreateWithoutApplicationsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1593,6 +1669,8 @@ export type StudentUncheckedCreateWithoutApplicationsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1636,6 +1714,8 @@ export type StudentUpdateWithoutApplicationsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -1669,6 +1749,8 @@ export type StudentUncheckedUpdateWithoutApplicationsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -1696,6 +1778,8 @@ export type StudentCreateWithoutDocumentsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1729,6 +1813,8 @@ export type StudentUncheckedCreateWithoutDocumentsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1772,6 +1858,8 @@ export type StudentUpdateWithoutDocumentsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -1805,6 +1893,8 @@ export type StudentUncheckedUpdateWithoutDocumentsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -1832,6 +1922,8 @@ export type StudentCreateWithoutTasksInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -1865,6 +1957,8 @@ export type StudentUncheckedCreateWithoutTasksInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -1908,6 +2002,8 @@ export type StudentUpdateWithoutTasksInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -1941,6 +2037,8 @@ export type StudentUncheckedUpdateWithoutTasksInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -1968,6 +2066,8 @@ export type StudentCreateWithoutFollowUpsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutStudentsInput
@@ -2001,6 +2101,8 @@ export type StudentUncheckedCreateWithoutFollowUpsInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedCreateNestedManyWithoutStudentInput
@@ -2044,6 +2146,8 @@ export type StudentUpdateWithoutFollowUpsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -2077,6 +2181,8 @@ export type StudentUncheckedUpdateWithoutFollowUpsInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -2106,6 +2212,8 @@ export type StudentCreateManyOrganizationInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2128,6 +2236,8 @@ export type StudentUpdateWithoutOrganizationInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assignedEmployee?: Prisma.UserUpdateOneWithoutAssignedStudentsNestedInput
@@ -2160,6 +2270,8 @@ export type StudentUncheckedUpdateWithoutOrganizationInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -2190,6 +2302,8 @@ export type StudentUncheckedUpdateManyWithoutOrganizationInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2213,6 +2327,8 @@ export type StudentCreateManyAssignedEmployeeInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2236,6 +2352,8 @@ export type StudentCreateManyCreatedByInput = {
   status?: $Enums.StudentStatus
   notes?: string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2258,6 +2376,8 @@ export type StudentUpdateWithoutAssignedEmployeeInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -2289,6 +2409,8 @@ export type StudentUncheckedUpdateWithoutAssignedEmployeeInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -2318,6 +2440,8 @@ export type StudentUncheckedUpdateManyWithoutAssignedEmployeeInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2340,6 +2464,8 @@ export type StudentUpdateWithoutCreatedByInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutStudentsNestedInput
@@ -2371,6 +2497,8 @@ export type StudentUncheckedUpdateWithoutCreatedByInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   academicHistory?: Prisma.StudentAcademicRecordUncheckedUpdateManyWithoutStudentNestedInput
@@ -2400,6 +2528,8 @@ export type StudentUncheckedUpdateManyWithoutCreatedByInput = {
   status?: Prisma.EnumStudentStatusFieldUpdateOperationsInput | $Enums.StudentStatus
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customFields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2492,6 +2622,8 @@ export type StudentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   status?: boolean
   notes?: boolean
   customFields?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -2529,11 +2661,13 @@ export type StudentSelectScalar = {
   status?: boolean
   notes?: boolean
   customFields?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type StudentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "fullName" | "email" | "phone" | "dateOfBirth" | "city" | "educationLevel" | "previousQualification" | "academicScore" | "intendedDestination" | "intendedDegree" | "preferredSubject" | "assignedEmployeeId" | "createdByUserId" | "sourceLeadId" | "status" | "notes" | "customFields" | "createdAt" | "updatedAt", ExtArgs["result"]["student"]>
+export type StudentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "reference" | "fullName" | "email" | "phone" | "dateOfBirth" | "city" | "educationLevel" | "previousQualification" | "academicScore" | "intendedDestination" | "intendedDegree" | "preferredSubject" | "assignedEmployeeId" | "createdByUserId" | "sourceLeadId" | "status" | "notes" | "customFields" | "archivedAt" | "archivedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["student"]>
 export type StudentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   assignedEmployee?: boolean | Prisma.Student$assignedEmployeeArgs<ExtArgs>
@@ -2581,6 +2715,8 @@ export type $StudentPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     status: $Enums.StudentStatus
     notes: string | null
     customFields: runtime.JsonValue | null
+    archivedAt: Date | null
+    archivedByUserId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["student"]>
@@ -2981,6 +3117,8 @@ export interface StudentFieldRefs {
   readonly status: Prisma.FieldRef<"Student", 'StudentStatus'>
   readonly notes: Prisma.FieldRef<"Student", 'String'>
   readonly customFields: Prisma.FieldRef<"Student", 'Json'>
+  readonly archivedAt: Prisma.FieldRef<"Student", 'DateTime'>
+  readonly archivedByUserId: Prisma.FieldRef<"Student", 'String'>
   readonly createdAt: Prisma.FieldRef<"Student", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Student", 'DateTime'>
 }

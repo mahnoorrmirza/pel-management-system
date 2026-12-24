@@ -304,6 +304,10 @@ export type UserWhereInput = {
   followUps?: Prisma.FollowUpListRelationFilter
   auditLogs?: Prisma.AuditLogListRelationFilter
   authSessions?: Prisma.AuthSessionListRelationFilter
+  notifications?: Prisma.NotificationListRelationFilter
+  userFavorites?: Prisma.UserFavoriteListRelationFilter
+  savedFilters?: Prisma.SavedFilterListRelationFilter
+  recentRecordViews?: Prisma.RecentRecordViewListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -347,6 +351,10 @@ export type UserOrderByWithRelationInput = {
   followUps?: Prisma.FollowUpOrderByRelationAggregateInput
   auditLogs?: Prisma.AuditLogOrderByRelationAggregateInput
   authSessions?: Prisma.AuthSessionOrderByRelationAggregateInput
+  notifications?: Prisma.NotificationOrderByRelationAggregateInput
+  userFavorites?: Prisma.UserFavoriteOrderByRelationAggregateInput
+  savedFilters?: Prisma.SavedFilterOrderByRelationAggregateInput
+  recentRecordViews?: Prisma.RecentRecordViewOrderByRelationAggregateInput
   _relevance?: Prisma.UserOrderByRelevanceInput
 }
 
@@ -396,6 +404,10 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   followUps?: Prisma.FollowUpListRelationFilter
   auditLogs?: Prisma.AuditLogListRelationFilter
   authSessions?: Prisma.AuthSessionListRelationFilter
+  notifications?: Prisma.NotificationListRelationFilter
+  userFavorites?: Prisma.UserFavoriteListRelationFilter
+  savedFilters?: Prisma.SavedFilterListRelationFilter
+  recentRecordViews?: Prisma.RecentRecordViewListRelationFilter
 }, "id" | "organizationId_email" | "id_organizationId">
 
 export type UserOrderByWithAggregationInput = {
@@ -485,6 +497,10 @@ export type UserCreateInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -526,6 +542,10 @@ export type UserUncheckedCreateInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -567,6 +587,10 @@ export type UserUpdateInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -608,6 +632,10 @@ export type UserUncheckedUpdateInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -1180,6 +1208,62 @@ export type UserUpdateOneRequiredWithoutAuthSessionsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAuthSessionsInput, Prisma.UserUpdateWithoutAuthSessionsInput>, Prisma.UserUncheckedUpdateWithoutAuthSessionsInput>
 }
 
+export type UserCreateNestedOneWithoutNotificationsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutNotificationsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutNotificationsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutNotificationsInput
+  upsert?: Prisma.UserUpsertWithoutNotificationsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutNotificationsInput, Prisma.UserUpdateWithoutNotificationsInput>, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
+}
+
+export type UserCreateNestedOneWithoutUserFavoritesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutUserFavoritesInput, Prisma.UserUncheckedCreateWithoutUserFavoritesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutUserFavoritesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutUserFavoritesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutUserFavoritesInput, Prisma.UserUncheckedCreateWithoutUserFavoritesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutUserFavoritesInput
+  upsert?: Prisma.UserUpsertWithoutUserFavoritesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutUserFavoritesInput, Prisma.UserUpdateWithoutUserFavoritesInput>, Prisma.UserUncheckedUpdateWithoutUserFavoritesInput>
+}
+
+export type UserCreateNestedOneWithoutSavedFiltersInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSavedFiltersInput, Prisma.UserUncheckedCreateWithoutSavedFiltersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSavedFiltersInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutSavedFiltersNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSavedFiltersInput, Prisma.UserUncheckedCreateWithoutSavedFiltersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSavedFiltersInput
+  upsert?: Prisma.UserUpsertWithoutSavedFiltersInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSavedFiltersInput, Prisma.UserUpdateWithoutSavedFiltersInput>, Prisma.UserUncheckedUpdateWithoutSavedFiltersInput>
+}
+
+export type UserCreateNestedOneWithoutRecentRecordViewsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRecentRecordViewsInput, Prisma.UserUncheckedCreateWithoutRecentRecordViewsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRecentRecordViewsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutRecentRecordViewsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRecentRecordViewsInput, Prisma.UserUncheckedCreateWithoutRecentRecordViewsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRecentRecordViewsInput
+  upsert?: Prisma.UserUpsertWithoutRecentRecordViewsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutRecentRecordViewsInput, Prisma.UserUpdateWithoutRecentRecordViewsInput>, Prisma.UserUncheckedUpdateWithoutRecentRecordViewsInput>
+}
+
 export type UserCreateWithoutOrganizationInput = {
   id?: string
   email: string
@@ -1218,6 +1302,10 @@ export type UserCreateWithoutOrganizationInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutOrganizationInput = {
@@ -1258,6 +1346,10 @@ export type UserUncheckedCreateWithoutOrganizationInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutOrganizationInput = {
@@ -1348,6 +1440,10 @@ export type UserCreateWithoutTeamMembersInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutTeamMembersInput = {
@@ -1388,6 +1484,10 @@ export type UserUncheckedCreateWithoutTeamMembersInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutTeamMembersInput = {
@@ -1433,6 +1533,10 @@ export type UserCreateWithoutManagerInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutManagerInput = {
@@ -1472,6 +1576,10 @@ export type UserUncheckedCreateWithoutManagerInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutManagerInput = {
@@ -1533,6 +1641,10 @@ export type UserUpdateWithoutTeamMembersInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutTeamMembersInput = {
@@ -1573,6 +1685,10 @@ export type UserUncheckedUpdateWithoutTeamMembersInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithWhereUniqueWithoutManagerInput = {
@@ -1629,6 +1745,10 @@ export type UserCreateWithoutAssignedStudentsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAssignedStudentsInput = {
@@ -1669,6 +1789,10 @@ export type UserUncheckedCreateWithoutAssignedStudentsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAssignedStudentsInput = {
@@ -1714,6 +1838,10 @@ export type UserCreateWithoutCreatedStudentsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCreatedStudentsInput = {
@@ -1754,6 +1882,10 @@ export type UserUncheckedCreateWithoutCreatedStudentsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCreatedStudentsInput = {
@@ -1810,6 +1942,10 @@ export type UserUpdateWithoutAssignedStudentsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAssignedStudentsInput = {
@@ -1850,6 +1986,10 @@ export type UserUncheckedUpdateWithoutAssignedStudentsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutCreatedStudentsInput = {
@@ -1901,6 +2041,10 @@ export type UserUpdateWithoutCreatedStudentsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCreatedStudentsInput = {
@@ -1941,6 +2085,10 @@ export type UserUncheckedUpdateWithoutCreatedStudentsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAssignedLeadsInput = {
@@ -1981,6 +2129,10 @@ export type UserCreateWithoutAssignedLeadsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAssignedLeadsInput = {
@@ -2021,6 +2173,10 @@ export type UserUncheckedCreateWithoutAssignedLeadsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAssignedLeadsInput = {
@@ -2066,6 +2222,10 @@ export type UserCreateWithoutCreatedLeadsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCreatedLeadsInput = {
@@ -2106,6 +2266,10 @@ export type UserUncheckedCreateWithoutCreatedLeadsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCreatedLeadsInput = {
@@ -2162,6 +2326,10 @@ export type UserUpdateWithoutAssignedLeadsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAssignedLeadsInput = {
@@ -2202,6 +2370,10 @@ export type UserUncheckedUpdateWithoutAssignedLeadsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutCreatedLeadsInput = {
@@ -2253,6 +2425,10 @@ export type UserUpdateWithoutCreatedLeadsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCreatedLeadsInput = {
@@ -2293,6 +2469,10 @@ export type UserUncheckedUpdateWithoutCreatedLeadsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutLeadContactsInput = {
@@ -2333,6 +2513,10 @@ export type UserCreateWithoutLeadContactsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutLeadContactsInput = {
@@ -2373,6 +2557,10 @@ export type UserUncheckedCreateWithoutLeadContactsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutLeadContactsInput = {
@@ -2429,6 +2617,10 @@ export type UserUpdateWithoutLeadContactsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutLeadContactsInput = {
@@ -2469,6 +2661,10 @@ export type UserUncheckedUpdateWithoutLeadContactsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAssignedApplicationsInput = {
@@ -2509,6 +2705,10 @@ export type UserCreateWithoutAssignedApplicationsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAssignedApplicationsInput = {
@@ -2549,6 +2749,10 @@ export type UserUncheckedCreateWithoutAssignedApplicationsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAssignedApplicationsInput = {
@@ -2594,6 +2798,10 @@ export type UserCreateWithoutCreatedApplicationsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCreatedApplicationsInput = {
@@ -2634,6 +2842,10 @@ export type UserUncheckedCreateWithoutCreatedApplicationsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCreatedApplicationsInput = {
@@ -2690,6 +2902,10 @@ export type UserUpdateWithoutAssignedApplicationsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAssignedApplicationsInput = {
@@ -2730,6 +2946,10 @@ export type UserUncheckedUpdateWithoutAssignedApplicationsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutCreatedApplicationsInput = {
@@ -2781,6 +3001,10 @@ export type UserUpdateWithoutCreatedApplicationsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCreatedApplicationsInput = {
@@ -2821,6 +3045,10 @@ export type UserUncheckedUpdateWithoutCreatedApplicationsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutApplicationStatusChangesInput = {
@@ -2861,6 +3089,10 @@ export type UserCreateWithoutApplicationStatusChangesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutApplicationStatusChangesInput = {
@@ -2901,6 +3133,10 @@ export type UserUncheckedCreateWithoutApplicationStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutApplicationStatusChangesInput = {
@@ -2957,6 +3193,10 @@ export type UserUpdateWithoutApplicationStatusChangesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutApplicationStatusChangesInput = {
@@ -2997,6 +3237,10 @@ export type UserUncheckedUpdateWithoutApplicationStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutApplicationUpdatesInput = {
@@ -3037,6 +3281,10 @@ export type UserCreateWithoutApplicationUpdatesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutApplicationUpdatesInput = {
@@ -3077,6 +3325,10 @@ export type UserUncheckedCreateWithoutApplicationUpdatesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutApplicationUpdatesInput = {
@@ -3133,6 +3385,10 @@ export type UserUpdateWithoutApplicationUpdatesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutApplicationUpdatesInput = {
@@ -3173,6 +3429,10 @@ export type UserUncheckedUpdateWithoutApplicationUpdatesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutUploadedDocumentsInput = {
@@ -3213,6 +3473,10 @@ export type UserCreateWithoutUploadedDocumentsInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutUploadedDocumentsInput = {
@@ -3253,6 +3517,10 @@ export type UserUncheckedCreateWithoutUploadedDocumentsInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutUploadedDocumentsInput = {
@@ -3309,6 +3577,10 @@ export type UserUpdateWithoutUploadedDocumentsInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutUploadedDocumentsInput = {
@@ -3349,6 +3621,10 @@ export type UserUncheckedUpdateWithoutUploadedDocumentsInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutDocumentStatusChangesInput = {
@@ -3389,6 +3665,10 @@ export type UserCreateWithoutDocumentStatusChangesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutDocumentStatusChangesInput = {
@@ -3429,6 +3709,10 @@ export type UserUncheckedCreateWithoutDocumentStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutDocumentStatusChangesInput = {
@@ -3485,6 +3769,10 @@ export type UserUpdateWithoutDocumentStatusChangesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutDocumentStatusChangesInput = {
@@ -3525,6 +3813,10 @@ export type UserUncheckedUpdateWithoutDocumentStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutDocumentReviewNotesInput = {
@@ -3565,6 +3857,10 @@ export type UserCreateWithoutDocumentReviewNotesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutDocumentReviewNotesInput = {
@@ -3605,6 +3901,10 @@ export type UserUncheckedCreateWithoutDocumentReviewNotesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutDocumentReviewNotesInput = {
@@ -3661,6 +3961,10 @@ export type UserUpdateWithoutDocumentReviewNotesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutDocumentReviewNotesInput = {
@@ -3701,6 +4005,10 @@ export type UserUncheckedUpdateWithoutDocumentReviewNotesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAssignedTasksInput = {
@@ -3741,6 +4049,10 @@ export type UserCreateWithoutAssignedTasksInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAssignedTasksInput = {
@@ -3781,6 +4093,10 @@ export type UserUncheckedCreateWithoutAssignedTasksInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAssignedTasksInput = {
@@ -3826,6 +4142,10 @@ export type UserCreateWithoutCreatedTasksInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCreatedTasksInput = {
@@ -3866,6 +4186,10 @@ export type UserUncheckedCreateWithoutCreatedTasksInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCreatedTasksInput = {
@@ -3922,6 +4246,10 @@ export type UserUpdateWithoutAssignedTasksInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAssignedTasksInput = {
@@ -3962,6 +4290,10 @@ export type UserUncheckedUpdateWithoutAssignedTasksInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutCreatedTasksInput = {
@@ -4013,6 +4345,10 @@ export type UserUpdateWithoutCreatedTasksInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCreatedTasksInput = {
@@ -4053,6 +4389,10 @@ export type UserUncheckedUpdateWithoutCreatedTasksInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutTaskStatusChangesInput = {
@@ -4093,6 +4433,10 @@ export type UserCreateWithoutTaskStatusChangesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutTaskStatusChangesInput = {
@@ -4133,6 +4477,10 @@ export type UserUncheckedCreateWithoutTaskStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutTaskStatusChangesInput = {
@@ -4189,6 +4537,10 @@ export type UserUpdateWithoutTaskStatusChangesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutTaskStatusChangesInput = {
@@ -4229,6 +4581,10 @@ export type UserUncheckedUpdateWithoutTaskStatusChangesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutFollowUpsInput = {
@@ -4269,6 +4625,10 @@ export type UserCreateWithoutFollowUpsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutFollowUpsInput = {
@@ -4309,6 +4669,10 @@ export type UserUncheckedCreateWithoutFollowUpsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutFollowUpsInput = {
@@ -4365,6 +4729,10 @@ export type UserUpdateWithoutFollowUpsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutFollowUpsInput = {
@@ -4405,6 +4773,10 @@ export type UserUncheckedUpdateWithoutFollowUpsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutUserRolesInput = {
@@ -4445,6 +4817,10 @@ export type UserCreateWithoutUserRolesInput = {
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutUserRolesInput = {
@@ -4485,6 +4861,10 @@ export type UserUncheckedCreateWithoutUserRolesInput = {
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutUserRolesInput = {
@@ -4541,6 +4921,10 @@ export type UserUpdateWithoutUserRolesInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutUserRolesInput = {
@@ -4581,6 +4965,10 @@ export type UserUncheckedUpdateWithoutUserRolesInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAuditLogsInput = {
@@ -4621,6 +5009,10 @@ export type UserCreateWithoutAuditLogsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAuditLogsInput = {
@@ -4661,6 +5053,10 @@ export type UserUncheckedCreateWithoutAuditLogsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAuditLogsInput = {
@@ -4717,6 +5113,10 @@ export type UserUpdateWithoutAuditLogsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAuditLogsInput = {
@@ -4757,6 +5157,10 @@ export type UserUncheckedUpdateWithoutAuditLogsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAuthSessionsInput = {
@@ -4797,6 +5201,10 @@ export type UserCreateWithoutAuthSessionsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
   followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAuthSessionsInput = {
@@ -4837,6 +5245,10 @@ export type UserUncheckedCreateWithoutAuthSessionsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
   followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
   auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAuthSessionsInput = {
@@ -4893,6 +5305,10 @@ export type UserUpdateWithoutAuthSessionsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAuthSessionsInput = {
@@ -4933,6 +5349,778 @@ export type UserUncheckedUpdateWithoutAuthSessionsInput = {
   taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutNotificationsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutUsersInput
+  manager?: Prisma.UserCreateNestedOneWithoutTeamMembersInput
+  teamMembers?: Prisma.UserCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutNotificationsInput = {
+  id?: string
+  organizationId: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  managerId?: string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  teamMembers?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactUncheckedCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentUncheckedCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutNotificationsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+}
+
+export type UserUpsertWithoutNotificationsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutNotificationsInput, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutNotificationsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutNotificationsInput, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
+}
+
+export type UserUpdateWithoutNotificationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutUsersNestedInput
+  manager?: Prisma.UserUpdateOneWithoutTeamMembersNestedInput
+  teamMembers?: Prisma.UserUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutNotificationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  teamMembers?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUncheckedUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUncheckedUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutUserFavoritesInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutUsersInput
+  manager?: Prisma.UserCreateNestedOneWithoutTeamMembersInput
+  teamMembers?: Prisma.UserCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutUserFavoritesInput = {
+  id?: string
+  organizationId: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  managerId?: string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  teamMembers?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactUncheckedCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentUncheckedCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutUserFavoritesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutUserFavoritesInput, Prisma.UserUncheckedCreateWithoutUserFavoritesInput>
+}
+
+export type UserUpsertWithoutUserFavoritesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutUserFavoritesInput, Prisma.UserUncheckedUpdateWithoutUserFavoritesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutUserFavoritesInput, Prisma.UserUncheckedCreateWithoutUserFavoritesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutUserFavoritesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutUserFavoritesInput, Prisma.UserUncheckedUpdateWithoutUserFavoritesInput>
+}
+
+export type UserUpdateWithoutUserFavoritesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutUsersNestedInput
+  manager?: Prisma.UserUpdateOneWithoutTeamMembersNestedInput
+  teamMembers?: Prisma.UserUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutUserFavoritesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  teamMembers?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUncheckedUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUncheckedUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutSavedFiltersInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutUsersInput
+  manager?: Prisma.UserCreateNestedOneWithoutTeamMembersInput
+  teamMembers?: Prisma.UserCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutSavedFiltersInput = {
+  id?: string
+  organizationId: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  managerId?: string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  teamMembers?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactUncheckedCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentUncheckedCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutSavedFiltersInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutSavedFiltersInput, Prisma.UserUncheckedCreateWithoutSavedFiltersInput>
+}
+
+export type UserUpsertWithoutSavedFiltersInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutSavedFiltersInput, Prisma.UserUncheckedUpdateWithoutSavedFiltersInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutSavedFiltersInput, Prisma.UserUncheckedCreateWithoutSavedFiltersInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutSavedFiltersInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutSavedFiltersInput, Prisma.UserUncheckedUpdateWithoutSavedFiltersInput>
+}
+
+export type UserUpdateWithoutSavedFiltersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutUsersNestedInput
+  manager?: Prisma.UserUpdateOneWithoutTeamMembersNestedInput
+  teamMembers?: Prisma.UserUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutSavedFiltersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  teamMembers?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUncheckedUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUncheckedUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutRecentRecordViewsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutUsersInput
+  manager?: Prisma.UserCreateNestedOneWithoutTeamMembersInput
+  teamMembers?: Prisma.UserCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutRecentRecordViewsInput = {
+  id?: string
+  organizationId: string
+  email: string
+  passwordHash: string
+  firstName: string
+  lastName: string
+  phone?: string | null
+  jobTitle?: string | null
+  department?: string | null
+  joiningDate?: Date | string | null
+  managerId?: string | null
+  mustChangePassword?: boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.UserStatus
+  deactivatedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  teamMembers?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
+  userRoles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  assignedStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdStudents?: Prisma.StudentUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdLeads?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  leadContacts?: Prisma.LeadContactUncheckedCreateNestedManyWithoutAuthorInput
+  assignedApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdApplications?: Prisma.ApplicationUncheckedCreateNestedManyWithoutCreatedByInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedCreateNestedManyWithoutCreatedByInput
+  uploadedDocuments?: Prisma.DocumentUncheckedCreateNestedManyWithoutUploadedByInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutAssignedEmployeeInput
+  createdTasks?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  followUps?: Prisma.FollowUpUncheckedCreateNestedManyWithoutAuthorInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  userFavorites?: Prisma.UserFavoriteUncheckedCreateNestedManyWithoutUserInput
+  savedFilters?: Prisma.SavedFilterUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutRecentRecordViewsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutRecentRecordViewsInput, Prisma.UserUncheckedCreateWithoutRecentRecordViewsInput>
+}
+
+export type UserUpsertWithoutRecentRecordViewsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutRecentRecordViewsInput, Prisma.UserUncheckedUpdateWithoutRecentRecordViewsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutRecentRecordViewsInput, Prisma.UserUncheckedCreateWithoutRecentRecordViewsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutRecentRecordViewsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutRecentRecordViewsInput, Prisma.UserUncheckedUpdateWithoutRecentRecordViewsInput>
+}
+
+export type UserUpdateWithoutRecentRecordViewsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutUsersNestedInput
+  manager?: Prisma.UserUpdateOneWithoutTeamMembersNestedInput
+  teamMembers?: Prisma.UserUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutRecentRecordViewsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  department?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  joiningDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mustChangePassword?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  preferences?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  deactivatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  teamMembers?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
+  userRoles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  assignedStudents?: Prisma.StudentUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdStudents?: Prisma.StudentUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedLeads?: Prisma.LeadUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdLeads?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  leadContacts?: Prisma.LeadContactUncheckedUpdateManyWithoutAuthorNestedInput
+  assignedApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdApplications?: Prisma.ApplicationUncheckedUpdateManyWithoutCreatedByNestedInput
+  applicationStatusChanges?: Prisma.ApplicationStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  applicationUpdates?: Prisma.ApplicationUpdateUncheckedUpdateManyWithoutCreatedByNestedInput
+  uploadedDocuments?: Prisma.DocumentUncheckedUpdateManyWithoutUploadedByNestedInput
+  documentStatusChanges?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  documentReviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedTasks?: Prisma.TaskUncheckedUpdateManyWithoutAssignedEmployeeNestedInput
+  createdTasks?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByNestedInput
+  taskStatusChanges?: Prisma.TaskStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyOrganizationInput = {
@@ -4993,6 +6181,10 @@ export type UserUpdateWithoutOrganizationInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOrganizationInput = {
@@ -5033,6 +6225,10 @@ export type UserUncheckedUpdateWithoutOrganizationInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateManyWithoutOrganizationInput = {
@@ -5112,6 +6308,10 @@ export type UserUpdateWithoutManagerInput = {
   followUps?: Prisma.FollowUpUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutManagerInput = {
@@ -5151,6 +6351,10 @@ export type UserUncheckedUpdateWithoutManagerInput = {
   followUps?: Prisma.FollowUpUncheckedUpdateManyWithoutAuthorNestedInput
   auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
   authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  userFavorites?: Prisma.UserFavoriteUncheckedUpdateManyWithoutUserNestedInput
+  savedFilters?: Prisma.SavedFilterUncheckedUpdateManyWithoutUserNestedInput
+  recentRecordViews?: Prisma.RecentRecordViewUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateManyWithoutManagerInput = {
@@ -5198,6 +6402,10 @@ export type UserCountOutputType = {
   followUps: number
   auditLogs: number
   authSessions: number
+  notifications: number
+  userFavorites: number
+  savedFilters: number
+  recentRecordViews: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -5221,6 +6429,10 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   followUps?: boolean | UserCountOutputTypeCountFollowUpsArgs
   auditLogs?: boolean | UserCountOutputTypeCountAuditLogsArgs
   authSessions?: boolean | UserCountOutputTypeCountAuthSessionsArgs
+  notifications?: boolean | UserCountOutputTypeCountNotificationsArgs
+  userFavorites?: boolean | UserCountOutputTypeCountUserFavoritesArgs
+  savedFilters?: boolean | UserCountOutputTypeCountSavedFiltersArgs
+  recentRecordViews?: boolean | UserCountOutputTypeCountRecentRecordViewsArgs
 }
 
 /**
@@ -5373,6 +6585,34 @@ export type UserCountOutputTypeCountAuthSessionsArgs<ExtArgs extends runtime.Typ
   where?: Prisma.AuthSessionWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountNotificationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.NotificationWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountUserFavoritesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.UserFavoriteWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountSavedFiltersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SavedFilterWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountRecentRecordViewsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RecentRecordViewWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -5415,6 +6655,10 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   followUps?: boolean | Prisma.User$followUpsArgs<ExtArgs>
   auditLogs?: boolean | Prisma.User$auditLogsArgs<ExtArgs>
   authSessions?: boolean | Prisma.User$authSessionsArgs<ExtArgs>
+  notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
+  userFavorites?: boolean | Prisma.User$userFavoritesArgs<ExtArgs>
+  savedFilters?: boolean | Prisma.User$savedFiltersArgs<ExtArgs>
+  recentRecordViews?: boolean | Prisma.User$recentRecordViewsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -5465,6 +6709,10 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   followUps?: boolean | Prisma.User$followUpsArgs<ExtArgs>
   auditLogs?: boolean | Prisma.User$auditLogsArgs<ExtArgs>
   authSessions?: boolean | Prisma.User$authSessionsArgs<ExtArgs>
+  notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
+  userFavorites?: boolean | Prisma.User$userFavoritesArgs<ExtArgs>
+  savedFilters?: boolean | Prisma.User$savedFiltersArgs<ExtArgs>
+  recentRecordViews?: boolean | Prisma.User$recentRecordViewsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 
@@ -5493,6 +6741,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     followUps: Prisma.$FollowUpPayload<ExtArgs>[]
     auditLogs: Prisma.$AuditLogPayload<ExtArgs>[]
     authSessions: Prisma.$AuthSessionPayload<ExtArgs>[]
+    notifications: Prisma.$NotificationPayload<ExtArgs>[]
+    userFavorites: Prisma.$UserFavoritePayload<ExtArgs>[]
+    savedFilters: Prisma.$SavedFilterPayload<ExtArgs>[]
+    recentRecordViews: Prisma.$RecentRecordViewPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -5875,6 +7127,10 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   followUps<T extends Prisma.User$followUpsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$followUpsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FollowUpPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   auditLogs<T extends Prisma.User$auditLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$auditLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AuditLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   authSessions<T extends Prisma.User$authSessionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$authSessionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AuthSessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  notifications<T extends Prisma.User$notificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$notificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NotificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  userFavorites<T extends Prisma.User$userFavoritesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$userFavoritesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserFavoritePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  savedFilters<T extends Prisma.User$savedFiltersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$savedFiltersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SavedFilterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  recentRecordViews<T extends Prisma.User$recentRecordViewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$recentRecordViewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RecentRecordViewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -6766,6 +8022,102 @@ export type User$authSessionsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.AuthSessionScalarFieldEnum | Prisma.AuthSessionScalarFieldEnum[]
+}
+
+/**
+ * User.notifications
+ */
+export type User$notificationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Notification
+   */
+  select?: Prisma.NotificationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Notification
+   */
+  omit?: Prisma.NotificationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.NotificationInclude<ExtArgs> | null
+  where?: Prisma.NotificationWhereInput
+  orderBy?: Prisma.NotificationOrderByWithRelationInput | Prisma.NotificationOrderByWithRelationInput[]
+  cursor?: Prisma.NotificationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.NotificationScalarFieldEnum | Prisma.NotificationScalarFieldEnum[]
+}
+
+/**
+ * User.userFavorites
+ */
+export type User$userFavoritesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserFavorite
+   */
+  select?: Prisma.UserFavoriteSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the UserFavorite
+   */
+  omit?: Prisma.UserFavoriteOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserFavoriteInclude<ExtArgs> | null
+  where?: Prisma.UserFavoriteWhereInput
+  orderBy?: Prisma.UserFavoriteOrderByWithRelationInput | Prisma.UserFavoriteOrderByWithRelationInput[]
+  cursor?: Prisma.UserFavoriteWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.UserFavoriteScalarFieldEnum | Prisma.UserFavoriteScalarFieldEnum[]
+}
+
+/**
+ * User.savedFilters
+ */
+export type User$savedFiltersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SavedFilter
+   */
+  select?: Prisma.SavedFilterSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SavedFilter
+   */
+  omit?: Prisma.SavedFilterOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SavedFilterInclude<ExtArgs> | null
+  where?: Prisma.SavedFilterWhereInput
+  orderBy?: Prisma.SavedFilterOrderByWithRelationInput | Prisma.SavedFilterOrderByWithRelationInput[]
+  cursor?: Prisma.SavedFilterWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SavedFilterScalarFieldEnum | Prisma.SavedFilterScalarFieldEnum[]
+}
+
+/**
+ * User.recentRecordViews
+ */
+export type User$recentRecordViewsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the RecentRecordView
+   */
+  select?: Prisma.RecentRecordViewSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the RecentRecordView
+   */
+  omit?: Prisma.RecentRecordViewOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RecentRecordViewInclude<ExtArgs> | null
+  where?: Prisma.RecentRecordViewWhereInput
+  orderBy?: Prisma.RecentRecordViewOrderByWithRelationInput | Prisma.RecentRecordViewOrderByWithRelationInput[]
+  cursor?: Prisma.RecentRecordViewWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RecentRecordViewScalarFieldEnum | Prisma.RecentRecordViewScalarFieldEnum[]
 }
 
 /**
