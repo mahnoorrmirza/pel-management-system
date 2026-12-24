@@ -21,6 +21,7 @@ import { AllowPasswordChangePending } from "./decorators/allow-password-change-p
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { ActivateAccountDto } from "./dto/activate-account.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { AuthenticationGuard } from "./guards/authentication.guard";
 import { AuthenticatedUser } from "./interfaces/authenticated-user.interface";
@@ -41,6 +42,21 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: "Invalid email or password." })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Request password reset instructions without disclosing account existence",
+  })
+  @ApiOkResponse({
+    description: "Generic password reset guidance returned.",
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
   }
 
   @Post("activate")

@@ -160,6 +160,12 @@ export default function EmployeeManagement({
   })
 
   const activeRoles = roles.filter((r) => !r.deactivatedAt)
+  const MAX_ADMINS = 2
+  const adminCount = employees.filter(
+    (e) =>
+      e.status !== 'DEACTIVATED' &&
+      e.roles.some((r) => r.key === 'admin'),
+  ).length
 
   async function handleCreateEmployee(event: FormEvent) {
     event.preventDefault()
@@ -544,14 +550,17 @@ export default function EmployeeManagement({
                 </select>
               </label>
               <div className="pel-field pel-field-full">
-                <span>Assigned roles</span>
+                <span>Assigned roles (Administrators: {adminCount}/{MAX_ADMINS})</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
                   {activeRoles.map((r) => {
                     const checked = form.roleIds.includes(r.id)
+                    const adminLimitReached =
+                      r.key === 'admin' && !checked && adminCount >= MAX_ADMINS
                     return (
-                      <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px' }}>
+                      <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px', opacity: adminLimitReached ? 0.6 : 1 }}>
                         <input
                           checked={checked}
+                          disabled={adminLimitReached}
                           onChange={(e) => {
                             const next = e.target.checked
                               ? [...form.roleIds, r.id]
@@ -560,7 +569,10 @@ export default function EmployeeManagement({
                           }}
                           type="checkbox"
                         />
-                        <span><strong>{r.name}</strong></span>
+                        <span>
+                          <strong>{r.name}</strong>
+                          {adminLimitReached ? ' (limit reached)' : ''}
+                        </span>
                       </label>
                     )
                   })}
@@ -601,14 +613,23 @@ export default function EmployeeManagement({
               </label>
               {canManageRoles && (
                 <div className="pel-field pel-field-full">
-                  <span>Assigned roles</span>
+                  <span>Assigned roles (Administrators: {adminCount}/{MAX_ADMINS})</span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
                     {roles.filter((r) => !r.deactivatedAt || editForm.roleIds.includes(r.id)).map((r) => {
                       const checked = editForm.roleIds.includes(r.id)
+                      const editingIsAdmin =
+                        editingEmployee.status !== 'DEACTIVATED' &&
+                        editingEmployee.roles.some((er) => er.key === 'admin')
+                      const adminLimitReached =
+                        r.key === 'admin' &&
+                        !checked &&
+                        !editingIsAdmin &&
+                        adminCount >= MAX_ADMINS
                       return (
-                        <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px' }}>
+                        <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px', opacity: adminLimitReached ? 0.6 : 1 }}>
                           <input
                             checked={checked}
+                            disabled={adminLimitReached}
                             onChange={(e) => {
                               const next = e.target.checked
                                 ? [...editForm.roleIds, r.id]
@@ -617,7 +638,10 @@ export default function EmployeeManagement({
                             }}
                             type="checkbox"
                           />
-                          <span><strong>{r.name}</strong></span>
+                          <span>
+                            <strong>{r.name}</strong>
+                            {adminLimitReached ? ' (limit reached)' : ''}
+                          </span>
                         </label>
                       )
                     })}

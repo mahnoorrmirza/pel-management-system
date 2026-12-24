@@ -19,6 +19,7 @@ type IconName =
   | 'moon'
   | 'sun'
   | 'visa'
+  | 'pacman'
 
 type IconProps = {
   name: IconName
@@ -113,6 +114,12 @@ const iconPaths: Record<IconName, ReactNode> = {
     <>
       <path d="M3 8h18v11H3zM3 11h18M7 15h4" />
       <path d="m14 4 2 2 4-4" />
+    </>
+  ),
+  pacman: (
+    <>
+      <path d="M19.8 7.5A9 9 0 1 0 19.8 16.5L12 12l7.8-4.5Z" />
+      <circle cx="11.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
     </>
   ),
 }

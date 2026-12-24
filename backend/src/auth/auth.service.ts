@@ -11,6 +11,7 @@ import { OrganizationStatus, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { ActivateAccountDto } from "./dto/activate-account.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { hashPassword, verifyPassword } from "./password-hasher";
 import {
@@ -19,6 +20,9 @@ import {
 } from "./interfaces/authenticated-user.interface";
 
 const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
+const DEFAULT_ORGANIZATION_SLUG = "pak-euro-links";
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const ABSOLUTE_SESSION_LIMIT_MS = 12 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -41,8 +45,11 @@ export class AuthService {
   }> {
     let stage = "organization_lookup";
     try {
+      const organizationSlug = this.resolveOrganizationSlug(
+        dto.organizationSlug,
+      );
       const organization = await this.prisma.organization.findUnique({
-        where: { slug: dto.organizationSlug },
+        where: { slug: organizationSlug },
         select: { id: true, status: true, deactivatedAt: true },
       });
       if (!organization) {
@@ -123,7 +130,12 @@ export class AuthService {
       );
       const sessionId = randomUUID();
       const issuedAt = new Date();
-      const expiresAt = new Date(issuedAt.getTime() + expiresIn * 1000);
+      const sessionTtlMs = Math.min(
+        expiresIn * 1000,
+        INACTIVITY_TIMEOUT_MS,
+        ABSOLUTE_SESSION_LIMIT_MS,
+      );
+      const expiresAt = new Date(issuedAt.getTime() + sessionTtlMs);
       const payload: AccessTokenPayload = {
         sub: account.id,
         organizationId: account.organizationId,
@@ -236,8 +248,9 @@ export class AuthService {
     expiresIn: number;
     user: Omit<AuthenticatedUser, "sessionId">;
   }> {
+    const organizationSlug = this.resolveOrganizationSlug(dto.organizationSlug);
     const organization = await this.prisma.organization.findUnique({
-      where: { slug: dto.organizationSlug },
+      where: { slug: organizationSlug },
       select: { id: true, status: true, deactivatedAt: true },
     });
     if (
@@ -298,7 +311,12 @@ export class AuthService {
     );
     const sessionId = randomUUID();
     const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + expiresIn * 1000);
+    const sessionTtlMs = Math.min(
+      expiresIn * 1000,
+      INACTIVITY_TIMEOUT_MS,
+      ABSOLUTE_SESSION_LIMIT_MS,
+    );
+    const expiresAt = new Date(issuedAt.getTime() + sessionTtlMs);
     const payload: AccessTokenPayload = {
       sub: account.id,
       organizationId: account.organizationId,
@@ -432,6 +450,37 @@ export class AuthService {
     });
 
     return { success: true };
+  }
+
+  forgotPassword(dto: ForgotPasswordDto): {
+    message: string;
+    emailDeliveryConfigured: boolean;
+  } {
+    const emailDeliveryConfigured = Boolean(
+      process.env.SMTP_HOST?.trim() &&
+        process.env.SMTP_USER?.trim() &&
+        process.env.SMTP_PASS?.trim(),
+    );
+    this.logger.log(
+      JSON.stringify({
+        event: "auth.forgot_password.requested",
+        organizationSlug: this.resolveOrganizationSlug(dto.organizationSlug),
+        emailDeliveryConfigured,
+      }),
+    );
+    return {
+      emailDeliveryConfigured,
+      message:
+        "If an account exists for this work email, automated password-reset email delivery is not yet enabled on this server. Please contact an administrator to receive a temporary password.",
+    };
+  }
+
+  private resolveOrganizationSlug(slug?: string): string {
+    return (
+      slug?.trim().toLowerCase() ||
+      process.env.BOOTSTRAP_ORGANIZATION_SLUG?.trim().toLowerCase() ||
+      DEFAULT_ORGANIZATION_SLUG
+    );
   }
 
   private logLoginDenial(

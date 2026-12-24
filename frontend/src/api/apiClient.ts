@@ -932,6 +932,29 @@ export function createApiClient({
       }
     },
 
+    async forgotPassword(payload: {
+      email: string
+      organizationSlug?: string
+    }): Promise<{ message: string }> {
+      const response = await request<unknown>('auth/forgot-password', {
+        method: 'POST',
+        authenticated: false,
+        body: {
+          email: payload.email.trim().toLowerCase(),
+          ...(payload.organizationSlug
+            ? { organizationSlug: payload.organizationSlug.trim().toLowerCase() }
+            : {}),
+        },
+      })
+      if (isRecord(response) && typeof response.message === 'string') {
+        return { message: response.message }
+      }
+      return {
+        message:
+          'If an account matches that email address, password recovery instructions will be provided by your administrator.',
+      }
+    },
+
     // Dashboard
     async getDashboardSummary(): Promise<DashboardSummary> {
       const summary = await request<unknown>('dashboard/summary')

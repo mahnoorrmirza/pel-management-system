@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiClient, ApiError, type AuthenticatedUser } from './api/apiClient'
 import { useAuth } from './auth/AuthContext'
+import { getSessionGreeting } from './auth/dashboardGreeting'
+import { useSessionSecurity } from './auth/useSessionSecurity'
 import LoginPage from './auth/LoginPage'
 import ActivityFeed from './components/ActivityFeed'
 import ApplicationOverview from './components/ApplicationOverview'
@@ -50,10 +52,13 @@ function getAllowedNavigation(user: AuthenticatedUser): {
   canManageSettings: boolean
 } {
   const nav: NavItem[] = [{ label: 'Dashboard', icon: 'dashboard' }]
+  const isEmployeeOnly =
+    user.roles.length > 0 &&
+    user.roles.every((r) => r.key === 'employee')
   if (hasAnyPermission(user, ['students.view'])) {
     nav.push({ label: 'Students', icon: 'students' })
   }
-  if (hasAnyPermission(user, ['leads.view'])) {
+  if (!isEmployeeOnly && hasAnyPermission(user, ['leads.view'])) {
     nav.push({ label: 'Leads & Enquiries', icon: 'leads' })
   }
   if (hasAnyPermission(user, ['applications.view'])) {
@@ -189,15 +194,15 @@ function DashboardHome({
     { value: 'Tasks & Follow-ups', label: 'Task workspace', description: 'Open task planning' },
   ].filter((opt) => allowedPages.has(opt.value))
 
+  const greeting = useMemo(() => getSessionGreeting(), [])
+
   return (
     <div className="pel-dashboard">
       <section aria-labelledby="page-title" className="pel-dashboard-header">
         <div>
           <p className="pel-dashboard-eyebrow">ORGANIZATION OVERVIEW</p>
-          <h1 id="page-title">Good day, here is your workspace.</h1>
-          <p>
-            A focused view of the records and actions that need your attention.
-          </p>
+          <h1 id="page-title">{greeting}</h1>
+          <p>Showing your team's records</p>
         </div>
         <div className="pel-dashboard-header-actions">
           {workspaceOptions.length > 0 && (
@@ -424,8 +429,18 @@ function DashboardApp({
   onLogout,
 }: {
   user: AuthenticatedUser
-  onLogout: () => void
+  onLogout: (message?: string) => void
 }) {
+  const { warningSecondsLeft, staySignedIn } = useSessionSecurity(
+    true,
+    (reason) => {
+      onLogout(
+        reason === 'absolute'
+          ? 'Your 12-hour session has ended. Please sign in again.'
+          : 'You were signed out after 30 minutes of inactivity. Please sign in again.',
+      )
+    },
+  )
   const { companyName, orgProfile, preferences, payload } = useWorkspaceSettings()
   const { navigation, allowedPages, canManageSettings } = useMemo(
     () => getAllowedNavigation(user),
@@ -646,6 +661,44 @@ function DashboardApp({
         onDismiss={() => setToast(null)}
         toasts={toast ? [toast] : []}
       />
+      {warningSecondsLeft !== null && (
+        <UiModal
+          ariaLabelledBy="session-warning-title"
+          onClose={staySignedIn}
+          size="sm"
+        >
+          <div className="pel-modal-header">
+            <div>
+              <p className="pel-panel-eyebrow">SESSION EXPIRING</p>
+              <h2 id="session-warning-title">Still working?</h2>
+              <p>
+                You will be signed out due to inactivity in{' '}
+                <strong>
+                  {Math.floor(warningSecondsLeft / 60)}:
+                  {String(warningSecondsLeft % 60).padStart(2, '0')}
+                </strong>
+                .
+              </p>
+            </div>
+          </div>
+          <div className="pel-modal-actions">
+            <button
+              className="pel-secondary-action"
+              onClick={() => onLogout('You signed out.')}
+              type="button"
+            >
+              Sign out
+            </button>
+            <button
+              className="pel-primary-action"
+              onClick={staySignedIn}
+              type="button"
+            >
+              Stay signed in
+            </button>
+          </div>
+        </UiModal>
+      )}
     </div>
   )
 }
@@ -687,7 +740,7 @@ function App() {
   return (
     <DashboardApp
       user={state.user}
-      onLogout={() => void logout()}
+      onLogout={(message) => void logout(message)}
     />
   )
 }

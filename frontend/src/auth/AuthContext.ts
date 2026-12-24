@@ -10,7 +10,7 @@ export type AuthState =
 export interface AuthContextValue {
   state: AuthState
   login: (credentials: LoginCredentials) => Promise<void>
-  logout: () => Promise<void>
+  logout: (message?: string) => Promise<void>
   retrySession: () => Promise<void>
 }
 

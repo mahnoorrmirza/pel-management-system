@@ -7,6 +7,14 @@ import {
 } from 'react'
 import { apiClient, ApiError, type LoginCredentials } from '../api/apiClient'
 import { AuthContext, type AuthState } from './AuthContext'
+import {
+  clearSessionGreeting,
+  selectSessionGreeting,
+} from './dashboardGreeting'
+import {
+  clearSessionTimestamps,
+  markSessionStarted,
+} from './useSessionSecurity'
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message
@@ -31,6 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: 'authenticated', user, error: null })
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        clearSessionGreeting()
+        clearSessionTimestamps()
         setState({
           status: 'unauthenticated',
           user: null,
@@ -53,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = apiClient.onUnauthorized(() => {
+      clearSessionGreeting()
+      clearSessionTimestamps()
       setState({
         status: 'unauthenticated',
         user: null,
@@ -67,6 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'unauthenticated', user: null, error: null })
     try {
       const response = await apiClient.login(credentials)
+      selectSessionGreeting()
+      markSessionStarted()
       setState({
         status: 'authenticated',
         user: response.user,
@@ -81,8 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const logout = useCallback(async () => {
-    setState({ status: 'unauthenticated', user: null, error: null })
+  const logout = useCallback(async (message?: string) => {
+    clearSessionGreeting()
+    clearSessionTimestamps()
+    setState({
+      status: 'unauthenticated',
+      user: null,
+      error: message ?? null,
+    })
     try {
       await apiClient.logout()
     } catch {
@@ -90,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status: 'unauthenticated',
         user: null,
         error:
+          message ??
           'You were signed out on this device, but the backend could not confirm revocation. The access token will expire automatically.',
       })
     }

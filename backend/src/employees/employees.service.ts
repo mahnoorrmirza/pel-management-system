@@ -17,6 +17,8 @@ import { UpdateEmployeeProfileDto } from "./dto/update-employee-profile.dto";
 import { UpdateEmployeeRolesDto } from "./dto/update-employee-roles.dto";
 import { UpdateEmployeeStatusDto } from "./dto/update-employee-status.dto";
 
+const MAX_ADMINISTRATORS = 2;
+
 const employeeSelect = {
   id: true,
   organizationId: true,
@@ -113,6 +115,13 @@ export class EmployeesService {
           );
         }
 
+        if (roles.some((role) => role.key === SYSTEM_ROLE_KEYS.ADMIN)) {
+          await this.assertAdministratorSlotAvailable(
+            transaction,
+            creator.organizationId,
+          );
+        }
+
         const created = await transaction.user.create({
           data: {
             organizationId: creator.organizationId,
@@ -125,6 +134,7 @@ export class EmployeesService {
             department: dto.department || null,
             joiningDate: toDatabaseDate(dto.joiningDate),
             managerId: dto.managerId ?? null,
+            mustChangePassword: true,
             status: "INVITED",
           },
           select: { id: true, organizationId: true },
@@ -330,6 +340,17 @@ export class EmployeesService {
           employeeId,
         );
       }
+      if (
+        targetIsAdministrator &&
+        current.status === UserStatus.DEACTIVATED &&
+        dto.status !== "DEACTIVATED"
+      ) {
+        await this.assertAdministratorSlotAvailable(
+          transaction,
+          actor.organizationId,
+          employeeId,
+        );
+      }
 
       const updated = await transaction.user.update({
         where: {
@@ -513,6 +534,17 @@ export class EmployeesService {
         !retainsAdministratorRole
       ) {
         await this.assertAnotherActiveAdministrator(
+          transaction,
+          actor.organizationId,
+          employeeId,
+        );
+      }
+      if (
+        retainsAdministratorRole &&
+        !targetIsAdministrator &&
+        current.status !== UserStatus.DEACTIVATED
+      ) {
+        await this.assertAdministratorSlotAvailable(
           transaction,
           actor.organizationId,
           employeeId,
@@ -711,6 +743,31 @@ export class EmployeesService {
     if (activeAdministratorCount === 0) {
       throw new BadRequestException(
         "At least one active administrator must remain",
+      );
+    }
+  }
+
+  private async assertAdministratorSlotAvailable(
+    prisma: PrismaService | Prisma.TransactionClient,
+    organizationId: string,
+    excludeUserId?: string,
+  ): Promise<void> {
+    const administratorCount = await prisma.userRole.count({
+      where: {
+        organizationId,
+        role: { is: { key: SYSTEM_ROLE_KEYS.ADMIN, deactivatedAt: null } },
+        user: {
+          is: {
+            ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+            status: { not: UserStatus.DEACTIVATED },
+            deactivatedAt: null,
+          },
+        },
+      },
+    });
+    if (administratorCount >= MAX_ADMINISTRATORS) {
+      throw new BadRequestException(
+        `A maximum of ${MAX_ADMINISTRATORS} administrator accounts are allowed`,
       );
     }
   }

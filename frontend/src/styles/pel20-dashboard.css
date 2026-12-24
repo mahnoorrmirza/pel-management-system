@@ -1,4 +1,4 @@
-/* PEL 2.0 — production dashboard */
+/* Pak Euro Links — production dashboard */
 .app-shell {
   min-height: 100vh;
   background: var(--bg);
@@ -34,8 +34,8 @@
   margin: 0 0 9px;
 }
 .pel-dashboard-header h1 {
+  font-family: var(--font-display, Georgia, serif);
   color: var(--text);
-  font-family: 'Fraunces', Georgia, serif;
   font-size: clamp(26px, 3vw, 36px);
   font-weight: 600;
   letter-spacing: -.8px;

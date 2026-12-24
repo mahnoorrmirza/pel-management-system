@@ -3,6 +3,8 @@ import Icon from './Icon'
 import GlobalSearch from '../features/global-search/GlobalSearch'
 import NotificationCenter from '../features/global-search/NotificationCenter'
 import { ThemeToggle } from './ThemeToggle'
+import { PacmanModal } from './PacmanModal'
+import { UiButton } from './ui/Ui'
 import type { SearchPage } from '../features/global-search/types'
 import '../features/global-search/Module10.css'
 
@@ -30,6 +32,7 @@ function TopBar({
   onLogout,
 }: TopBarProps) {
   const [profileOpen, setProfileOpen] = useState(false)
+  const [pacmanOpen, setPacmanOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
   const initials = profileName
     .trim()
@@ -74,6 +77,16 @@ function TopBar({
 
       <div className="topbar-actions">
         <ThemeToggle />
+        <UiButton
+          aria-label="Open Pac-Man overlay"
+          className="ui-button-icon"
+          onClick={() => setPacmanOpen(true)}
+          title="Pac-Man"
+          type="button"
+          variant="ghost"
+        >
+          <Icon name="pacman" size={19} />
+        </UiButton>
         <NotificationCenter onOpenRecord={onOpenRecord} />
         <span aria-hidden="true" className="topbar-divider" />
         <div className="profile-menu" ref={profileRef}>
@@ -129,6 +142,7 @@ function TopBar({
           )}
         </div>
       </div>
+      <PacmanModal onClose={() => setPacmanOpen(false)} open={pacmanOpen} />
     </header>
   )
 }

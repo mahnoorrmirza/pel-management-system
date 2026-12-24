@@ -1,7 +1,8 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
   IsEmail,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -9,7 +10,8 @@ import {
 } from "class-validator";
 
 export class ActivateAccountDto {
-  @ApiProperty({ example: "pak-euro-links" })
+  @ApiPropertyOptional({ example: "pak-euro-links" })
+  @IsOptional()
   @Transform(({ value }) =>
     typeof value === "string" ? value.trim().toLowerCase() : value,
   )
@@ -17,7 +19,7 @@ export class ActivateAccountDto {
   @MinLength(2)
   @MaxLength(100)
   @Matches(/^[a-z0-9-]+$/)
-  organizationSlug!: string;
+  organizationSlug?: string;
 
   @ApiProperty({ example: "staff@example.com" })
   @Transform(({ value }) =>

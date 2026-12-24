@@ -24,16 +24,22 @@ import {
 
 const DEFAULT_BUILT_IN_OPTIONS: Record<SystemOptionGroup, string[]> = {
   [SystemOptionGroup.COUNTRIES]: [
-    "United Kingdom",
+    "Austria",
+    "Czech Republic",
+    "Denmark",
+    "Finland",
+    "France",
     "Germany",
+    "Italy",
+    "Netherlands",
+    "Norway",
+    "Sweden",
+    "United Kingdom",
+    "Ireland",
+    "Hungary",
     "Canada",
     "Australia",
     "United States",
-    "Ireland",
-    "Italy",
-    "Hungary",
-    "Finland",
-    "Sweden",
   ],
   [SystemOptionGroup.UNIVERSITIES]: [],
   [SystemOptionGroup.DEGREE_LEVELS]: [

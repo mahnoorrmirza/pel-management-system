@@ -19,6 +19,9 @@ import {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const ABSOLUTE_SESSION_LIMIT_MS = 12 * 60 * 60 * 1000;
+const SLIDING_UPDATE_THRESHOLD_MS = 60 * 1000;
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -67,13 +70,14 @@ export class AuthenticationGuard implements CanActivate {
       throw new UnauthorizedException("Unauthorized");
     }
 
+    const now = new Date();
     const session = await this.prisma.authSession.findFirst({
       where: {
         id: payload.jti,
         userId: payload.sub,
         organizationId: payload.organizationId,
         revokedAt: null,
-        expiresAt: { gt: new Date() },
+        expiresAt: { gt: now },
         user: {
           is: {
             status: UserStatus.ACTIVE,
@@ -89,6 +93,8 @@ export class AuthenticationGuard implements CanActivate {
       },
       select: {
         id: true,
+        createdAt: true,
+        expiresAt: true,
         user: {
           select: {
             id: true,
@@ -106,6 +112,29 @@ export class AuthenticationGuard implements CanActivate {
 
     if (!session) {
       throw new UnauthorizedException("Unauthorized");
+    }
+
+    if (session.createdAt instanceof Date) {
+      const absoluteExpiryMs =
+        session.createdAt.getTime() + ABSOLUTE_SESSION_LIMIT_MS;
+      if (now.getTime() >= absoluteExpiryMs) {
+        throw new UnauthorizedException("Unauthorized");
+      }
+
+      if (typeof this.prisma.authSession.update === "function") {
+        const nextExpiryMs = Math.min(
+          now.getTime() + INACTIVITY_TIMEOUT_MS,
+          absoluteExpiryMs,
+        );
+        const currentExpiryMs =
+          session.expiresAt instanceof Date ? session.expiresAt.getTime() : 0;
+        if (nextExpiryMs - currentExpiryMs > SLIDING_UPDATE_THRESHOLD_MS) {
+          await this.prisma.authSession.update({
+            where: { id: session.id },
+            data: { expiresAt: new Date(nextExpiryMs) },
+          });
+        }
+      }
     }
 
     if (session.user.mustChangePassword === true) {

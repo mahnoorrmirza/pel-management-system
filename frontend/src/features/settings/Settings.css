@@ -26,8 +26,7 @@
   font-size: 12px;
 }
 
-.settings-admin-badge,
-.settings-prototype-badge {
+.settings-admin-badge {
   display: inline-flex;
   align-items: center;
   padding: 7px 9px;

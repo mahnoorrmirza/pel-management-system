@@ -513,7 +513,7 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
     key: SYSTEM_ROLE_KEYS.EMPLOYEE,
     name: "Employee",
     description:
-      "Counsellor or staff member with access restricted to assigned students, leads, applications, documents, and tasks.",
+      "Counsellor or staff member with access restricted to assigned students, applications, documents, and tasks.",
     permissionKeys: [
       "dashboard.view.self",
       "students.view",
@@ -521,11 +521,6 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
       "students.create",
       "students.manage",
       "students.update.assigned",
-      "leads.view",
-      "leads.view.assigned",
-      "leads.manage",
-      "leads.update.assigned",
-      "leads.convert",
       "applications.view",
       "applications.view.assigned",
       "applications.manage",

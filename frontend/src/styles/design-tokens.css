@@ -35,8 +35,9 @@
   --color-sidebar-muted: #8794a7;
 
   --font-sans:
-    Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial,
-    sans-serif;
+    'DM Sans', Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto,
+    Arial, sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
