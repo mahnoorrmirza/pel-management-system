@@ -16,9 +16,19 @@ import { AuthenticatedUser } from "../src/auth/interfaces/authenticated-user.int
 import { CreateStudentDto } from "../src/students/dto/create-student.dto";
 import { ListStudentsQueryDto } from "../src/students/dto/list-students-query.dto";
 import { UpdateStudentDto } from "../src/students/dto/update-student.dto";
+import { AccessScopeService } from "../src/auth/access-scope.service";
+import { ReferenceSequenceService } from "../src/common/reference-sequence.service";
 import { StudentsController } from "../src/students/students.controller";
 import { StudentsService } from "../src/students/students.service";
 import { PrismaService } from "../src/prisma/prisma.service";
+
+function createStudentsService(prisma: PrismaService): StudentsService {
+  return new StudentsService(
+    prisma,
+    new AccessScopeService(prisma),
+    new ReferenceSequenceService(),
+  );
+}
 
 const organizationId = "5a941e88-9a02-430a-b257-84af84b5257f";
 const actorId = "143ca303-67a4-4f4f-91e8-47d1e4d8793c";
@@ -143,10 +153,11 @@ test("student creation generates a serialized organization-unique reference and 
     },
   };
   const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
     $transaction: async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),
   } as unknown as PrismaService;
-  const service = new StudentsService(prisma);
+  const service = createStudentsService(prisma);
 
   const response = await service.create(
     actor,
@@ -208,6 +219,7 @@ test("student creation generates a serialized organization-unique reference and 
       completedAt: new Date("2024-06-01T00:00:00.000Z"),
     },
   ]);
+  assert.equal(calls.studentData?.createdByUserId, actorId);
   assert.deepEqual(calls.auditData, {
     organizationId,
     actorUserId: actorId,
@@ -236,12 +248,13 @@ test("student creation rejects an unavailable cross-organization assignee", asyn
     },
   };
   const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
     $transaction: async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),
   } as unknown as PrismaService;
 
   await assert.rejects(
-    new StudentsService(prisma).create(actor, {
+    createStudentsService(prisma).create(actor, {
       assignedEmployeeId: employeeId,
     } as CreateStudentDto),
     (error: unknown) =>
@@ -269,12 +282,13 @@ test("student creation maps database reference conflicts to a conflict response"
     },
   };
   const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
     $transaction: async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),
   } as unknown as PrismaService;
 
   await assert.rejects(
-    new StudentsService(prisma).create(actor, {
+    createStudentsService(prisma).create(actor, {
       fullName: "Ayesha Khan",
       email: "ayesha@example.test",
       phone: "Not provided (sample)",
@@ -318,19 +332,22 @@ test("student listing applies organization scope, filters, search, pagination, a
     sortOrder: "asc",
   });
 
-  const result = await new StudentsService(prisma).list(organizationId, query);
-
-  assert.deepEqual(countQuery, {
+  const result = await createStudentsService(prisma).list(
     organizationId,
-    status: StudentStatus.IN_PROGRESS,
-    intendedDestination: "United Kingdom",
-    assignedEmployeeId: employeeId,
-    OR: (countQuery as { OR: unknown[] }).OR,
-  });
+    query,
+  );
+
+  const andConditions = (countQuery as { AND: Record<string, unknown>[] }).AND;
+  assert.ok(Array.isArray(andConditions));
+  assert.deepEqual(andConditions[0], { organizationId });
+  assert.deepEqual(andConditions[2], { status: StudentStatus.IN_PROGRESS });
+  assert.deepEqual(andConditions[3], { intendedDestination: "United Kingdom" });
+  assert.deepEqual(andConditions[4], { assignedEmployeeId: employeeId });
+  const searchClause = andConditions[5] as {
+    OR: { previousQualification?: { contains?: string } }[];
+  };
   assert.ok(
-    (
-      countQuery as { OR: { previousQualification?: { contains?: string } }[] }
-    ).OR.some(
+    searchClause.OR.some(
       ({ previousQualification }) => previousQualification?.contains === "BBA",
     ),
   );
@@ -344,32 +361,33 @@ test("student listing applies organization scope, filters, search, pagination, a
     total: 21,
     totalPages: 5,
   });
+});
 
-  test("student list query validation enforces pagination bounds and known statuses", async () => {
-    const invalidDto = plainToInstance(ListStudentsQueryDto, {
-      page: "0",
-      pageSize: "101",
-      status: "Visa denied",
-      sortBy: "passwordHash",
-    });
-    const errors = await validate(invalidDto);
-
-    assert.ok(errors.some(({ property }) => property === "page"));
-    assert.ok(errors.some(({ property }) => property === "pageSize"));
-    assert.ok(errors.some(({ property }) => property === "status"));
-    assert.ok(errors.some(({ property }) => property === "sortBy"));
+test("student list query validation enforces pagination bounds and known statuses", async () => {
+  const invalidDto = plainToInstance(ListStudentsQueryDto, {
+    page: "0",
+    pageSize: "101",
+    status: "Visa denied",
+    sortBy: "passwordHash",
   });
+  const errors = await validate(invalidDto);
+
+  assert.ok(errors.some(({ property }) => property === "page"));
+  assert.ok(errors.some(({ property }) => property === "pageSize"));
+  assert.ok(errors.some(({ property }) => property === "status"));
+  assert.ok(errors.some(({ property }) => property === "sortBy"));
 });
 
 test("student detail lookup is organization scoped", async () => {
   let query: unknown;
-  const service = new StudentsService({
+  const service = createStudentsService({
     student: {
       findFirst: async (args: unknown) => {
         query = args;
         return null;
       },
     },
+    auditLog: { findMany: async () => [] },
   } as unknown as PrismaService);
 
   await assert.rejects(
@@ -427,11 +445,12 @@ test("student update scopes records, replaces academic history, and audits chang
     },
   };
   const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
     $transaction: async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),
   } as unknown as PrismaService;
 
-  const result = await new StudentsService(prisma).update(
+  const result = await createStudentsService(prisma).update(
     actor,
     studentId,
     plainToInstance(UpdateStudentDto, {
@@ -479,7 +498,8 @@ test("student update scopes records, replaces academic history, and audits chang
 
 test("student update rejects empty payloads and does not update cross-organization records", async () => {
   let updateCalls = 0;
-  const service = new StudentsService({
+  const service = createStudentsService({
+    customFieldDefinition: { findMany: async () => [] },
     student: {
       findFirst: async () => null,
       update: async () => {

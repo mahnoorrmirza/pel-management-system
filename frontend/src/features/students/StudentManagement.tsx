@@ -1,11 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { apiClient, type StudentApiRecord, type StudentMutationPayload } from '../../api/apiClient'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  apiClient,
+  type EmployeeApiRecord,
+  type StudentApiRecord,
+  type StudentDetailApiRecord,
+  type StudentMutationPayload,
+} from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import StudentProfile from './StudentProfile'
 import StudentRegistrationForm from './StudentRegistrationForm'
 import StudentTable from './StudentTable'
 import { studentStatuses } from './studentOptions'
 import type { Student, StudentFormValues } from './types'
-import { getSystemSettings } from '../settings/systemSettingsData'
 import './StudentManagement.css'
 
 type StudentManagementProps = {
@@ -26,10 +33,12 @@ function getErrorMessage(error: unknown) {
     : 'The student request could not be completed.'
 }
 
-function mapStudent(record: StudentApiRecord): Student {
+function mapStudent(record: StudentApiRecord | StudentDetailApiRecord): Student {
+  const detail = record as StudentDetailApiRecord
   return {
     id: record.reference,
     backendId: record.id,
+    originatingLeadId: record.sourceLeadId ?? undefined,
     fullName: record.fullName,
     email: record.email,
     phone: record.phone,
@@ -41,20 +50,58 @@ function mapStudent(record: StudentApiRecord): Student {
     intendedDestination: record.intendedDestination,
     intendedDegree: record.intendedDegree,
     preferredSubject: record.preferredSubject,
+    assignedEmployeeId: record.assignedEmployeeId,
     assignedEmployee: record.assignedEmployee
       ? `${record.assignedEmployee.firstName} ${record.assignedEmployee.lastName}`
       : '',
     registrationDate: record.createdAt.slice(0, 10),
     status: record.status,
     notes: record.notes ?? '',
-    applications: [],
-    activity: [],
+    customFields:
+      record.customFields && typeof record.customFields === 'object'
+        ? record.customFields
+        : {},
+    applications: (detail.applications ?? []).map((app) => ({
+      id: app.id,
+      reference: app.reference,
+      institution: app.university,
+      program: app.program,
+      country: app.country,
+      intake: app.intake,
+      status: app.status,
+      visaStatus: app.visaStatus,
+      updatedAt: app.updatedAt,
+    })),
+    documents: (detail.documents ?? []).map((doc) => ({
+      id: doc.id,
+      category: doc.category,
+      originalName: doc.originalName,
+      mimeType: doc.mimeType,
+      sizeBytes: doc.sizeBytes,
+      status: doc.status,
+      createdAt: doc.createdAt,
+    })),
+    tasks: (detail.tasks ?? []).map((task) => ({
+      id: task.id,
+      title: task.title,
+      category: task.category,
+      priority: task.priority,
+      status: task.status,
+      dueAt: task.dueAt,
+    })),
+    activity: (detail.activity ?? []).map((item) => ({
+      id: item.id,
+      actor: item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : 'System',
+      description: item.action.replaceAll('.', ' ').replaceAll('_', ' '),
+      occurredAt: item.createdAt,
+    })),
   }
 }
 
 function toMutationPayload(
   values: StudentFormValues,
   includeStatus: boolean,
+  includeAssignment: boolean,
 ): StudentMutationPayload {
   return {
     fullName: values.fullName,
@@ -69,6 +116,8 @@ function toMutationPayload(
     intendedDegree: values.intendedDegree,
     preferredSubject: values.preferredSubject,
     notes: values.notes,
+    customFields: values.customFields,
+    ...(includeAssignment ? { assignedEmployeeId: values.assignedEmployeeId ?? null } : {}),
     ...(includeStatus && values.status ? { status: values.status } : {}),
   }
 }
@@ -80,7 +129,14 @@ function StudentManagement({
   canCreate = true,
   canUpdate = true,
 }: StudentManagementProps) {
+  const { state } = useAuth()
+  const { getActiveOptions } = useWorkspaceSettings()
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canAssign = isAdmin || perms.includes('students.assign')
+
   const [students, setStudents] = useState<Student[]>([])
+  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
@@ -94,13 +150,26 @@ function StudentManagement({
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
     recordToOpen?.id ?? null,
   )
+  const [selectedDetail, setSelectedDetail] = useState<Student | null>(null)
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [confirmation, setConfirmation] = useState('')
-  const { countries } = getSystemSettings().configuration
 
+  const countries = getActiveOptions('COUNTRIES')
   const effectivePage = totalPages > 0 ? Math.min(page, totalPages) : 1
+
+  const studentsRef = useRef<Student[]>([])
+  useEffect(() => {
+    studentsRef.current = students
+  }, [students])
+
+  const [prevOpenToken, setPrevOpenToken] = useState(recordToOpen?.token ?? -1)
+  if (recordToOpen?.id && recordToOpen.token !== prevOpenToken) {
+    setPrevOpenToken(recordToOpen.token)
+    setSelectedStudentId(recordToOpen.id)
+  }
 
   useEffect(() => {
     let active = true
@@ -151,10 +220,51 @@ function StudentManagement({
     statusFilter,
   ])
 
-  const selectedStudent = students.find(
-    (student) =>
-      student.id === selectedStudentId || student.backendId === selectedStudentId,
-  )
+  useEffect(() => {
+    if (!selectedStudentId) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      if (!active) return
+      setIsLoadingDetail(true)
+      const fallback = studentsRef.current.find(
+        (s) => s.backendId === selectedStudentId || s.id === selectedStudentId,
+      )
+      const idToFetch = fallback?.backendId ?? selectedStudentId
+      void apiClient
+        .getStudentDetail(idToFetch)
+        .then((detail) => {
+          if (active) setSelectedDetail(mapStudent(detail))
+        })
+        .catch((err) => {
+          if (active && !fallback) {
+            setActionError(getErrorMessage(err))
+            setSelectedStudentId(null)
+          }
+        })
+        .finally(() => {
+          if (active) setIsLoadingDetail(false)
+        })
+    }, 0)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [selectedStudentId, refreshKey])
+
+  async function ensureEmployeesLoaded() {
+    if (!canAssign || employees.length > 0) return
+    const list = await apiClient.listAssignableEmployees()
+    setEmployees(list)
+  }
+
+  const activeSelectedStudent =
+    selectedDetail ??
+    students.find(
+      (student) =>
+        student.backendId === selectedStudentId || student.id === selectedStudentId,
+    ) ??
+    null
+
   const inProgressCount = useMemo(
     () => students.filter((student) => student.status === 'In progress').length,
     [students],
@@ -173,22 +283,30 @@ function StudentManagement({
     setIsSaving(true)
     try {
       if (editingStudentId) {
-        const student = students.find((record) => record.id === editingStudentId)
-        if (!student?.backendId) {
+        const target =
+          activeSelectedStudent &&
+          (activeSelectedStudent.backendId === editingStudentId ||
+            activeSelectedStudent.id === editingStudentId)
+            ? activeSelectedStudent
+            : students.find(
+                (record) =>
+                  record.backendId === editingStudentId || record.id === editingStudentId,
+              )
+        if (!target?.backendId) {
           throw new Error('The student record has no backend ID and cannot be updated.')
         }
         const updated = await apiClient.updateStudent(
-          student.backendId,
-          toMutationPayload(values, true),
+          target.backendId,
+          toMutationPayload(values, true, canAssign),
         )
-        setSelectedStudentId(updated.reference)
+        setSelectedStudentId(updated.id)
         setConfirmation(`${updated.reference} updated successfully.`)
       } else {
         const created = await apiClient.createStudent(
-          toMutationPayload(values, false),
+          toMutationPayload(values, false, canAssign),
         )
         setPage(1)
-        setSelectedStudentId(null)
+        setSelectedStudentId(created.id)
         setConfirmation(`${created.reference} registered successfully.`)
       }
 
@@ -215,9 +333,11 @@ function StudentManagement({
       intendedDestination: student.intendedDestination,
       intendedDegree: student.intendedDegree,
       preferredSubject: student.preferredSubject,
+      assignedEmployeeId: student.assignedEmployeeId,
       assignedEmployee: student.assignedEmployee,
       notes: student.notes,
       status: student.status,
+      customFields: student.customFields,
     }
   }
 
@@ -227,6 +347,17 @@ function StudentManagement({
     onSearchQueryChange('')
     setPage(1)
   }
+
+  const editingStudent = editingStudentId
+    ? activeSelectedStudent &&
+      (activeSelectedStudent.backendId === editingStudentId ||
+        activeSelectedStudent.id === editingStudentId)
+      ? activeSelectedStudent
+      : students.find(
+          (record) =>
+            record.backendId === editingStudentId || record.id === editingStudentId,
+        )
+    : undefined
 
   return (
     <div className="student-page">
@@ -248,19 +379,24 @@ function StudentManagement({
         </div>
       )}
 
-      {selectedStudent ? (
+      {selectedStudentId && activeSelectedStudent ? (
         <StudentProfile
+          isLoadingDetail={isLoadingDetail}
+          onBack={() => {
+            setSelectedStudentId(null)
+            setSelectedDetail(null)
+          }}
           onEdit={
             canUpdate
               ? () => {
                   setActionError(null)
-                  setEditingStudentId(selectedStudent.id)
+                  setEditingStudentId(activeSelectedStudent.backendId ?? activeSelectedStudent.id)
                   setIsFormOpen(true)
+                  void ensureEmployeesLoaded()
                 }
               : undefined
           }
-          onBack={() => setSelectedStudentId(null)}
-          student={selectedStudent}
+          student={activeSelectedStudent}
         />
       ) : (
         <>
@@ -278,6 +414,7 @@ function StudentManagement({
                   setConfirmation('')
                   setEditingStudentId(null)
                   setIsFormOpen(true)
+                  void ensureEmployeesLoaded()
                 }}
                 type="button"
               >
@@ -291,7 +428,7 @@ function StudentManagement({
             <div className="student-summary-card">
               <span className="summary-label">Total students</span>
               <strong>{total}</strong>
-              <span className="summary-caption">Backend records</span>
+              <span className="summary-caption">In your scope</span>
             </div>
             <div className="student-summary-card">
               <span className="summary-label">In progress</span>
@@ -408,7 +545,7 @@ function StudentManagement({
                   isFiltered={Boolean(
                     searchQuery || destinationFilter || statusFilter,
                   )}
-                  onSelectStudent={setSelectedStudentId}
+                  onSelectStudent={(id) => setSelectedStudentId(id)}
                   students={students}
                 />
                 {totalPages > 1 && (
@@ -433,7 +570,7 @@ function StudentManagement({
                   </nav>
                 )}
                 <div className="student-table-footnote">
-                  Showing {students.length} of {total} backend records
+                  Showing {students.length} of {total} student records
                 </div>
               </>
             )}
@@ -443,15 +580,10 @@ function StudentManagement({
 
       {isFormOpen && (
         <StudentRegistrationForm
+          canAssign={canAssign}
+          employees={employees}
           error={actionError}
-          initialValues={
-            editingStudentId
-              ? (() => {
-                  const student = students.find((record) => record.id === editingStudentId)
-                  return student ? getFormValues(student) : undefined
-                })()
-              : undefined
-          }
+          initialValues={editingStudent ? getFormValues(editingStudent) : undefined}
           isEditing={editingStudentId !== null}
           isSaving={isSaving}
           onCancel={() => setIsFormOpen(false)}

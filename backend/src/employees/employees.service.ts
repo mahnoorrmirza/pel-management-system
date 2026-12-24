@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Prisma, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import { hashPassword, verifyPassword } from "../auth/password-hasher";
 import { SYSTEM_ROLE_KEYS } from "../auth/rbac-catalog";
@@ -50,19 +51,22 @@ function toDatabaseDate(value: string | null | undefined): Date | null {
 
 @Injectable()
 export class EmployeesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scope: AccessScopeService,
+  ) {}
 
   async list(actorOrOrganizationId: AuthenticatedUser | string) {
     const organizationId =
       typeof actorOrOrganizationId === "string"
         ? actorOrOrganizationId
         : actorOrOrganizationId.organizationId;
-    const scope =
+    const scopeWhere =
       typeof actorOrOrganizationId === "string"
         ? {}
-        : this.employeeScope(actorOrOrganizationId);
+        : await this.employeeScope(actorOrOrganizationId);
     const employees = await this.prisma.user.findMany({
-      where: { organizationId, ...scope },
+      where: { organizationId, ...scopeWhere },
       select: employeeSelect,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
@@ -78,12 +82,12 @@ export class EmployeesService {
       typeof actorOrOrganizationId === "string"
         ? actorOrOrganizationId
         : actorOrOrganizationId.organizationId;
-    const scope =
+    const scopeWhere =
       typeof actorOrOrganizationId === "string"
         ? {}
-        : this.employeeScope(actorOrOrganizationId);
+        : await this.employeeScope(actorOrOrganizationId);
     const employee = await this.prisma.user.findFirst({
-      where: { id: employeeId, organizationId, ...scope },
+      where: { id: employeeId, organizationId, ...scopeWhere },
       select: employeeSelect,
     });
 
@@ -557,7 +561,9 @@ export class EmployeesService {
     return this.toEmployeeResponse(employee);
   }
 
-  private employeeScope(actor: AuthenticatedUser): Prisma.UserWhereInput {
+  private async employeeScope(
+    actor: AuthenticatedUser,
+  ): Promise<Prisma.UserWhereInput> {
     if (
       isAdministrator(actor) ||
       actor.permissions.includes("employees.view.all")
@@ -565,7 +571,8 @@ export class EmployeesService {
       return {};
     }
     if (actor.permissions.includes("employees.view.team")) {
-      return { managerId: actor.id };
+      const teamIds = await this.scope.getTeamUserIds(actor);
+      return { id: { in: teamIds } };
     }
     throw new ForbiddenException(
       "You do not have permission to view employee accounts",

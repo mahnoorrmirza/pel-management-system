@@ -103,11 +103,17 @@ test('dashboard summary uses the authenticated endpoint and validates the respon
   const summary = {
     metrics: {
       totalStudents: { status: 'available', value: 7 },
-      activeApplications: { status: 'not_connected', value: null },
+      activeApplications: { status: 'available', value: 3 },
       newEnquiries: { status: 'available', value: 2 },
       visaApproved: { status: 'available', value: 1 },
     },
-    applicationOverview: { status: 'not_connected' },
+    applicationOverview: {
+      status: 'available',
+      total: 3,
+      breakdown: [{ status: 'Submitted', count: 3 }],
+    },
+    upcomingDeadlines: { status: 'available', items: [] },
+    tasksDue: { status: 'available', overdueCount: 0, todayCount: 0, items: [] },
     recentActivity: { status: 'available', activities: [] },
   }
   const client = createApiClient({

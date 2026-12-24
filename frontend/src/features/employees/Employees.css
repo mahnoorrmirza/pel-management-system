@@ -230,18 +230,6 @@
   font-size: 10px;
 }
 
-.employee-demo-badge {
-  padding: 5px 8px;
-  border: 1px solid #eee5d3;
-  border-radius: 4px;
-  color: #88734e;
-  background: #faf7f0;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
-  white-space: nowrap;
-}
-
 .employee-permissions-panel {
   overflow: hidden;
   border: 1px solid #e9ebef;

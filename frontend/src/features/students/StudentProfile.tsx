@@ -1,18 +1,49 @@
-import { formatDate, getInitials } from './studentPresentation'
-import { formatSystemDateTime } from '../settings/systemSettingsData'
+import { useState } from 'react'
+import { apiClient } from '../../api/apiClient'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
+import { formatFileSize, getInitials } from './studentPresentation'
 import type { Student } from './types'
 
 type StudentProfileProps = {
   student: Student
+  isLoadingDetail?: boolean
   onBack: () => void
   onEdit?: () => void
 }
 
-function formatActivityDate(value: string) {
-  return formatSystemDateTime(value)
-}
+function StudentProfile({
+  student,
+  isLoadingDetail = false,
+  onBack,
+  onEdit,
+}: StudentProfileProps) {
+  const { formatDate, formatDateTime, getActiveStudentFields } = useWorkspaceSettings()
+  const [downloadError, setDownloadError] = useState('')
+  const customFieldDefs = getActiveStudentFields()
+  const customEntries = customFieldDefs
+    .map((field) => ({
+      field,
+      value: student.customFields[field.key],
+    }))
+    .filter(({ value }) => value !== undefined && value !== null && value !== '')
 
-function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
+  async function handleDownloadDocument(docId: string) {
+    setDownloadError('')
+    try {
+      const { blob, filename } = await apiClient.downloadDocument(docId)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Could not download document.')
+    }
+  }
+
   return (
     <section aria-labelledby="student-profile-title" className="student-profile">
       <button className="student-back-button" onClick={onBack} type="button">
@@ -34,20 +65,24 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
               Edit profile
             </button>
           )}
-          <button
-            className="student-delete-button"
-            disabled
-            title="Student deletion is not available because the backend has no delete endpoint."
-            type="button"
-          >
-            Delete student
-          </button>
           <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
             <span />
             {student.status}
           </span>
         </div>
       </header>
+
+      {downloadError && (
+        <div className="student-storage-message" role="alert">
+          {downloadError}
+        </div>
+      )}
+
+      {isLoadingDetail && (
+        <div className="student-request-state" role="status">
+          Loading related applications, documents, tasks, and activity…
+        </div>
+      )}
 
       <div className="student-profile-grid">
         <section className="student-profile-card">
@@ -98,9 +133,11 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
             <span>OWNERSHIP</span>
           </div>
           <div className="student-assignee">
-            <span className="student-assignee-avatar">{getInitials(student.assignedEmployee)}</span>
+            <span className="student-assignee-avatar">
+              {student.assignedEmployee ? getInitials(student.assignedEmployee) : '—'}
+            </span>
             <div>
-              <strong>{student.assignedEmployee}</strong>
+              <strong>{student.assignedEmployee || 'Unassigned'}</strong>
               <small>Student advisor</small>
             </div>
           </div>
@@ -110,14 +147,79 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
           </div>
         </section>
 
+        {customFieldDefs.length > 0 && (
+          <section className="student-profile-card student-profile-applications">
+            <div className="student-card-heading">
+              <h2>Custom student fields</h2>
+              <span>{customEntries.length} FILLED</span>
+            </div>
+            {customEntries.length === 0 ? (
+              <div className="student-profile-empty">
+                No custom field values have been recorded for this student yet.
+              </div>
+            ) : (
+              <dl className="student-detail-grid">
+                {customEntries.map(({ field, value }) => (
+                  <div key={field.key}>
+                    <dt>{field.label}</dt>
+                    <dd>
+                      {Array.isArray(value)
+                        ? value.join(', ')
+                        : typeof value === 'boolean'
+                          ? value
+                            ? 'Yes'
+                            : 'No'
+                          : field.fieldType === 'DATE' && typeof value === 'string'
+                            ? formatDate(value)
+                            : String(value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )}
+
         <section className="student-profile-card student-profile-applications">
           <div className="student-card-heading">
-            <h2>Application overview</h2>
-            <span>NOT CONNECTED</span>
+            <h2>Applications</h2>
+            <span>{student.applications.length} RECORDS</span>
           </div>
-          <div className="student-profile-empty">
-            Application records are not connected to the student API.
-          </div>
+          {student.applications.length === 0 ? (
+            <div className="student-profile-empty">
+              No applications have been created for this student yet.
+            </div>
+          ) : (
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>University &amp; Program</th>
+                    <th>Intake</th>
+                    <th>Status</th>
+                    <th>Visa</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.applications.map((app) => (
+                    <tr key={app.reference}>
+                      <td><code>{app.reference}</code></td>
+                      <td>
+                        <strong>{app.institution}</strong>
+                        <small>{app.program}{app.country ? ` · ${app.country}` : ''}</small>
+                      </td>
+                      <td>{app.intake || '—'}</td>
+                      <td><span className="pel-status-badge">{app.status}</span></td>
+                      <td>{app.visaStatus ? app.visaStatus.replaceAll('_', ' ') : '—'}</td>
+                      <td>{formatDate(app.updatedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="student-profile-card">
@@ -132,23 +234,87 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
 
         <section className="student-profile-card student-profile-applications">
           <div className="student-card-heading">
-            <h2>Documents &amp; tasks</h2>
-            <span>NOT CONNECTED</span>
+            <h2>Documents</h2>
+            <span>{student.documents.length} FILES</span>
           </div>
-          <dl className="student-detail-grid">
-            <div>
-              <dt>Documents</dt>
-              <dd>Document records are not connected.</dd>
+          {student.documents.length === 0 ? (
+            <div className="student-profile-empty">
+              No documents have been uploaded for this student yet.
             </div>
-            <div>
-              <dt>Tasks</dt>
-              <dd>Task records are not connected.</dd>
+          ) : (
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Category</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                    <th>Uploaded</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.documents.map((doc) => (
+                    <tr key={doc.id}>
+                      <td><strong>{doc.originalName}</strong></td>
+                      <td>{doc.category}</td>
+                      <td>{formatFileSize(doc.sizeBytes)}</td>
+                      <td>{doc.status.replaceAll('_', ' ')}</td>
+                      <td>{formatDate(doc.createdAt)}</td>
+                      <td>
+                        <button
+                          className="pel-link-btn"
+                          onClick={() => void handleDownloadDocument(doc.id)}
+                          type="button"
+                        >
+                          Download
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="student-detail-wide">
-              <dt>Follow-up history</dt>
-              <dd>Follow-up records are not connected.</dd>
+          )}
+        </section>
+
+        <section className="student-profile-card student-profile-applications">
+          <div className="student-card-heading">
+            <h2>Tasks &amp; follow-ups</h2>
+            <span>{student.tasks.length} TASKS</span>
+          </div>
+          {student.tasks.length === 0 ? (
+            <div className="student-profile-empty">
+              No tasks are linked to this student yet.
             </div>
-          </dl>
+          ) : (
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Priority</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.tasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.title}</strong>
+                        <small>{task.category}</small>
+                      </td>
+                      <td>{task.priority}</td>
+                      <td>{formatDate(task.dueAt)}</td>
+                      <td>{task.status.replaceAll('_', ' ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="student-profile-card">
@@ -163,14 +329,14 @@ function StudentProfile({ student, onBack, onEdit }: StudentProfileProps) {
                   <span className="student-timeline-dot" />
                   <div>
                     <p><strong>{activity.actor}</strong> {activity.description}</p>
-                    <time>{formatActivityDate(activity.occurredAt)}</time>
+                    <time>{formatDateTime(activity.occurredAt)}</time>
                   </div>
                 </li>
               ))}
             </ol>
           ) : (
             <p className="student-profile-note student-profile-note-empty">
-              Student activity history is not connected.
+              No activity recorded for this student yet.
             </p>
           )}
         </section>

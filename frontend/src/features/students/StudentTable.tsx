@@ -1,4 +1,5 @@
-import { formatDate, getInitials } from './studentPresentation'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
+import { getInitials } from './studentPresentation'
 import type { Student } from './types'
 
 type StudentTableProps = {
@@ -8,6 +9,8 @@ type StudentTableProps = {
 }
 
 function StudentTable({ students, onSelectStudent, isFiltered }: StudentTableProps) {
+  const { formatDate } = useWorkspaceSettings()
+
   if (students.length === 0) {
     return (
       <div className="student-empty-state">
@@ -46,7 +49,7 @@ function StudentTable({ students, onSelectStudent, isFiltered }: StudentTablePro
                   <span>
                     <button
                       className="student-name-link"
-                      onClick={() => onSelectStudent(student.id)}
+                      onClick={() => onSelectStudent(student.backendId ?? student.id)}
                       type="button"
                     >
                       {student.fullName}
@@ -63,7 +66,7 @@ function StudentTable({ students, onSelectStudent, isFiltered }: StudentTablePro
               </td>
               <td>{student.intendedDestination}</td>
               <td>{student.educationLevel}</td>
-              <td>{student.assignedEmployee}</td>
+              <td>{student.assignedEmployee || 'Unassigned'}</td>
               <td>{formatDate(student.registrationDate)}</td>
               <td>
                 <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
@@ -75,7 +78,7 @@ function StudentTable({ students, onSelectStudent, isFiltered }: StudentTablePro
                 <button
                   aria-label={`Open ${student.fullName} profile`}
                   className="student-row-open"
-                  onClick={() => onSelectStudent(student.id)}
+                  onClick={() => onSelectStudent(student.backendId ?? student.id)}
                   type="button"
                 >
                   →

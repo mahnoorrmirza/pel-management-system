@@ -11,6 +11,8 @@ import {
   PERMISSION_CATALOG,
   SYSTEM_ROLE_DEFINITIONS,
 } from "../src/auth/rbac-catalog";
+import { AccessScopeService } from "../src/auth/access-scope.service";
+import { ReferenceSequenceService } from "../src/common/reference-sequence.service";
 import { EmployeesService } from "../src/employees/employees.service";
 import { SetTemporaryPasswordDto } from "../src/employees/dto/set-temporary-password.dto";
 import { UpdateEmployeeRolesDto } from "../src/employees/dto/update-employee-roles.dto";
@@ -87,23 +89,28 @@ test("system role catalog preserves admin, manager, and employee permission boun
   assert.ok(!employeePermissions.includes("students.view.team"));
 });
 
-test("manager employee lookup is restricted to direct reports", async () => {
+test("manager employee lookup is restricted to reporting team subtree", async () => {
   let query: unknown;
   const prisma = {
     user: {
       findMany: async (args: unknown) => {
         query = args;
-        return [];
+        return [
+          { id: actorId, managerId: null, userRoles: [] },
+          { id: employeeId, managerId: actorId, userRoles: [] },
+        ];
       },
     },
   } as unknown as PrismaService;
   const manager = actor("manager", ["employees.view", "employees.view.team"]);
 
-  await new EmployeesService(prisma).list(manager);
+  await new EmployeesService(prisma, new AccessScopeService(prisma)).list(
+    manager,
+  );
 
   assert.deepEqual((query as { where: unknown }).where, {
     organizationId,
-    managerId: actorId,
+    id: { in: [actorId, employeeId] },
   });
 });
 
@@ -129,9 +136,13 @@ test("role assignment rejects permissions the actor does not hold", async () => 
   const manager = actor("manager", ["roles.manage", "employees.manage"]);
 
   await assert.rejects(
-    new EmployeesService(prisma).updateRoles(manager, employeeId, {
-      roleIds: ["e37e5dd5-3e2f-4d36-9153-f9ec4054164f"],
-    } as UpdateEmployeeRolesDto),
+    new EmployeesService(prisma, new AccessScopeService(prisma)).updateRoles(
+      manager,
+      employeeId,
+      {
+        roleIds: ["e37e5dd5-3e2f-4d36-9153-f9ec4054164f"],
+      } as UpdateEmployeeRolesDto,
+    ),
     (error: unknown) =>
       error instanceof ForbiddenException && error.getStatus() === 403,
   );
@@ -150,9 +161,13 @@ test("administrator accounts cannot be deactivated by non-administrators", async
   const manager = actor("manager", ["employees.manage"]);
 
   await assert.rejects(
-    new EmployeesService(prisma).updateStatus(manager, employeeId, {
-      status: "DEACTIVATED",
-    } as UpdateEmployeeStatusDto),
+    new EmployeesService(prisma, new AccessScopeService(prisma)).updateStatus(
+      manager,
+      employeeId,
+      {
+        status: "DEACTIVATED",
+      } as UpdateEmployeeStatusDto,
+    ),
     (error: unknown) =>
       error instanceof ForbiddenException && error.getStatus() === 403,
   );
@@ -178,9 +193,13 @@ test("removing the final active administrator role is rejected", async () => {
   } as unknown as PrismaService;
 
   await assert.rejects(
-    new EmployeesService(prisma).updateRoles(actor("admin", []), employeeId, {
-      roleIds: [],
-    } as UpdateEmployeeRolesDto),
+    new EmployeesService(prisma, new AccessScopeService(prisma)).updateRoles(
+      actor("admin", []),
+      employeeId,
+      {
+        roleIds: [],
+      } as UpdateEmployeeRolesDto,
+    ),
     (error: unknown) =>
       error instanceof BadRequestException && error.getStatus() === 400,
   );
@@ -220,11 +239,12 @@ test("temporary password setup forces a password change and revokes sessions", a
       callback(transaction),
   } as unknown as PrismaService;
 
-  const response = await new EmployeesService(prisma).setTemporaryPassword(
-    actor("admin", []),
-    employeeId,
-    { temporaryPassword: "temporary-password" } as SetTemporaryPasswordDto,
-  );
+  const response = await new EmployeesService(
+    prisma,
+    new AccessScopeService(prisma),
+  ).setTemporaryPassword(actor("admin", []), employeeId, {
+    temporaryPassword: "temporary-password",
+  } as SetTemporaryPasswordDto);
 
   assert.equal(updateData?.mustChangePassword, true);
   assert.equal(
@@ -242,6 +262,12 @@ test("temporary password setup forces a password change and revokes sessions", a
 test("manager and employee student scopes restrict team and assigned records", async () => {
   let managerWhere: unknown;
   const managerPrisma = {
+    user: {
+      findMany: async () => [
+        { id: actorId, managerId: null },
+        { id: employeeId, managerId: actorId },
+      ],
+    },
     student: {
       count: async ({ where }: { where: unknown }) => {
         managerWhere = where;
@@ -250,19 +276,23 @@ test("manager and employee student scopes restrict team and assigned records", a
       findMany: async () => [],
     },
   } as unknown as PrismaService;
-  await new StudentsService(managerPrisma).list(
-    actor("manager", ["students.view", "students.view.team"]),
-    { page: 1, pageSize: 20 } as ListStudentsQueryDto,
-  );
+  await new StudentsService(
+    managerPrisma,
+    new AccessScopeService(managerPrisma),
+    new ReferenceSequenceService(),
+  ).list(actor("manager", ["students.view", "students.view.team"]), {
+    page: 1,
+    pageSize: 20,
+  } as ListStudentsQueryDto);
 
   assert.deepEqual(managerWhere, {
-    organizationId,
-    OR: [
-      { assignedEmployeeId: actorId },
+    AND: [
+      { organizationId },
       {
-        assignedEmployee: {
-          is: { managerId: actorId },
-        },
+        OR: [
+          { assignedEmployeeId: { in: [actorId, employeeId] } },
+          { createdByUserId: { in: [actorId, employeeId] } },
+        ],
       },
     ],
   });
@@ -277,14 +307,17 @@ test("manager and employee student scopes restrict team and assigned records", a
       findMany: async () => [],
     },
   } as unknown as PrismaService;
-  await new StudentsService(employeePrisma).list(
-    actor("employee", ["students.view", "students.view.assigned"]),
-    { page: 1, pageSize: 20 } as ListStudentsQueryDto,
-  );
+  await new StudentsService(
+    employeePrisma,
+    new AccessScopeService(employeePrisma),
+    new ReferenceSequenceService(),
+  ).list(actor("employee", ["students.view", "students.view.assigned"]), {
+    page: 1,
+    pageSize: 20,
+  } as ListStudentsQueryDto);
 
   assert.deepEqual(employeeWhere, {
-    organizationId,
-    assignedEmployeeId: actorId,
+    AND: [{ organizationId }, { assignedEmployeeId: actorId }],
   });
 });
 

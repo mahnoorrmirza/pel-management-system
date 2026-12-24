@@ -1,673 +1,615 @@
-import { useMemo, useState } from 'react'
-import FollowUpForm from './FollowUpForm'
-import LeadForm from './LeadForm'
-import LeadProfile from './LeadProfile'
-import LeadTable from './LeadTable'
-import {
-  createLeadId,
-  getLeadSources,
-  getLeadStatuses,
-  getLocalDate,
-  isFollowUpOverdue,
-  isLeadRecord,
-  LEAD_STORAGE_KEY,
-  sampleLeads,
-} from './leadData'
-import type {
-  FollowUpFormValues,
-  Lead,
-  LeadFormValues,
-  LeadStatus,
-} from './types'
-import StudentRegistrationForm from '../students/StudentRegistrationForm'
-import {
-  createStudentId,
-  isStudentRecord,
-  sampleStudents,
-  STUDENT_STORAGE_KEY,
-} from '../students/studentData'
-import type { Student, StudentFormValues } from '../students/types'
-import { getEmployeeNames } from '../employees/employeeData'
-import { dispatchDemoDataUpdated, getSystemSettings } from '../settings/systemSettingsData'
+import { apiClient, type EmployeeApiRecord, type LeadApiRecord } from '../../api/apiClient'
+import { useEffect, useState, useCallback, type FormEvent } from 'react'
+import { useAuth } from '../../auth/AuthContext'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './LeadsEnquiries.css'
 
 type LeadsEnquiriesProps = {
-  searchQuery: string
-  onSearchQueryChange: (value: string) => void
-  recordToOpen?: { id: string; token: number } | null
+  searchQuery?: string
+  onSearchQueryChange?: (value: string) => void
+  recordToOpen?: { page: string; id: string; token: number } | null
 }
 
-type LeadLoadResult = {
-  leads: Lead[]
-  error: string | null
+const DEFAULT_LEAD_STATUSES = [
+  'New',
+  'Contacted',
+  'Follow-up Needed',
+  'Qualified',
+  'Converted',
+  'Lost',
+]
+
+const DEFAULT_LEAD_SOURCES = [
+  'Walk-in',
+  'Phone Call',
+  'WhatsApp',
+  'Website',
+  'Social Media',
+  'Referral',
+  'Event',
+]
+
+const EMPTY_FORM = {
+  fullName: '',
+  phone: '',
+  email: '',
+  city: '',
+  intendedDestination: 'United Kingdom',
+  intendedDegree: 'Masters',
+  preferredSubject: '',
+  currentEducation: '',
+  academicScore: '',
+  englishProficiency: '',
+  source: 'Walk-in',
+  status: 'New',
+  assignedEmployeeId: '',
+  followUpDate: '',
+  notes: '',
 }
 
-type SortOrder = 'newest' | 'oldest'
-
-const demoEmployee = 'Amina Rahman'
-
-function loadDemoLeads(): LeadLoadResult {
-  try {
-    const stored = window.localStorage.getItem(LEAD_STORAGE_KEY)
-    if (stored === null) {
-      window.localStorage.setItem(LEAD_STORAGE_KEY, JSON.stringify(sampleLeads))
-      return { leads: sampleLeads, error: null }
-    }
-
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isLeadRecord)) {
-      return {
-        leads: sampleLeads,
-        error: 'Saved demo leads could not be read. Showing the included sample records instead.',
-      }
-    }
-
-    return { leads: parsed, error: null }
-  } catch (error) {
-    return {
-      leads: sampleLeads,
-      error:
-        error instanceof SyntaxError
-          ? 'Saved demo leads contain invalid JSON. Showing the included sample records instead.'
-          : 'Browser storage is unavailable. Lead changes will only last for this page session.',
-    }
-  }
-}
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown browser storage error.'
-}
-
-function getStudentRecords() {
-  const stored = window.localStorage.getItem(STUDENT_STORAGE_KEY)
-  if (stored === null) return sampleStudents
-
-  const parsed: unknown = JSON.parse(stored)
-  if (!Array.isArray(parsed) || !parsed.every(isStudentRecord)) {
-    throw new Error('Saved student records are invalid. No conversion was made.')
-  }
-  return parsed as Student[]
-}
-
-function toStudentFormValues(lead: Lead): StudentFormValues {
-  return {
-    fullName: lead.fullName,
-    email: lead.email,
-    phone: lead.phone,
-    dateOfBirth: '',
-    city: lead.city,
-    educationLevel: lead.currentEducation,
-    previousQualification: lead.currentEducation,
-    academicScore: lead.academicScore,
-    intendedDestination: lead.intendedDestination,
-    intendedDegree: lead.intendedDegree,
-    preferredSubject: lead.preferredSubject,
-    assignedEmployee: lead.assignedEmployee,
-    notes: lead.notes,
-    status: 'In progress',
-  }
-}
-
-function normalizePhone(phone: string) {
-  return phone.replace(/\D/g, '')
-}
-
-function LeadsEnquiries({
-  searchQuery,
-  onSearchQueryChange,
+export default function LeadsEnquiries({
+  searchQuery = '',
   recordToOpen,
 }: LeadsEnquiriesProps) {
-  const [loaded] = useState(loadDemoLeads)
-  const [leads, setLeads] = useState(loaded.leads)
-  const [storageError, setStorageError] = useState(loaded.error)
-  const [destinationFilter, setDestinationFilter] = useState('')
+  const { state } = useAuth()
+  const { getActiveOptions, formatDate, formatDateTime } = useWorkspaceSettings()
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canManage = isAdmin || perms.includes('leads.manage')
+  const canAssign = isAdmin || perms.includes('leads.assign')
+  const canConvert = isAdmin || perms.includes('leads.convert')
+
+  const configuredStatuses = getActiveOptions('LEAD_STATUSES')
+  const leadStatuses = configuredStatuses.length > 0 ? configuredStatuses : DEFAULT_LEAD_STATUSES
+  const configuredSources = getActiveOptions('LEAD_SOURCES')
+  const leadSources = configuredSources.length > 0 ? configuredSources : DEFAULT_LEAD_SOURCES
+  const countryOptions = getActiveOptions('COUNTRIES')
+  const degreeOptions = getActiveOptions('DEGREE_LEVELS')
+
+  const [leads, setLeads] = useState<LeadApiRecord[]>([])
+  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
   const [statusFilter, setStatusFilter] = useState('')
   const [sourceFilter, setSourceFilter] = useState('')
-  const [employeeFilter, setEmployeeFilter] = useState('')
-  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(
-    recordToOpen?.id ?? null,
-  )
-  const [isLeadFormOpen, setIsLeadFormOpen] = useState(false)
-  const [editingLeadId, setEditingLeadId] = useState<string | null>(null)
-  const [followUpLeadId, setFollowUpLeadId] = useState<string | null>(null)
-  const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null)
-  const [confirmation, setConfirmation] = useState('')
-  const { countries } = getSystemSettings().configuration
-  const leadStatuses = getLeadStatuses()
-  const leadSources = getLeadSources()
+  const [localSearch, setLocalSearch] = useState(searchQuery)
+  const [sortBy, setSortBy] = useState<'createdAt' | 'followUpDate' | 'fullName'>('createdAt')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const filteredLeads = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    const filtered = leads.filter((lead) => {
-      const matchesSearch =
-        !query ||
-        lead.fullName.toLowerCase().includes(query) ||
-        lead.phone.toLowerCase().includes(query) ||
-        lead.id.toLowerCase().includes(query)
-      const matchesDestination =
-        !destinationFilter || lead.intendedDestination === destinationFilter
-      const matchesStatus = !statusFilter || lead.status === statusFilter
-      const matchesSource = !sourceFilter || lead.source === sourceFilter
-      const matchesEmployee =
-        !employeeFilter || lead.assignedEmployee === employeeFilter
+  const [selected, setSelected] = useState<LeadApiRecord | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
 
-      return (
-        matchesSearch &&
-        matchesDestination &&
-        matchesStatus &&
-        matchesSource &&
-        matchesEmployee
-      )
-    })
+  const [followUpNote, setFollowUpNote] = useState('')
+  const [followUpNextDate, setFollowUpNextDate] = useState('')
+  const [convertOpen, setConvertOpen] = useState(false)
+  const [convertDob, setConvertDob] = useState('')
 
-    return filtered.sort((first, second) =>
-      sortOrder === 'newest'
-        ? second.enquiryDate.localeCompare(first.enquiryDate)
-        : first.enquiryDate.localeCompare(second.enquiryDate),
-    )
-  }, [
-    destinationFilter,
-    employeeFilter,
-    leads,
-    searchQuery,
-    sortOrder,
-    sourceFilter,
-    statusFilter,
-  ])
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery)
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery)
+    setLocalSearch(searchQuery)
+  }
 
-  const selectedLead = leads.find((lead) => lead.id === selectedLeadId)
-  const followUpLead = leads.find((lead) => lead.id === followUpLeadId)
-  const convertingLead = leads.find((lead) => lead.id === convertingLeadId)
-  const overdueCount = leads.filter((lead) => isFollowUpOverdue(lead)).length
-  const employeeOptions = getEmployeeNames()
-
-  function persistLeads(updatedLeads: Lead[]) {
-    setLeads(updatedLeads)
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
     try {
-      window.localStorage.setItem(LEAD_STORAGE_KEY, JSON.stringify(updatedLeads))
-      dispatchDemoDataUpdated()
-      setStorageError(null)
-    } catch (error) {
-      setStorageError(
-        `Changes are active for this session, but browser storage could not save them: ${getErrorMessage(error)}`,
-      )
+      const res = await apiClient.listLeads({
+        page,
+        pageSize: 15,
+        search: localSearch.trim() || undefined,
+        status: statusFilter || undefined,
+        source: sourceFilter || undefined,
+        sortBy,
+        sortOrder,
+      })
+      setLeads(res.data)
+      setTotal(res.pagination.total)
+      setTotalPages(Math.max(1, res.pagination.totalPages))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
+    } finally {
+      setLoading(false)
     }
+  }, [page, localSearch, statusFilter, sourceFilter, sortBy, sortOrder])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
+
+  useEffect(() => {
+    if (!recordToOpen?.id) return
+    void apiClient
+      .getLead(recordToOpen.id)
+      .then((lead) => setSelected(lead))
+      .catch(() => undefined)
+  }, [recordToOpen?.id, recordToOpen?.token])
+
+  async function ensureEmployeesLoaded() {
+    if (!canAssign || employees.length > 0) return
+    setEmployees(await apiClient.listAssignableEmployees())
   }
 
-  function handleCreateLead(values: LeadFormValues) {
-    const lead: Lead = {
-      ...values,
-      id: createLeadId(leads),
-      enquiryDate: getLocalDate(),
-      status: 'New',
-      followUpDate: '',
-      contactHistory: [],
-    }
-    persistLeads([lead, ...leads])
-    setIsLeadFormOpen(false)
-    setConfirmation(`${lead.id} added successfully.`)
+  function openCreate() {
+    setEditingId(null)
+    setForm(EMPTY_FORM)
+    setShowForm(true)
+    void ensureEmployeesLoaded()
   }
 
-  function handleEditLead(values: LeadFormValues) {
-    if (!editingLeadId) return
-    const updatedLeads = leads.map((lead) =>
-      lead.id === editingLeadId
-        ? { ...lead, ...values }
-        : lead,
-    )
-    persistLeads(updatedLeads)
-    setEditingLeadId(null)
-    setIsLeadFormOpen(false)
-    setConfirmation(`${editingLeadId} updated successfully.`)
-  }
-
-  function handleDeleteLead(lead: Lead) {
-    if (
-      !window.confirm(
-        `Delete ${lead.fullName} (${lead.id})? This will not delete any converted student or student conversion history.`,
-      )
-    ) return
-    persistLeads(leads.filter((record) => record.id !== lead.id))
-    setSelectedLeadId(null)
-    setConfirmation(`${lead.id} was deleted.`)
-  }
-
-  function updateLead(leadId: string, update: (lead: Lead) => Lead) {
-    persistLeads(leads.map((lead) => (lead.id === leadId ? update(lead) : lead)))
-  }
-
-  function handleStatusChange(leadId: string, status: LeadStatus) {
-    const lead = leads.find((record) => record.id === leadId)
-    if (!lead || lead.status === 'Converted' || status === 'Converted') return
-
-    const now = new Date().toISOString()
-    updateLead(leadId, (current) => ({
-      ...current,
-      status,
-      followUpDate:
-        status === 'Not Interested' ? '' : current.followUpDate,
-      contactHistory: [
-        {
-          id: `${Date.now()}-status`,
-          employee: demoEmployee,
-          contactedAt: now,
-          note: `Status changed from ${current.status} to ${status}.`,
-          followUpDate: '',
-        },
-        ...current.contactHistory,
-      ],
-    }))
-    setConfirmation(`${leadId} status updated to ${status}.`)
-  }
-
-  function handleLogFollowUp(values: FollowUpFormValues) {
-    if (!followUpLead) return
-
-    const now = new Date().toISOString()
-    updateLead(followUpLead.id, (current) => ({
-      ...current,
-      status: values.followUpDate
-        ? 'Follow-up Required'
-        : current.status === 'Follow-up Required'
-          ? 'Contacted'
-          : current.status === 'New'
-            ? 'Contacted'
-            : current.status,
-      followUpDate: values.followUpDate,
-      contactHistory: [
-        {
-          id: `${Date.now()}-contact`,
-          employee: demoEmployee,
-          contactedAt: now,
-          note: values.note.trim(),
-          followUpDate: values.followUpDate,
-        },
-        ...current.contactHistory,
-      ],
-    }))
-    setFollowUpLeadId(null)
-    setConfirmation(`Contact history updated for ${followUpLead.fullName}.`)
-  }
-
-  function handleConvertStudent(values: StudentFormValues) {
-    if (!convertingLead || convertingLead.conversion) return
-
-    let studentRecords: Student[]
-    try {
-      studentRecords = getStudentRecords()
-    } catch (error) {
-      setStorageError(getErrorMessage(error))
-      return
-    }
-
-    const normalizedEmail = values.email.trim().toLowerCase()
-    const normalizedPhone = normalizePhone(values.phone)
-    const existingStudent = studentRecords.find((student) => {
-      const emailMatches =
-        normalizedEmail !== '' &&
-        student.email.trim().toLowerCase() === normalizedEmail
-      const studentPhone = normalizePhone(student.phone)
-      const phoneMatches =
-        normalizedPhone.length >= 8 && studentPhone === normalizedPhone
-      return emailMatches || phoneMatches
+  function openEdit(lead: LeadApiRecord) {
+    setEditingId(lead.id)
+    setForm({
+      fullName: lead.fullName,
+      phone: lead.phone,
+      email: lead.email,
+      city: lead.city,
+      intendedDestination: lead.intendedDestination,
+      intendedDegree: lead.intendedDegree,
+      preferredSubject: lead.preferredSubject,
+      currentEducation: lead.currentEducation,
+      academicScore: lead.academicScore,
+      englishProficiency: lead.englishProficiency ?? '',
+      source: lead.source,
+      status: lead.status,
+      assignedEmployeeId: lead.assignedEmployeeId ?? '',
+      followUpDate: lead.followUpDate ? lead.followUpDate.slice(0, 10) : '',
+      notes: lead.notes ?? '',
     })
-
-    let studentId: string
-    if (existingStudent) {
-      const shouldLink = window.confirm(
-        `A matching student record already exists (${existingStudent.id}). Link this lead to that record instead of creating a duplicate?`,
-      )
-      if (!shouldLink) return
-      studentId = existingStudent.id
-      try {
-        const updatedStudents = studentRecords.map((student) =>
-          student.id === existingStudent.id
-            ? {
-                ...student,
-                originatingLeadId:
-                  student.originatingLeadId ?? convertingLead.id,
-                activity: [
-                  {
-                    id: `${convertingLead.id}-linked-conversion`,
-                    actor: demoEmployee,
-                    description: `Linked to converted lead ${convertingLead.id}.`,
-                    occurredAt: new Date().toISOString(),
-                  },
-                  ...student.activity,
-                ],
-              }
-            : student,
-        )
-        window.localStorage.setItem(
-          STUDENT_STORAGE_KEY,
-          JSON.stringify(updatedStudents),
-        )
-        dispatchDemoDataUpdated()
-      } catch (error) {
-        setStorageError(
-          `The existing student could not be linked, so the lead was not converted: ${getErrorMessage(error)}`,
-        )
-        return
-      }
-    } else {
-      const student: Student = {
-        ...values,
-        originatingLeadId: convertingLead.id,
-        id: createStudentId(studentRecords),
-        registrationDate: getLocalDate(),
-        status: 'In progress',
-        applications: [],
-        activity: [
-          {
-            id: `${convertingLead.id}-lead-conversion`,
-            actor: demoEmployee,
-            description: `Converted from lead ${convertingLead.id}.`,
-            occurredAt: new Date().toISOString(),
-          },
-        ],
-      }
-      try {
-        window.localStorage.setItem(
-          STUDENT_STORAGE_KEY,
-          JSON.stringify([student, ...studentRecords]),
-        )
-        dispatchDemoDataUpdated()
-      } catch (error) {
-        setStorageError(
-          `The student record could not be saved, so the lead was not converted: ${getErrorMessage(error)}`,
-        )
-        return
-      }
-      studentId = student.id
-    }
-
-    const convertedAt = new Date().toISOString()
-    updateLead(convertingLead.id, (current) => ({
-      ...current,
-      status: 'Converted',
-      followUpDate: '',
-      conversion: {
-        studentId,
-        convertedAt,
-        convertedBy: demoEmployee,
-      },
-      contactHistory: [
-        {
-          id: `${convertingLead.id}-conversion`,
-          employee: demoEmployee,
-          contactedAt: convertedAt,
-          note: `Lead converted to student record ${studentId}.`,
-          followUpDate: '',
-        },
-        ...current.contactHistory,
-      ],
-    }))
-    setConvertingLeadId(null)
-    setConfirmation(
-      existingStudent
-        ? `${convertingLead.id} linked to existing student ${studentId}; no duplicate was created.`
-        : `${convertingLead.id} converted to student ${studentId}.`,
-    )
+    setShowForm(true)
+    void ensureEmployeesLoaded()
   }
 
-  const activeFilters = Boolean(
-    searchQuery ||
-      destinationFilter ||
-      statusFilter ||
-      sourceFilter ||
-      employeeFilter,
-  )
+  async function handleSave(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload: Record<string, unknown> = {
+        fullName: form.fullName,
+        phone: form.phone,
+        email: form.email,
+        city: form.city,
+        intendedDestination: form.intendedDestination,
+        intendedDegree: form.intendedDegree,
+        preferredSubject: form.preferredSubject,
+        currentEducation: form.currentEducation,
+        academicScore: form.academicScore,
+        source: form.source,
+        status: form.status,
+        englishProficiency: form.englishProficiency || undefined,
+        followUpDate: form.followUpDate || null,
+        notes: form.notes || undefined,
+        ...(canAssign ? { assignedEmployeeId: form.assignedEmployeeId || null } : {}),
+      }
+      const saved = editingId
+        ? await apiClient.updateLead(editingId, payload)
+        : await apiClient.createLead(payload)
+      setShowForm(false)
+      setSelected(saved)
+      setNotice('Changes saved.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save enquiry.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleAddFollowUp(event: FormEvent) {
+    event.preventDefault()
+    if (!selected || !followUpNote.trim()) return
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await apiClient.addLeadFollowUp(selected.id, {
+        note: followUpNote.trim(),
+        followUpDate: followUpNextDate || undefined,
+      })
+      setSelected(updated)
+      setFollowUpNote('')
+      setFollowUpNextDate('')
+      setNotice('Follow-up logged and task synced.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not log follow-up.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleConvert(event: FormEvent) {
+    event.preventDefault()
+    if (!selected || !convertDob) return
+    setSaving(true)
+    setError('')
+    try {
+      const result = await apiClient.convertLead(selected.id, {
+        dateOfBirth: convertDob,
+      })
+      setSelected(result.lead)
+      setConvertOpen(false)
+      setConvertDob('')
+      setNotice(`Converted to student ${result.student.reference}.`)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not convert enquiry.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
-    <div className="student-page leads-page">
-      <div className="student-demo-notice">
-        <span className="student-demo-dot" />
-        <span>
-          <strong>Frontend demo data</strong>
-          <span className="student-notice-divider">·</span>
-          Lead and dashboard counts use fictional records saved in this browser.
-        </span>
-      </div>
-
-      {storageError && (
-        <div className="student-storage-message" role="alert">
-          {storageError}
+    <div className="leads-page pel-module-shell">
+      <header className="leads-header">
+        <div>
+          <p className="pel-panel-eyebrow">ENQUIRY PIPELINE</p>
+          <h1>Leads &amp; Enquiries</h1>
+          <p>Track incoming enquiries, schedule follow-ups, and convert ready leads into students.</p>
         </div>
-      )}
-      {confirmation && (
-        <div className="student-confirmation" role="status">
-          {confirmation}
-          <button
-            aria-label="Dismiss confirmation"
-            onClick={() => setConfirmation('')}
-            type="button"
-          >
-            ×
+        <div className="leads-header-actions">
+          <button className="pel-secondary-action" onClick={() => void load()} type="button">
+            Refresh
           </button>
-        </div>
-      )}
-
-      {selectedLead ? (
-        <LeadProfile
-          lead={selectedLead}
-          onBack={() => setSelectedLeadId(null)}
-          onChangeStatus={(status) => handleStatusChange(selectedLead.id, status)}
-          onConvert={() => setConvertingLeadId(selectedLead.id)}
-          onLogFollowUp={() => setFollowUpLeadId(selectedLead.id)}
-          onEdit={() => {
-            setEditingLeadId(selectedLead.id)
-            setIsLeadFormOpen(true)
-          }}
-          onDelete={() => handleDeleteLead(selectedLead)}
-        />
-      ) : (
-        <>
-          <header className="student-page-heading">
-            <div>
-              <p className="student-eyebrow">PIPELINE &amp; ENQUIRIES</p>
-              <h1>Leads &amp; Enquiries</h1>
-              <p>Capture enquiries, keep follow-ups on track and convert prospects.</p>
-            </div>
-            <button
-              className="student-primary-button"
-              onClick={() => {
-                setConfirmation('')
-                setEditingLeadId(null)
-                setIsLeadFormOpen(true)
-              }}
-              type="button"
-            >
-              <span aria-hidden="true">+</span>
-              Add lead
+          {canManage && (
+            <button className="pel-primary-action" onClick={openCreate} type="button">
+              + New enquiry
             </button>
-          </header>
+          )}
+        </div>
+      </header>
 
-          <div className="student-summary-row lead-summary-row">
-            <div className="student-summary-card">
-              <span className="summary-label">Total leads</span>
-              <strong>{leads.length}</strong>
-              <span className="summary-caption">Fictional demo records</span>
-            </div>
-            <div className="student-summary-card">
-              <span className="summary-label">New leads</span>
-              <strong>{leads.filter((lead) => lead.status === 'New').length}</strong>
-              <span className="summary-caption">Awaiting first contact</span>
-            </div>
-            <div className="student-summary-card">
-              <span className="summary-label">Follow-ups required</span>
-              <strong>{leads.filter((lead) => lead.status === 'Follow-up Required').length}</strong>
-              <span className="summary-caption">Reminder needed</span>
-            </div>
-            <div className={`student-summary-card${overdueCount ? ' lead-overdue-summary' : ''}`}>
-              <span className="summary-label">Overdue follow-ups</span>
-              <strong>{overdueCount}</strong>
-              <span className="summary-caption">Past due and still open</span>
-            </div>
+      {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
+      {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
+
+      <section className="pel-filter-bar">
+        <input
+          aria-label="Search enquiries"
+          onChange={(e) => {
+            setPage(1)
+            setLocalSearch(e.target.value)
+          }}
+          placeholder="Search name, ref, email, phone..."
+          type="search"
+          value={localSearch}
+        />
+        <select
+          aria-label="Filter by status"
+          onChange={(e) => {
+            setPage(1)
+            setStatusFilter(e.target.value)
+          }}
+          value={statusFilter}
+        >
+          <option value="">All statuses</option>
+          {leadStatuses.map((status) => (
+            <option key={status} value={status}>{status}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by source"
+          onChange={(e) => {
+            setPage(1)
+            setSourceFilter(e.target.value)
+          }}
+          value={sourceFilter}
+        >
+          <option value="">All sources</option>
+          {leadSources.map((source) => (
+            <option key={source} value={source}>{source}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Sort enquiries"
+          onChange={(e) => {
+            const [col, dir] = e.target.value.split(':') as [
+              'createdAt' | 'followUpDate' | 'fullName',
+              'asc' | 'desc',
+            ]
+            setSortBy(col)
+            setSortOrder(dir)
+          }}
+          value={`${sortBy}:${sortOrder}`}
+        >
+          <option value="createdAt:desc">Newest first</option>
+          <option value="createdAt:asc">Oldest first</option>
+          <option value="followUpDate:asc">Follow-up soonest</option>
+          <option value="fullName:asc">Name A–Z</option>
+        </select>
+      </section>
+
+      <section className="pel-table-card">
+        {loading ? (
+          <div className="pel-empty-state"><strong>Loading enquiries…</strong></div>
+        ) : leads.length === 0 ? (
+          <div className="pel-empty-state">
+            <strong>Nothing here yet.</strong>
+            <p>Add an enquiry or adjust your filters to see matching records.</p>
           </div>
-
-          <section aria-label="Lead records" className="student-list-panel">
-            <div className="student-list-heading">
+        ) : (
+          <>
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Name</th>
+                    <th>Destination</th>
+                    <th>Source</th>
+                    <th>Follow-up</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leads.map((lead) => (
+                    <tr key={lead.id}>
+                      <td><code>{lead.reference}</code></td>
+                      <td>
+                        <strong>{lead.fullName}</strong>
+                        <small>{lead.email}</small>
+                      </td>
+                      <td>
+                        {lead.intendedDestination}
+                        <small>{lead.intendedDegree} · {lead.preferredSubject}</small>
+                      </td>
+                      <td>{lead.source}</td>
+                      <td>{lead.followUpDate ? formatDate(lead.followUpDate) : '—'}</td>
+                      <td>
+                        <span className={`pel-status-badge status-${lead.status.toLowerCase().replace(/\s+/g, '-')}`}>
+                          {lead.status}
+                        </span>
+                      </td>
+                      <td>
+                        <button className="pel-link-btn" onClick={() => setSelected(lead)} type="button">
+                          View
+                        </button>
+                        {canManage && !lead.convertedStudentId && (
+                          <button className="pel-link-btn" onClick={() => openEdit(lead)} type="button">
+                            Edit
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <footer className="pel-pagination">
+              <span>{total} {total === 1 ? 'enquiry' : 'enquiries'}</span>
               <div>
-                <h2>Lead pipeline</h2>
-                <p>
-                  {filteredLeads.length === leads.length
-                    ? `${leads.length} lead records`
-                    : `${filteredLeads.length} of ${leads.length} lead records`}
-                </p>
+                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">Previous</button>
+                <span>Page {page} of {totalPages}</span>
+                <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} type="button">Next</button>
               </div>
-              <span className="student-list-caption">
-                {overdueCount
-                  ? `${overdueCount} overdue follow-up${overdueCount === 1 ? '' : 's'}`
-                  : 'Select a lead to view history and actions'}
-              </span>
+            </footer>
+          </>
+        )}
+      </section>
+
+      {selected && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={selected.fullName}>
+          <div className="pel-modal-panel pel-modal-lg">
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">{selected.reference}</p>
+                <h2>{selected.fullName}</h2>
+                <p>{selected.email} · {selected.phone} · {selected.city}</p>
+              </div>
+              <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
+            </div>
+            <div className="pel-detail-grid">
+              <div><span>Status</span><strong>{selected.status}</strong></div>
+              <div><span>Source</span><strong>{selected.source}</strong></div>
+              <div><span>Destination</span><strong>{selected.intendedDestination}</strong></div>
+              <div><span>Degree</span><strong>{selected.intendedDegree}</strong></div>
+              <div><span>Subject</span><strong>{selected.preferredSubject}</strong></div>
+              <div><span>Education</span><strong>{selected.currentEducation} ({selected.academicScore})</strong></div>
+              <div><span>Follow-up date</span><strong>{selected.followUpDate ? formatDate(selected.followUpDate) : 'Not scheduled'}</strong></div>
+              <div>
+                <span>Assigned employee</span>
+                <strong>
+                  {selected.assignedEmployee
+                    ? `${selected.assignedEmployee.firstName} ${selected.assignedEmployee.lastName}`
+                    : 'Unassigned'}
+                </strong>
+              </div>
+              <div>
+                <span>Student conversion</span>
+                <strong>
+                  {selected.convertedStudent
+                    ? `Converted (${selected.convertedStudent.reference})`
+                    : 'Not converted'}
+                </strong>
+              </div>
             </div>
 
-            <div className="student-filter-row lead-filter-row">
-              <label>
-                <span>Destination</span>
-                <select
-                  aria-label="Filter leads by destination"
-                  onChange={(event) => setDestinationFilter(event.target.value)}
-                  value={destinationFilter}
-                >
-                  <option value="">All destinations</option>
-                  {[...new Set([...countries, ...leads.map((lead) => lead.intendedDestination)])]
-                    .sort()
-                    .map((destination) => <option key={destination}>{destination}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Status</span>
-                <select
-                  aria-label="Filter leads by status"
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                  value={statusFilter}
-                >
-                  <option value="">All statuses</option>
-                  {leadStatuses.map((status) => <option key={status}>{status}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Lead source</span>
-                <select
-                  aria-label="Filter leads by source"
-                  onChange={(event) => setSourceFilter(event.target.value)}
-                  value={sourceFilter}
-                >
-                  <option value="">All sources</option>
-                  {leadSources.map((source) => <option key={source}>{source}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Assigned employee</span>
-                <select
-                  aria-label="Filter leads by assigned employee"
-                  onChange={(event) => setEmployeeFilter(event.target.value)}
-                  value={employeeFilter}
-                >
-                  <option value="">All employees</option>
-                  {employeeOptions.map((employee) => <option key={employee}>{employee}</option>)}
-                </select>
-              </label>
-              <label className="student-sort-filter">
-                <span>Sort by enquiry date</span>
-                <select
-                  aria-label="Sort leads by enquiry date"
-                  onChange={(event) => {
-                    if (event.target.value === 'newest' || event.target.value === 'oldest') {
-                      setSortOrder(event.target.value)
-                    }
-                  }}
-                  value={sortOrder}
-                >
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                </select>
-              </label>
-              {activeFilters && (
-                <button
-                  className="student-clear-filters"
-                  onClick={() => {
-                    setDestinationFilter('')
-                    setStatusFilter('')
-                    setSourceFilter('')
-                    setEmployeeFilter('')
-                    onSearchQueryChange('')
-                  }}
-                  type="button"
-                >
-                  Clear filters
+            {selected.notes && <p className="pel-note-box">{selected.notes}</p>}
+
+            <div className="pel-modal-actions">
+              {canManage && !selected.convertedStudentId && (
+                <button className="pel-secondary-action" onClick={() => openEdit(selected)} type="button">
+                  Edit enquiry
+                </button>
+              )}
+              {canConvert && !selected.convertedStudentId && (
+                <button className="pel-primary-action" onClick={() => setConvertOpen(true)} type="button">
+                  Convert to student
                 </button>
               )}
             </div>
 
-            <LeadTable
-              leads={filteredLeads}
-              onChangeStatus={handleStatusChange}
-              onSelectLead={setSelectedLeadId}
-            />
-            <div className="student-table-footnote">
-              Demo leads <span>·</span> Dates are shown in local time
+            {canManage && !selected.convertedStudentId && (
+              <form className="pel-inline-form" onSubmit={handleAddFollowUp}>
+                <h3>Log follow-up</h3>
+                <textarea
+                  onChange={(e) => setFollowUpNote(e.target.value)}
+                  placeholder="Call notes, next steps..."
+                  required
+                  rows={2}
+                  value={followUpNote}
+                />
+                <div className="pel-inline-row">
+                  <label>
+                    Next follow-up date
+                    <input
+                      onChange={(e) => setFollowUpNextDate(e.target.value)}
+                      type="date"
+                      value={followUpNextDate}
+                    />
+                  </label>
+                  <button className="pel-primary-action" disabled={saving} type="submit">
+                    Log &amp; sync task
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="pel-history-list">
+              <h3>Contact history</h3>
+              {selected.contactHistory.length === 0 ? (
+                <p className="pel-muted-note">No follow-ups logged yet.</p>
+              ) : (
+                <ul>
+                  {selected.contactHistory.map((item) => (
+                    <li key={item.id}>
+                      <strong>{item.author ? `${item.author.firstName} ${item.author.lastName}` : 'System'}</strong>
+                      <p>{item.note}</p>
+                      <small>
+                        {formatDateTime(item.contactedAt)}
+                        {item.followUpDate ? ` · Next: ${formatDate(item.followUpDate)}` : ''}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          </section>
-        </>
+          </div>
+        </div>
       )}
 
-      {isLeadFormOpen && (
-        <LeadForm
-          initialValues={
-            editingLeadId
-              ? (() => {
-                  const lead = leads.find((record) => record.id === editingLeadId)
-                  if (!lead) return undefined
-                  return {
-                    fullName: lead.fullName,
-                    phone: lead.phone,
-                    email: lead.email,
-                    city: lead.city,
-                    intendedDestination: lead.intendedDestination,
-                    intendedDegree: lead.intendedDegree,
-                    preferredSubject: lead.preferredSubject,
-                    currentEducation: lead.currentEducation,
-                    academicScore: lead.academicScore,
-                    englishProficiency: lead.englishProficiency,
-                    source: lead.source,
-                    assignedEmployee: lead.assignedEmployee,
-                    notes: lead.notes,
-                  }
-                })()
-              : undefined
-          }
-          isEditing={editingLeadId !== null}
-          onCancel={() => {
-            setEditingLeadId(null)
-            setIsLeadFormOpen(false)
-          }}
-          onSave={editingLeadId ? handleEditLead : handleCreateLead}
-        />
-      )}
-      {followUpLead && (
-        <FollowUpForm
-          leadName={followUpLead.fullName}
-          onCancel={() => setFollowUpLeadId(null)}
-          onSave={handleLogFollowUp}
-        />
-      )}
-      {convertingLead && (
-        <StudentRegistrationForm
-          initialValues={toStudentFormValues(convertingLead)}
-          onCancel={() => setConvertingLeadId(null)}
-          onSave={handleConvertStudent}
-        />
+      {convertOpen && selected && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Convert enquiry to student">
+          <form className="pel-modal-panel" onSubmit={handleConvert}>
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">ONE-TIME CONVERSION</p>
+                <h2>Convert {selected.fullName}</h2>
+                <p>This creates a permanent student record linked to {selected.reference}.</p>
+              </div>
+              <button className="pel-icon-button" onClick={() => setConvertOpen(false)} type="button">×</button>
+            </div>
+            <label className="pel-field">
+              <span>Date of birth *</span>
+              <input
+                onChange={(e) => setConvertDob(e.target.value)}
+                required
+                type="date"
+                value={convertDob}
+              />
+            </label>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setConvertOpen(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">
+                {saving ? 'Converting…' : 'Confirm conversion'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
-      <footer className="student-page-footer">
-        <span>Pak Euro Links Management System</span>
-        <span>Internal use only <span>·</span> Demo environment</span>
-      </footer>
+      {showForm && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit enquiry' : 'New enquiry'}>
+          <form className="pel-modal-panel pel-modal-lg" onSubmit={handleSave}>
+            <div className="pel-modal-header">
+              <h2>{editingId ? 'Edit enquiry' : 'New enquiry'}</h2>
+              <button className="pel-icon-button" onClick={() => setShowForm(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field"><span>Full name *</span><input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></label>
+              <label className="pel-field"><span>Email *</span><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+              <label className="pel-field"><span>Phone *</span><input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+              <label className="pel-field"><span>City *</span><input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
+              <label className="pel-field">
+                <span>Destination *</span>
+                <input
+                  list="pel-lead-countries"
+                  required
+                  value={form.intendedDestination}
+                  onChange={(e) => setForm({ ...form, intendedDestination: e.target.value })}
+                />
+                <datalist id="pel-lead-countries">
+                  {countryOptions.map((c) => <option key={c} value={c} />)}
+                </datalist>
+              </label>
+              <label className="pel-field">
+                <span>Degree *</span>
+                <input
+                  list="pel-lead-degrees"
+                  required
+                  value={form.intendedDegree}
+                  onChange={(e) => setForm({ ...form, intendedDegree: e.target.value })}
+                />
+                <datalist id="pel-lead-degrees">
+                  {degreeOptions.map((d) => <option key={d} value={d} />)}
+                </datalist>
+              </label>
+              <label className="pel-field"><span>Subject *</span><input required value={form.preferredSubject} onChange={(e) => setForm({ ...form, preferredSubject: e.target.value })} /></label>
+              <label className="pel-field"><span>Current education *</span><input required value={form.currentEducation} onChange={(e) => setForm({ ...form, currentEducation: e.target.value })} /></label>
+              <label className="pel-field"><span>Academic score *</span><input required value={form.academicScore} onChange={(e) => setForm({ ...form, academicScore: e.target.value })} /></label>
+              <label className="pel-field"><span>English proficiency</span><input value={form.englishProficiency} onChange={(e) => setForm({ ...form, englishProficiency: e.target.value })} placeholder="e.g. IELTS 6.5" /></label>
+              <label className="pel-field">
+                <span>Source *</span>
+                <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>
+                  {form.source && !leadSources.includes(form.source) && (
+                    <option value={form.source}>{form.source}</option>
+                  )}
+                  {leadSources.map((source) => <option key={source} value={source}>{source}</option>)}
+                </select>
+              </label>
+              <label className="pel-field">
+                <span>Status *</span>
+                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  {form.status && !leadStatuses.includes(form.status) && (
+                    <option value={form.status}>{form.status}</option>
+                  )}
+                  {leadStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                </select>
+              </label>
+              <label className="pel-field"><span>Follow-up date</span><input type="date" value={form.followUpDate} onChange={(e) => setForm({ ...form, followUpDate: e.target.value })} /></label>
+              {canAssign && (
+                <label className="pel-field">
+                  <span>Assigned employee</span>
+                  <select value={form.assignedEmployeeId} onChange={(e) => setForm({ ...form, assignedEmployeeId: e.target.value })}>
+                    <option value="">Unassigned</option>
+                    {employees.filter((e) => e.status === 'ACTIVE').map((emp) => (
+                      <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="pel-field pel-field-full"><span>Notes</span><textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowForm(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">
+                {saving ? 'Saving…' : 'Save enquiry'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
-
-export default LeadsEnquiries

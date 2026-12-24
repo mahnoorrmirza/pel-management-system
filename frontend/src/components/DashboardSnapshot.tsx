@@ -34,13 +34,10 @@ function DashboardSnapshot({ onNavigate, summary }: DashboardSnapshotProps) {
     <section aria-labelledby="snapshot-title" className="pel-chart-card">
       <header className="pel-panel-header">
         <div>
-          <p className="pel-panel-eyebrow">LIVE ORGANIZATION SNAPSHOT</p>
+          <p className="pel-panel-eyebrow">ORGANIZATION SNAPSHOT</p>
           <h2 id="snapshot-title">Portfolio pulse</h2>
-          <p>Current connected records across the core workflow.</p>
+          <p>Current records across the core workflow.</p>
         </div>
-        <span className="pel-live-badge">
-          <i /> API connected
-        </span>
       </header>
       <div className="pel-chart-layout">
         <div aria-label="Organization metric chart" className="pel-bar-chart">

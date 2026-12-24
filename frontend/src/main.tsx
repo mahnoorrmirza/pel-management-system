@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider } from './auth/AuthProvider'
+import { WorkspaceSettingsProvider } from './settings/WorkspaceSettingsContext'
 import './index.css'
 import App from './App.tsx'
 import './styles/design-tokens.css'
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <AuthProvider>
-        <App />
+        <WorkspaceSettingsProvider>
+          <App />
+        </WorkspaceSettingsProvider>
       </AuthProvider>
     </ThemeProvider>
   </StrictMode>,

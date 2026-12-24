@@ -1,16 +1,40 @@
 import { useState, type FormEvent } from 'react'
+import type { CustomFieldApiRecord, EmployeeApiRecord } from '../../api/apiClient'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { educationLevels, studentStatuses } from './studentOptions'
-import { getSystemSettings } from '../settings/systemSettingsData'
 import type { StudentFormValues } from './types'
 
 type StudentRegistrationFormProps = {
   onCancel: () => void
   onSave: (values: StudentFormValues) => void | Promise<void>
   initialValues?: StudentFormValues
+  employees?: EmployeeApiRecord[]
+  canAssign?: boolean
   isEditing?: boolean
   isSaving?: boolean
   error?: string | null
 }
+
+const DEFAULT_COUNTRIES = [
+  'United Kingdom',
+  'Canada',
+  'Australia',
+  'United States',
+  'Germany',
+  'Ireland',
+  'New Zealand',
+  'Italy',
+  'France',
+  'Sweden',
+]
+
+const DEFAULT_DEGREE_LEVELS = [
+  'Foundation',
+  'Diploma',
+  'Bachelor’s',
+  'Master’s',
+  'PhD',
+]
 
 const emptyValues: StudentFormValues = {
   fullName: '',
@@ -24,20 +48,156 @@ const emptyValues: StudentFormValues = {
   intendedDestination: '',
   intendedDegree: '',
   preferredSubject: '',
+  assignedEmployeeId: null,
   assignedEmployee: '',
   notes: '',
+  customFields: {},
 }
 
 function StudentRegistrationForm({
   onCancel,
   onSave,
   initialValues = emptyValues,
+  employees = [],
+  canAssign = false,
   isEditing = false,
   isSaving = false,
   error = null,
 }: StudentRegistrationFormProps) {
-  const [values, setValues] = useState(initialValues)
-  const { countries, degreeLevels } = getSystemSettings().configuration
+  const { getActiveOptions, getActiveStudentFields } = useWorkspaceSettings()
+  const [values, setValues] = useState<StudentFormValues>({
+    ...emptyValues,
+    ...initialValues,
+    customFields: { ...(initialValues.customFields ?? {}) },
+  })
+
+  const configuredCountries = getActiveOptions('COUNTRIES')
+  const countries = configuredCountries.length > 0 ? configuredCountries : DEFAULT_COUNTRIES
+  const configuredDegrees = getActiveOptions('DEGREE_LEVELS')
+  const degreeLevels = configuredDegrees.length > 0 ? configuredDegrees : DEFAULT_DEGREE_LEVELS
+  const customFieldDefs = getActiveStudentFields()
+  const activeEmployees = employees.filter((e) => e.status === 'ACTIVE')
+
+  function setCustomFieldValue(key: string, nextValue: unknown) {
+    setValues((prev) => ({
+      ...prev,
+      customFields: {
+        ...prev.customFields,
+        [key]: nextValue,
+      },
+    }))
+  }
+
+  function renderCustomField(field: CustomFieldApiRecord) {
+    const rawValue = values.customFields[field.key]
+    if (field.fieldType === 'TEXTAREA') {
+      return (
+        <label className="form-field form-field-wide" key={field.key}>
+          <span>{field.label} {field.required && <b>*</b>}</span>
+          <textarea
+            onChange={(e) => setCustomFieldValue(field.key, e.target.value)}
+            required={field.required}
+            rows={2}
+            value={typeof rawValue === 'string' ? rawValue : ''}
+          />
+        </label>
+      )
+    }
+    if (field.fieldType === 'CHECKBOX') {
+      return (
+        <label className="form-field" key={field.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <input
+            checked={Boolean(rawValue)}
+            onChange={(e) => setCustomFieldValue(field.key, e.target.checked)}
+            required={field.required}
+            type="checkbox"
+          />
+          <span>{field.label} {field.required && <b>*</b>}</span>
+        </label>
+      )
+    }
+    if (field.fieldType === 'SELECT') {
+      return (
+        <label className="form-field" key={field.key}>
+          <span>{field.label} {field.required && <b>*</b>}</span>
+          <select
+            onChange={(e) => setCustomFieldValue(field.key, e.target.value)}
+            required={field.required}
+            value={typeof rawValue === 'string' ? rawValue : ''}
+          >
+            <option value="">Select {field.label.toLowerCase()}…</option>
+            {(field.options ?? []).map((opt) => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+    if (field.fieldType === 'MULTI_SELECT') {
+      const selectedValues = Array.isArray(rawValue)
+        ? rawValue.map((item) => String(item))
+        : []
+      return (
+        <div className="form-field form-field-wide" key={field.key}>
+          <span>{field.label} {field.required && <b>*</b>}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
+            {(field.options ?? []).map((opt) => {
+              const checked = selectedValues.includes(opt)
+              return (
+                <label key={opt} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 400 }}>
+                  <input
+                    checked={checked}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...selectedValues, opt]
+                        : selectedValues.filter((v) => v !== opt)
+                      setCustomFieldValue(field.key, next)
+                    }}
+                    type="checkbox"
+                  />
+                  <span>{opt}</span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    const inputType =
+      field.fieldType === 'NUMBER'
+        ? 'number'
+        : field.fieldType === 'DATE'
+          ? 'date'
+          : field.fieldType === 'EMAIL'
+            ? 'email'
+            : field.fieldType === 'PHONE'
+              ? 'tel'
+              : field.fieldType === 'URL'
+                ? 'url'
+                : 'text'
+
+    return (
+      <label className="form-field" key={field.key}>
+        <span>{field.label} {field.required && <b>*</b>}</span>
+        <input
+          onChange={(e) =>
+            setCustomFieldValue(
+              field.key,
+              field.fieldType === 'NUMBER'
+                ? e.target.value === ''
+                  ? ''
+                  : Number(e.target.value)
+                : e.target.value,
+            )
+          }
+          required={field.required}
+          type={inputType}
+          value={rawValue === undefined || rawValue === null ? '' : String(rawValue)}
+        />
+      </label>
+    )
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,7 +249,7 @@ function StudentRegistrationForm({
                   autoComplete="name"
                   name="fullName"
                   onChange={(event) => setValues({ ...values, fullName: event.target.value })}
-                  placeholder="e.g. Hira Ahmed"
+                  placeholder="Full name"
                   required
                   value={values.fullName}
                 />
@@ -154,7 +314,7 @@ function StudentRegistrationForm({
                   value={values.educationLevel}
                 >
                   <option disabled value="">Select education level</option>
-                  {educationLevels.map((level) => <option key={level}>{level}</option>)}
+                  {educationLevels.map((level) => <option key={level} value={level}>{level}</option>)}
                 </select>
               </label>
               <label className="form-field">
@@ -192,7 +352,10 @@ function StudentRegistrationForm({
                   value={values.intendedDestination}
                 >
                   <option disabled value="">Select destination</option>
-                  {countries.map((destination) => <option key={destination}>{destination}</option>)}
+                  {values.intendedDestination && !countries.includes(values.intendedDestination) && (
+                    <option value={values.intendedDestination}>{values.intendedDestination}</option>
+                  )}
+                  {countries.map((destination) => <option key={destination} value={destination}>{destination}</option>)}
                 </select>
               </label>
               <label className="form-field">
@@ -204,7 +367,10 @@ function StudentRegistrationForm({
                   value={values.intendedDegree}
                 >
                   <option disabled value="">Select degree</option>
-                  {degreeLevels.map((level) => <option key={level}>{level}</option>)}
+                  {values.intendedDegree && !degreeLevels.includes(values.intendedDegree) && (
+                    <option value={values.intendedDegree}>{values.intendedDegree}</option>
+                  )}
+                  {degreeLevels.map((level) => <option key={level} value={level}>{level}</option>)}
                 </select>
               </label>
               <label className="form-field">
@@ -219,13 +385,35 @@ function StudentRegistrationForm({
               </label>
               <label className="form-field">
                 <span>Assigned employee</span>
-                <input
-                  aria-readonly="true"
-                  name="assignedEmployee"
-                  readOnly
-                  value={values.assignedEmployee || 'Unassigned'}
-                />
-                <small>Assignment is not available in this form. Existing assignments are left unchanged.</small>
+                {canAssign && activeEmployees.length > 0 ? (
+                  <select
+                    name="assignedEmployeeId"
+                    onChange={(event) => {
+                      const id = event.target.value || null
+                      const emp = activeEmployees.find((e) => e.id === id)
+                      setValues({
+                        ...values,
+                        assignedEmployeeId: id,
+                        assignedEmployee: emp ? `${emp.firstName} ${emp.lastName}` : '',
+                      })
+                    }}
+                    value={values.assignedEmployeeId ?? ''}
+                  >
+                    <option value="">Unassigned</option>
+                    {activeEmployees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.firstName} {emp.lastName}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    aria-readonly="true"
+                    name="assignedEmployee"
+                    readOnly
+                    value={values.assignedEmployee || 'Unassigned'}
+                  />
+                )}
               </label>
               {isEditing && (
                 <label className="form-field">
@@ -241,12 +429,21 @@ function StudentRegistrationForm({
                     required
                     value={values.status ?? 'New enquiry'}
                   >
-                    {studentStatuses.map((status) => <option key={status}>{status}</option>)}
+                    {studentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                 </label>
               )}
             </div>
           </fieldset>
+
+          {customFieldDefs.length > 0 && (
+            <fieldset>
+              <legend>Custom fields</legend>
+              <div className="student-form-grid">
+                {customFieldDefs.map(renderCustomField)}
+              </div>
+            </fieldset>
+          )}
 
           <fieldset>
             <legend>Additional notes</legend>

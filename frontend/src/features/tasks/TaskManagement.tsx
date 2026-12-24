@@ -1,1118 +1,781 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
-  APPLICATION_STORAGE_KEY,
-  isApplicationRecord,
-  sampleApplications,
-} from '../applications/applicationData'
-import type { ApplicationRecord } from '../applications/types'
-import {
-  isLeadRecord,
-  LEAD_STORAGE_KEY,
-  sampleLeads,
-} from '../leads/leadData'
-import type { Lead } from '../leads/types'
-import {
-  isStudentRecord,
-  sampleStudents,
-  STUDENT_STORAGE_KEY,
-} from '../students/studentData'
-import type { Student } from '../students/types'
-import FollowUpForm from './FollowUpForm'
-import FollowUpTable from './FollowUpTable'
-import TaskDetails from './TaskDetails'
-import TaskForm from './TaskForm'
-import TaskTable from './TaskTable'
-import {
-  createFollowUpId,
-  createTaskId,
-  currentDemoEmployee,
-  getLocalDateTime,
-  getTaskDateTime,
-  isFollowUpReminder,
-  isTaskOverdue,
-  isTaskStore,
-  isTaskUpcoming,
-  TASK_STORAGE_KEY,
-  sampleTaskStore,
-  getTaskCategories,
-  taskPriorities,
-  taskStatuses,
-} from './taskData'
-import { getEmployeeNames } from '../employees/employeeData'
-import { dispatchDemoDataUpdated } from '../settings/systemSettingsData'
-import type {
-  FollowUpFormValues,
-  FollowUpRecord,
-  TaskFormValues,
-  TaskRecord,
-  TaskStatus,
-  TaskStore,
-} from './types'
+  apiClient,
+  type ApplicationApiRecord,
+  type EmployeeApiRecord,
+  type LeadApiRecord,
+  type StudentApiRecord,
+  type TaskApiRecord,
+} from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Tasks.css'
 
 type TaskManagementProps = {
-  searchQuery: string
-  onSearchQueryChange: (value: string) => void
-  recordToOpen?: { id: string; token: number } | null
+  searchQuery?: string
+  onSearchQueryChange?: (value: string) => void
+  recordToOpen?: { page: string; id: string; token: number } | null
 }
 
-type RelatedLoadResult = {
-  students: Student[]
-  leads: Lead[]
-  applications: ApplicationRecord[]
-  errors: string[]
-}
-
-type ActiveTab = 'tasks' | 'followups'
-type QuickFilter = 'all' | 'mine' | 'today' | 'upcoming' | 'overdue' | 'completed'
-
-type ReminderItem = {
+type FollowUpRecord = {
   id: string
-  title: string
-  dueAt: string
-  isOverdue: boolean
-  taskId: string
-  kind: 'task' | 'follow-up'
+  taskId: string | null
+  studentId: string | null
+  leadId: string | null
+  interactionType: string
+  notes: string
+  occurredAt: string
+  nextFollowUpAt: string | null
+  nextFollowUpCompleted: boolean
+  author: { id: string; firstName: string; lastName: string } | null
+  student: { id: string; reference: string; fullName: string } | null
+  lead: { id: string; reference: string; fullName: string } | null
+  task: { id: string; title: string; status: string } | null
 }
 
-const blankFollowUpPrefill = {
-  taskId: '',
-  studentId: '',
-  leadId: '',
-}
+const VIEWS = [
+  { key: 'open', label: 'Open' },
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'today', label: 'Today' },
+  { key: 'upcoming', label: 'Upcoming' },
+  { key: 'completed', label: 'Completed' },
+  { key: 'mine', label: 'My tasks' },
+  { key: 'team', label: 'Team tasks' },
+  { key: 'followups', label: 'Follow-ups' },
+] as const
 
-function readRecords<T>(
-  storageKey: string,
-  fallback: T[],
-  isRecord: (value: unknown) => value is T,
-  label: string,
-) {
-  try {
-    const stored = window.localStorage.getItem(storageKey)
-    if (stored === null) return { records: fallback, error: null }
+const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const
+const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const
+const INTERACTION_TYPES = ['CALL', 'MESSAGE', 'MEETING', 'OTHER'] as const
+const DEFAULT_CATEGORIES = [
+  'Lead Follow-up',
+  'Student Follow-up',
+  'Documents',
+  'Application',
+  'Visa',
+  'General',
+]
 
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isRecord)) {
-      return {
-        records: fallback,
-        error: `Saved ${label} are invalid. Included fictional sample records are shown instead.`,
-      }
-    }
-    return { records: parsed, error: null }
-  } catch (error) {
-    const reason =
-      error instanceof SyntaxError
-        ? `Saved ${label} contain invalid JSON.`
-        : `Browser storage could not read ${label}.`
-    return {
-      records: fallback,
-      error: `${reason} Included fictional sample records are shown instead.`,
-    }
-  }
-}
-
-function loadRelatedRecords(): RelatedLoadResult {
-  const students = readRecords(
-    STUDENT_STORAGE_KEY,
-    sampleStudents,
-    isStudentRecord,
-    'student records',
-  )
-  const leads = readRecords(LEAD_STORAGE_KEY, sampleLeads, isLeadRecord, 'lead records')
-  const applications = readRecords(
-    APPLICATION_STORAGE_KEY,
-    sampleApplications,
-    isApplicationRecord,
-    'application records',
-  )
+function emptyTaskForm() {
   return {
-    students: students.records,
-    leads: leads.records,
-    applications: applications.records,
-    errors: [students.error, leads.error, applications.error].filter(
-      (error): error is string => Boolean(error),
-    ),
+    title: '',
+    category: 'General',
+    priority: 'MEDIUM' as TaskApiRecord['priority'],
+    status: 'PENDING' as TaskApiRecord['status'],
+    dueAt: new Date().toISOString().slice(0, 10),
+    assignedEmployeeId: '',
+    studentId: '',
+    leadId: '',
+    applicationId: '',
+    description: '',
+    notes: '',
   }
 }
 
-function loadTaskStore(): { store: TaskStore; error: string | null } {
-  try {
-    const saved = window.localStorage.getItem(TASK_STORAGE_KEY)
-    if (saved === null) {
-      window.localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(sampleTaskStore))
-      return { store: sampleTaskStore, error: null }
-    }
-
-    const parsed: unknown = JSON.parse(saved)
-    if (!isTaskStore(parsed)) {
-      return {
-        store: sampleTaskStore,
-        error: 'Saved task data is invalid. Included fictional task and follow-up records are shown instead.',
-      }
-    }
-    return { store: parsed, error: null }
-  } catch (error) {
-    const reason =
-      error instanceof SyntaxError
-        ? 'Saved task data contains invalid JSON.'
-        : 'Browser storage could not load task data.'
-    return {
-      store: sampleTaskStore,
-      error: `${reason} Included fictional records are shown instead.`,
-    }
-  }
-}
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown browser storage error.'
-}
-
-function isActive(task: TaskRecord) {
-  return task.status !== 'Completed' && task.status !== 'Cancelled'
-}
-
-function TaskManagement({
-  searchQuery,
-  onSearchQueryChange,
+export default function TaskManagement({
+  searchQuery = '',
   recordToOpen,
 }: TaskManagementProps) {
-  const [loadedStore] = useState(loadTaskStore)
-  const [related] = useState(loadRelatedRecords)
-  const [now, setNow] = useState(() => new Date())
-  const [store, setStore] = useState(loadedStore.store)
-  const [storageError, setStorageError] = useState(
-    [loadedStore.error, ...related.errors].filter(Boolean).join(' ') || null,
-  )
-  const [activeTab, setActiveTab] = useState<ActiveTab>('tasks')
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all')
-  const [employeeFilter, setEmployeeFilter] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('')
+  const { state } = useAuth()
+  const { getActiveOptions, formatDate, formatDateTime } = useWorkspaceSettings()
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canManage = isAdmin || perms.includes('tasks.manage')
+
+  const configuredCategories = getActiveOptions('TASK_CATEGORIES')
+  const categories = configuredCategories.length > 0 ? configuredCategories : DEFAULT_CATEGORIES
+
+  const [view, setView] = useState<string>('open')
   const [priorityFilter, setPriorityFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [studentFilter, setStudentFilter] = useState('')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [followUpEmployeeFilter, setFollowUpEmployeeFilter] = useState('')
-  const [followUpStudentFilter, setFollowUpStudentFilter] = useState('')
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
-    recordToOpen?.id ?? null,
-  )
-  const [isTaskFormOpen, setIsTaskFormOpen] = useState(false)
+  const [localSearch, setLocalSearch] = useState(searchQuery)
+  const [tasks, setTasks] = useState<TaskApiRecord[]>([])
+  const [followUps, setFollowUps] = useState<FollowUpRecord[]>([])
+  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [students, setStudents] = useState<StudentApiRecord[]>([])
+  const [leads, setLeads] = useState<LeadApiRecord[]>([])
+  const [applications, setApplications] = useState<ApplicationApiRecord[]>([])
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const [selected, setSelected] = useState<TaskApiRecord | null>(null)
+  const [showForm, setShowForm] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
-  const [isFollowUpFormOpen, setIsFollowUpFormOpen] = useState(false)
-  const [followUpPrefill, setFollowUpPrefill] = useState(blankFollowUpPrefill)
-  const [confirmation, setConfirmation] = useState('')
-  const taskCategories = getTaskCategories()
-  const employeeFilterOptions = [
-    ...new Set([
-      ...getEmployeeNames(),
-      ...store.tasks.map((task) => task.assignedEmployee),
-      ...store.followUps.map((followUp) => followUp.employee),
-    ]),
-  ].sort((first, second) => first.localeCompare(second))
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState(emptyTaskForm())
 
-  const studentsById = useMemo(
-    () => new Map(related.students.map((student) => [student.id, student])),
-    [related.students],
-  )
-  const leadsById = useMemo(
-    () => new Map(related.leads.map((lead) => [lead.id, lead])),
-    [related.leads],
-  )
-  const applicationsById = useMemo(
-    () => new Map(related.applications.map((application) => [application.id, application])),
-    [related.applications],
-  )
+  const [showFollowUpForm, setShowFollowUpForm] = useState(false)
+  const [followUpForm, setFollowUpForm] = useState({
+    taskId: '',
+    studentId: '',
+    leadId: '',
+    interactionType: 'CALL',
+    notes: '',
+    nextFollowUpAt: '',
+  })
 
-  const today = getLocalDateTime(now).slice(0, 10)
-  const activeTasks = store.tasks.filter(isActive)
-  const myTasks = activeTasks.filter(
-    (task) => task.assignedEmployee === currentDemoEmployee,
-  )
-  const todaysTasks = activeTasks.filter((task) => task.dueAt.slice(0, 10) === today)
-  const upcomingTasks = activeTasks.filter((task) => isTaskUpcoming(task, now))
-  const overdueTasks = activeTasks.filter((task) => isTaskOverdue(task, now))
-  const completedTasks = store.tasks.filter((task) => task.status === 'Completed')
-  const followUpReminders = store.followUps.filter((followUp) =>
-    isFollowUpReminder(followUp, now),
-  )
-  const overdueFollowUps = followUpReminders.filter(
-    (followUp) => new Date(followUp.nextFollowUpAt).getTime() < now.getTime(),
-  )
-  const upcomingFollowUps = followUpReminders.filter(
-    (followUp) => new Date(followUp.nextFollowUpAt).getTime() >= now.getTime(),
-  )
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery)
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery)
+    setLocalSearch(searchQuery)
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      if (view === 'followups') {
+        const res = await apiClient.listFollowUps({ page, pageSize: 20 })
+        setFollowUps(res.data)
+        setTotal(res.pagination.total)
+        setTotalPages(Math.max(1, res.pagination.totalPages))
+      } else {
+        const res = await apiClient.listTasks({
+          view,
+          priority: priorityFilter || undefined,
+          search: localSearch.trim() || undefined,
+          page,
+          pageSize: 20,
+        })
+        setTasks(res.data)
+        setTotal(res.pagination.total)
+        setTotalPages(Math.max(1, res.pagination.totalPages))
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
+    } finally {
+      setLoading(false)
+    }
+  }, [view, priorityFilter, localSearch, page])
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
-  const filteredTasks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return store.tasks
-      .filter((task) => {
-        const student =
-          studentsById.get(task.studentId) ??
-          studentsById.get(applicationsById.get(task.applicationId)?.studentId ?? '') ??
-          studentsById.get(leadsById.get(task.leadId)?.conversion?.studentId ?? '')
-        const lead = leadsById.get(task.leadId)
-        const application = applicationsById.get(task.applicationId)
-        const searchParts = [
-          task.id,
-          task.title,
-          task.description,
-          task.notes,
-          task.category,
-          task.assignedEmployee,
-          task.priority,
-          task.status,
-          student?.fullName ?? '',
-          student?.id ?? '',
-          lead?.fullName ?? '',
-          lead?.id ?? '',
-          application?.id ?? '',
-          application?.university ?? '',
-        ]
-        const matchesSearch = !query || searchParts.join(' ').toLowerCase().includes(query)
-        const matchesEmployee =
-          !employeeFilter || task.assignedEmployee === employeeFilter
-        const matchesCategory = !categoryFilter || task.category === categoryFilter
-        const matchesPriority = !priorityFilter || task.priority === priorityFilter
-        const matchesStatus = !statusFilter || task.status === statusFilter
-        const matchesStudent =
-          !studentFilter ||
-          task.studentId === studentFilter ||
-          application?.studentId === studentFilter ||
-          lead?.conversion?.studentId === studentFilter
-        const dueDate = task.dueAt.slice(0, 10)
-        const matchesDateFrom = !dateFrom || dueDate >= dateFrom
-        const matchesDateTo = !dateTo || dueDate <= dateTo
-        let matchesQuickFilter = true
+  useEffect(() => {
+    if (!recordToOpen?.id) return
+    void apiClient.getTask(recordToOpen.id).then(setSelected).catch(() => undefined)
+  }, [recordToOpen?.id, recordToOpen?.token])
 
-        switch (quickFilter) {
-          case 'mine':
-            matchesQuickFilter = task.assignedEmployee === currentDemoEmployee && isActive(task)
-            break
-          case 'today':
-            matchesQuickFilter = dueDate === today && isActive(task)
-            break
-          case 'upcoming':
-            matchesQuickFilter = isTaskUpcoming(task, now)
-            break
-          case 'overdue':
-            matchesQuickFilter = isTaskOverdue(task, now)
-            break
-          case 'completed':
-            matchesQuickFilter = task.status === 'Completed'
-            break
-          case 'all':
-          default:
-            break
-        }
+  async function ensurePickerData() {
+    const jobs: Promise<void>[] = []
+    if (employees.length === 0) {
+      jobs.push(apiClient.listAssignableEmployees().then(setEmployees).catch(() => undefined))
+    }
+    if (students.length === 0) {
+      jobs.push(
+        apiClient
+          .listStudents({ page: 1, pageSize: 100, sortBy: 'fullName', sortOrder: 'asc' })
+          .then((res) => setStudents(res.data))
+          .catch(() => undefined),
+      )
+    }
+    if (leads.length === 0) {
+      jobs.push(
+        apiClient
+          .listLeads({ page: 1, pageSize: 100, sortBy: 'fullName', sortOrder: 'asc' })
+          .then((res) => setLeads(res.data))
+          .catch(() => undefined),
+      )
+    }
+    if (applications.length === 0) {
+      jobs.push(
+        apiClient
+          .listApplications({ page: 1, pageSize: 100 })
+          .then((res) => setApplications(res.data))
+          .catch(() => undefined),
+      )
+    }
+    await Promise.all(jobs)
+  }
 
-        return (
-          matchesSearch &&
-          matchesEmployee &&
-          matchesCategory &&
-          matchesPriority &&
-          matchesStatus &&
-          matchesStudent &&
-          matchesDateFrom &&
-          matchesDateTo &&
-          matchesQuickFilter
-        )
-      })
-      .sort((first, second) => first.dueAt.localeCompare(second.dueAt))
-  }, [
-    applicationsById,
-    categoryFilter,
-    dateFrom,
-    dateTo,
-    employeeFilter,
-    leadsById,
-    now,
-    priorityFilter,
-    quickFilter,
-    searchQuery,
-    statusFilter,
-    store.tasks,
-    studentFilter,
-    studentsById,
-    today,
-  ])
+  async function openCreate() {
+    setEditingTaskId(null)
+    setForm(emptyTaskForm())
+    setShowForm(true)
+    await ensurePickerData()
+  }
 
-  const filteredFollowUps = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return store.followUps
-      .filter((followUp) => {
-        const student = studentsById.get(followUp.studentId)
-        const lead = leadsById.get(followUp.leadId)
-        const task = store.tasks.find((record) => record.id === followUp.taskId)
-        const matchesSearch =
-          !query ||
-          [
-            followUp.id,
-            followUp.interactionType,
-            followUp.employee,
-            followUp.notes,
-            student?.fullName ?? '',
-            student?.id ?? '',
-            lead?.fullName ?? '',
-            lead?.id ?? '',
-            task?.title ?? '',
-            task?.id ?? '',
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(query)
-        const matchesEmployee =
-          !followUpEmployeeFilter || followUp.employee === followUpEmployeeFilter
-        const matchesStudent =
-          !followUpStudentFilter ||
-          followUp.studentId === followUpStudentFilter ||
-          leadsById.get(followUp.leadId)?.conversion?.studentId === followUpStudentFilter
-
-        return matchesSearch && matchesEmployee && matchesStudent
-      })
-      .sort((first, second) => second.occurredAt.localeCompare(first.occurredAt))
-  }, [
-    followUpEmployeeFilter,
-    followUpStudentFilter,
-    leadsById,
-    searchQuery,
-    store.followUps,
-    store.tasks,
-    studentsById,
-  ])
-
-  const selectedTask = store.tasks.find((task) => task.id === selectedTaskId)
-  const editingTask = editingTaskId
-    ? store.tasks.find((task) => task.id === editingTaskId)
-    : undefined
-  const taskFollowUps = selectedTask
-    ? store.followUps
-        .filter((followUp) => followUp.taskId === selectedTask.id)
-        .sort((first, second) => second.occurredAt.localeCompare(first.occurredAt))
-    : []
-
-  const reminderItems = useMemo<ReminderItem[]>(() => {
-    const taskItems: ReminderItem[] = store.tasks
-      .filter((task) => isTaskOverdue(task, now) || isTaskUpcoming(task, now))
-      .map((task) => ({
-        id: task.id,
-        title: task.title,
-        dueAt: task.dueAt,
-        isOverdue: isTaskOverdue(task, now),
-        taskId: task.id,
-        kind: 'task',
-      }))
-    const followUpItems: ReminderItem[] = followUpReminders.map((followUp) => {
-      const student = studentsById.get(followUp.studentId)
-      const lead = leadsById.get(followUp.leadId)
-      return {
-        id: followUp.id,
-        title: `Follow-up · ${student?.fullName ?? lead?.fullName ?? 'Contact'}`,
-        dueAt: followUp.nextFollowUpAt,
-        isOverdue: new Date(followUp.nextFollowUpAt).getTime() < now.getTime(),
-        taskId: followUp.taskId,
-        kind: 'follow-up',
-      }
+  async function openEdit(task: TaskApiRecord) {
+    setEditingTaskId(task.id)
+    setForm({
+      title: task.title,
+      category: task.category,
+      priority: task.priority,
+      status: task.status,
+      dueAt: task.dueAt.slice(0, 10),
+      assignedEmployeeId: task.assignedEmployeeId ?? '',
+      studentId: task.studentId ?? '',
+      leadId: task.leadId ?? '',
+      applicationId: task.applicationId ?? '',
+      description: task.description ?? '',
+      notes: task.notes ?? '',
     })
-    return [...taskItems, ...followUpItems].sort((first, second) =>
-      first.dueAt.localeCompare(second.dueAt),
-    )
-  }, [followUpReminders, leadsById, now, store.tasks, studentsById])
+    setShowForm(true)
+    await ensurePickerData()
+  }
 
-  function persistStore(updatedStore: TaskStore) {
-    setStore(updatedStore)
+  async function openDetails(task: TaskApiRecord) {
+    setSelected(task)
     try {
-      window.localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(updatedStore))
-      dispatchDemoDataUpdated()
-      setStorageError(null)
-      return true
-    } catch (error) {
-      setStorageError(
-        `Changes are active for this page session, but browser storage could not save them: ${getErrorMessage(error)}`,
-      )
-      return false
+      const fresh = await apiClient.getTask(task.id)
+      setSelected(fresh)
+    } catch {
+      // keep existing task summary visible
     }
   }
 
-  function handleSaveTask(values: TaskFormValues) {
-    const application = applicationsById.get(values.applicationId)
-    if (
-      (values.studentId && !studentsById.has(values.studentId)) ||
-      (values.leadId && !leadsById.has(values.leadId)) ||
-      (values.applicationId && !application)
-    ) {
-      setStorageError('A selected related record is no longer available. Review the task links and try again.')
-      return
-    }
-    if (application && application.studentId !== values.studentId) {
-      setStorageError('The selected application does not belong to the selected student.')
-      return
-    }
+  async function openLogFollowUp(prefillTask?: TaskApiRecord) {
+    setFollowUpForm({
+      taskId: prefillTask?.id ?? '',
+      studentId: prefillTask?.studentId ?? '',
+      leadId: prefillTask?.leadId ?? '',
+      interactionType: 'CALL',
+      notes: '',
+      nextFollowUpAt: '',
+    })
+    setShowFollowUpForm(true)
+    await ensurePickerData()
+  }
 
-    const now = new Date().toISOString()
-    if (editingTaskId) {
-      const currentTask = store.tasks.find((task) => task.id === editingTaskId)
-      if (!currentTask) {
-        setStorageError('This task no longer exists. Reload the page before editing.')
-        return
+  async function handleSaveTask(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload: Record<string, unknown> = {
+        title: form.title.trim(),
+        category: form.category,
+        priority: form.priority,
+        dueAt: form.dueAt,
+        description: form.description.trim() || null,
+        notes: form.notes.trim() || null,
+        assignedEmployeeId: form.assignedEmployeeId || null,
+        studentId: form.studentId || null,
+        leadId: form.leadId || null,
+        applicationId: form.applicationId || null,
+        ...(editingTaskId ? { status: form.status } : {}),
       }
-      const statusHistory =
-        currentTask.status === values.status
-          ? currentTask.statusHistory
-          : [
-              {
-                id: `${currentTask.id}-${Date.now()}-status`,
-                status: values.status,
-                changedAt: now,
-                changedBy: currentDemoEmployee,
-                note: `Status changed from ${currentTask.status} to ${values.status}.`,
-              },
-              ...currentTask.statusHistory,
-            ]
-      const updatedTask: TaskRecord = {
-        ...currentTask,
-        ...values,
-        updatedAt: now,
-        statusHistory,
+      if (editingTaskId) {
+        const updated = await apiClient.updateTask(editingTaskId, payload)
+        setSelected(updated)
+        setNotice('Task updated.')
+      } else {
+        await apiClient.createTask(payload)
+        setNotice('Task created.')
       }
-      const saved = persistStore({
-        ...store,
-        tasks: store.tasks.map((task) =>
-          task.id === editingTaskId ? updatedTask : task,
-        ),
-      })
-      setIsTaskFormOpen(false)
+      setShowForm(false)
       setEditingTaskId(null)
-      setConfirmation(
-        saved
-          ? `${updatedTask.id} was updated.`
-          : `${updatedTask.id} was updated for this page session only.`,
-      )
-      return
+      setForm(emptyTaskForm())
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save task.')
+    } finally {
+      setSaving(false)
     }
-
-    const id = createTaskId(store.tasks)
-    const task: TaskRecord = {
-      ...values,
-      id,
-      createdAt: now,
-      updatedAt: now,
-      statusHistory: [
-        {
-          id: `${id}-status-1`,
-          status: values.status,
-          changedAt: now,
-          changedBy: currentDemoEmployee,
-          note: `Task created with status ${values.status}.`,
-        },
-      ],
-    }
-    const saved = persistStore({ ...store, tasks: [task, ...store.tasks] })
-    setIsTaskFormOpen(false)
-    setConfirmation(
-      saved
-        ? `${id} was created.`
-        : `${id} was created for this page session only.`,
-    )
   }
 
-  function handleStatusChange(taskId: string, status: TaskStatus) {
-    const currentTask = store.tasks.find((task) => task.id === taskId)
-    if (!currentTask || currentTask.status === status) return
-    const now = new Date().toISOString()
-    const saved = persistStore({
-      ...store,
-      tasks: store.tasks.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              status,
-              updatedAt: now,
-              statusHistory: [
-                {
-                  id: `${taskId}-${Date.now()}-status`,
-                  status,
-                  changedAt: now,
-                  changedBy: currentDemoEmployee,
-                  note: `Status changed from ${currentTask.status} to ${status}.`,
-                },
-                ...task.statusHistory,
-              ],
-            }
-          : task,
-      ),
-    })
-    setConfirmation(
-      saved
-        ? `${taskId} status updated to ${status}.`
-        : `${taskId} status updated for this page session only.`,
-    )
+  async function handleSaveFollowUp(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.createFollowUp({
+        taskId: followUpForm.taskId || undefined,
+        studentId: followUpForm.studentId || undefined,
+        leadId: followUpForm.leadId || undefined,
+        interactionType: followUpForm.interactionType,
+        notes: followUpForm.notes.trim(),
+        nextFollowUpAt: followUpForm.nextFollowUpAt || undefined,
+      })
+      setShowFollowUpForm(false)
+      setNotice('Follow-up recorded.')
+      if (selected && followUpForm.taskId === selected.id) {
+        const fresh = await apiClient.getTask(selected.id)
+        setSelected(fresh)
+      }
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not log follow-up.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function handleDeleteTask(task: TaskRecord) {
-    if (!window.confirm(`Delete ${task.id} — ${task.title}? This cannot be undone.`)) {
-      return
+  async function handleComplete(task: TaskApiRecord) {
+    setError('')
+    setNotice('')
+    try {
+      const updated = await apiClient.completeTask(task.id)
+      if (selected?.id === task.id) setSelected(updated)
+      setNotice('Marked complete.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not complete task.')
     }
-    const saved = persistStore({
-      tasks: store.tasks.filter((record) => record.id !== task.id),
-      followUps: store.followUps.map((followUp) =>
-        followUp.taskId === task.id ? { ...followUp, taskId: '' } : followUp,
-      ),
-    })
-    setSelectedTaskId(null)
-    setConfirmation(
-      saved
-        ? `${task.id} was deleted. Its interaction history was retained.`
-        : `${task.id} was removed for this page session only.`,
-    )
   }
-
-  function handleSaveFollowUp(values: FollowUpFormValues) {
-    const task = values.taskId
-      ? store.tasks.find((record) => record.id === values.taskId)
-      : undefined
-    if (!values.studentId && !values.leadId) {
-      setStorageError('Select an existing student or lead before saving this interaction.')
-      return
-    }
-    if (
-      (values.studentId && !studentsById.has(values.studentId)) ||
-      (values.leadId && !leadsById.has(values.leadId))
-    ) {
-      setStorageError('A selected student or lead is no longer available. Review the links and try again.')
-      return
-    }
-    if (values.taskId && !task) {
-      setStorageError('The selected task no longer exists. Select another task.')
-      return
-    }
-    if (
-      task &&
-      ((task.studentId && values.studentId && task.studentId !== values.studentId) ||
-        (task.leadId && values.leadId && task.leadId !== values.leadId))
-    ) {
-      setStorageError('The follow-up record does not match the selected task links.')
-      return
-    }
-
-    const followUp: FollowUpRecord = {
-      ...values,
-      id: createFollowUpId(store.followUps),
-      occurredAt: new Date().toISOString(),
-      nextFollowUpCompletedAt: '',
-    }
-    const saved = persistStore({
-      ...store,
-      followUps: [followUp, ...store.followUps],
-    })
-    setIsFollowUpFormOpen(false)
-    setConfirmation(
-      saved
-        ? `Follow-up ${followUp.id} was recorded.`
-        : `Follow-up ${followUp.id} was recorded for this page session only.`,
-    )
-  }
-
-  function handleCompleteFollowUp(followUpId: string) {
-    const now = new Date().toISOString()
-    const saved = persistStore({
-      ...store,
-      followUps: store.followUps.map((followUp) =>
-        followUp.id === followUpId
-          ? { ...followUp, nextFollowUpCompletedAt: now }
-          : followUp,
-      ),
-    })
-    setConfirmation(
-      saved
-        ? 'Follow-up reminder marked complete.'
-        : 'Follow-up reminder completed for this page session only.',
-    )
-  }
-
-  function openFollowUp(prefill = blankFollowUpPrefill) {
-    setFollowUpPrefill(prefill)
-    setIsFollowUpFormOpen(true)
-    setConfirmation('')
-  }
-
-  function clearTaskFilters() {
-    setQuickFilter('all')
-    setEmployeeFilter('')
-    setCategoryFilter('')
-    setPriorityFilter('')
-    setStatusFilter('')
-    setStudentFilter('')
-    setDateFrom('')
-    setDateTo('')
-    onSearchQueryChange('')
-  }
-
-  const hasTaskFilters = Boolean(
-    searchQuery || quickFilter !== 'all' || employeeFilter || categoryFilter ||
-    priorityFilter || statusFilter || studentFilter || dateFrom || dateTo,
-  )
-  const taskDueReminders = overdueTasks.length + upcomingTasks.length
 
   return (
-    <div className="student-page task-page">
-      <div className="student-demo-notice">
-        <span className="student-demo-dot" />
-        <span>
-          <strong>Frontend demo data</strong>
-          <span className="student-notice-divider">·</span>
-          Fictional tasks, assignments and follow-up history are saved in this browser.
-        </span>
-      </div>
-
-      {storageError && (
-        <div className="student-storage-message" role="alert">{storageError}</div>
-      )}
-      {confirmation && (
-        <div className="student-confirmation" role="status">
-          {confirmation}
-          <button
-            aria-label="Dismiss confirmation"
-            onClick={() => setConfirmation('')}
-            type="button"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      <header className="student-page-heading task-page-heading">
+    <div className="pel-module-shell">
+      <header className="leads-header">
         <div>
-          <p className="student-eyebrow">WORK PLANNING</p>
+          <p className="pel-panel-eyebrow">DAILY EXECUTION</p>
           <h1>Tasks &amp; Follow-ups</h1>
-          <p>Coordinate team actions and keep student or lead contacts on schedule.</p>
+          <p>Stay on top of overdue follow-ups, today’s checklist, and team assignments.</p>
         </div>
-        <div className="task-page-actions">
-          <button
-            className="student-secondary-button"
-            onClick={() => openFollowUp()}
-            type="button"
-          >
-            Log follow-up
-          </button>
-          <button
-            className="student-primary-button"
-            onClick={() => {
-              setEditingTaskId(null)
-              setIsTaskFormOpen(true)
-              setConfirmation('')
-            }}
-            type="button"
-          >
-            <span aria-hidden="true">+</span>
-            Create task
-          </button>
+        <div className="leads-header-actions">
+          <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
+          {canManage && (
+            <>
+              <button className="pel-secondary-action" onClick={() => void openLogFollowUp()} type="button">
+                + Log follow-up
+              </button>
+              <button className="pel-primary-action" onClick={() => void openCreate()} type="button">
+                + New task
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      <section aria-label="Task reminders" className={`task-reminder-banner${overdueTasks.length + overdueFollowUps.length ? ' task-reminder-overdue' : ''}`}>
-        <span aria-hidden="true" className="task-reminder-icon">
-          {overdueTasks.length + overdueFollowUps.length ? '!' : '◷'}
-        </span>
-        <div>
-          <strong>In-app reminders</strong>
-          <p>
-            {overdueTasks.length + overdueFollowUps.length
-              ? `${overdueTasks.length + overdueFollowUps.length} overdue item${overdueTasks.length + overdueFollowUps.length === 1 ? '' : 's'} need attention`
-              : 'No overdue items'}
-            {' · '}
-            {upcomingTasks.length + upcomingFollowUps.length} upcoming in the next 7 days
-          </p>
-        </div>
-        <span className="task-reminder-caption">
-          Browser-only · No email, SMS or push notifications
-        </span>
-      </section>
+      {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
+      {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
 
-      <div aria-label="Task overview" className="student-summary-row task-summary-row">
-        <button
-          aria-pressed={quickFilter === 'mine'}
-          className={`student-summary-card task-summary-card${quickFilter === 'mine' ? ' task-summary-active' : ''}`}
-          onClick={() => setQuickFilter(quickFilter === 'mine' ? 'all' : 'mine')}
-          type="button"
-        >
-          <span className="summary-label">My tasks</span>
-          <strong>{myTasks.length}</strong>
-          <span className="summary-caption">Assigned to {currentDemoEmployee}</span>
-        </button>
-        <button
-          aria-pressed={quickFilter === 'today'}
-          className={`student-summary-card task-summary-card${quickFilter === 'today' ? ' task-summary-active' : ''}`}
-          onClick={() => setQuickFilter(quickFilter === 'today' ? 'all' : 'today')}
-          type="button"
-        >
-          <span className="summary-label">Today&apos;s tasks</span>
-          <strong>{todaysTasks.length}</strong>
-          <span className="summary-caption">Due today · {today}</span>
-        </button>
-        <button
-          aria-pressed={quickFilter === 'upcoming'}
-          className={`student-summary-card task-summary-card${quickFilter === 'upcoming' ? ' task-summary-active' : ''}`}
-          onClick={() => setQuickFilter(quickFilter === 'upcoming' ? 'all' : 'upcoming')}
-          type="button"
-        >
-          <span className="summary-label">Upcoming tasks</span>
-          <strong>{upcomingTasks.length}</strong>
-          <span className="summary-caption">Due within 7 days</span>
-        </button>
-        <button
-          aria-pressed={quickFilter === 'overdue'}
-          className={`student-summary-card task-summary-card${overdueTasks.length ? ' task-summary-overdue' : ''}${quickFilter === 'overdue' ? ' task-summary-active' : ''}`}
-          onClick={() => setQuickFilter(quickFilter === 'overdue' ? 'all' : 'overdue')}
-          type="button"
-        >
-          <span className="summary-label">Overdue tasks</span>
-          <strong>{overdueTasks.length}</strong>
-          <span className="summary-caption">Requires follow-up</span>
-        </button>
-        <button
-          aria-pressed={quickFilter === 'completed'}
-          className={`student-summary-card task-summary-card${quickFilter === 'completed' ? ' task-summary-active' : ''}`}
-          onClick={() => setQuickFilter(quickFilter === 'completed' ? 'all' : 'completed')}
-          type="button"
-        >
-          <span className="summary-label">Completed tasks</span>
-          <strong>{completedTasks.length}</strong>
-          <span className="summary-caption">All recorded completions</span>
-        </button>
+      <div className="pel-tab-row" role="tablist" aria-label="Task views">
+        {VIEWS.map((tab) => (
+          <button
+            aria-selected={view === tab.key}
+            className={`pel-tab-btn${view === tab.key ? ' is-active' : ''}`}
+            key={tab.key}
+            onClick={() => {
+              setView(tab.key)
+              setPage(1)
+            }}
+            role="tab"
+            type="button"
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {reminderItems.length > 0 && (
-        <section aria-label="Upcoming and overdue reminders" className="task-reminder-list">
-          <div className="task-reminder-list-heading">
-            <div>
-              <h2>Reminder queue</h2>
-              <p>{taskDueReminders + followUpReminders.length} active task and contact reminders</p>
-            </div>
-            <span>Due and follow-up dates · local demo only</span>
-          </div>
-          <div className="task-reminder-items">
-            {reminderItems.slice(0, 4).map((item) => (
-              <button
-                className={`task-reminder-item${item.isOverdue ? ' task-reminder-item-overdue' : ''}`}
-                key={`${item.kind}-${item.id}`}
-                onClick={() => {
-                  if (item.kind === 'task' && item.taskId) {
-                    setActiveTab('tasks')
-                    setSelectedTaskId(item.taskId)
-                  } else {
-                    setActiveTab('followups')
-                    setSelectedTaskId(null)
-                  }
-                }}
-                type="button"
-              >
-                <span className="task-reminder-item-kind">
-                  {item.isOverdue ? 'OVERDUE' : 'UPCOMING'}
-                </span>
-                <strong>{item.title}</strong>
-                <time>{getTaskDateTime(item.dueAt)}</time>
-              </button>
-            ))}
-          </div>
+      {view !== 'followups' && (
+        <section className="pel-filter-bar">
+          <input
+            aria-label="Search tasks"
+            onChange={(e) => {
+              setPage(1)
+              setLocalSearch(e.target.value)
+            }}
+            placeholder="Search task title, student, enquiry..."
+            type="search"
+            value={localSearch}
+          />
+          <select
+            aria-label="Filter by priority"
+            onChange={(e) => {
+              setPage(1)
+              setPriorityFilter(e.target.value)
+            }}
+            value={priorityFilter}
+          >
+            <option value="">All priorities</option>
+            {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
         </section>
       )}
 
-      <div className="task-tabs" role="tablist" aria-label="Task views">
-        <button
-          aria-selected={activeTab === 'tasks'}
-          className={activeTab === 'tasks' ? 'task-tab-active' : ''}
-          onClick={() => {
-            setActiveTab('tasks')
-            setSelectedTaskId(null)
-          }}
-          role="tab"
-          type="button"
-        >
-          Tasks <span>{store.tasks.length}</span>
-        </button>
-        <button
-          aria-selected={activeTab === 'followups'}
-          className={activeTab === 'followups' ? 'task-tab-active' : ''}
-          onClick={() => {
-            setActiveTab('followups')
-            setSelectedTaskId(null)
-          }}
-          role="tab"
-          type="button"
-        >
-          Follow-up history <span>{store.followUps.length}</span>
-        </button>
-      </div>
-
-      {activeTab === 'tasks' ? (
-        selectedTask ? (
-          <TaskDetails
-            application={applicationsById.get(selectedTask.applicationId)}
-            followUps={taskFollowUps}
-            lead={leadsById.get(selectedTask.leadId)}
-            now={now}
-            onBack={() => setSelectedTaskId(null)}
-            onChangeStatus={(status) => handleStatusChange(selectedTask.id, status)}
-            onCompleteFollowUp={handleCompleteFollowUp}
-            onDelete={() => handleDeleteTask(selectedTask)}
-            onEdit={() => {
-              setEditingTaskId(selectedTask.id)
-              setIsTaskFormOpen(true)
-            }}
-            onLogFollowUp={() =>
-              openFollowUp({
-                taskId: selectedTask.id,
-                studentId: selectedTask.studentId,
-                leadId: selectedTask.leadId,
-              })
-            }
-            student={
-              studentsById.get(selectedTask.studentId) ??
-              studentsById.get(
-                applicationsById.get(selectedTask.applicationId)?.studentId ?? '',
-              ) ??
-              studentsById.get(
-                leadsById.get(selectedTask.leadId)?.conversion?.studentId ?? '',
-              )
-            }
-            task={selectedTask}
-          />
-        ) : (
-          <section aria-label="Task records" className="student-list-panel">
-            <div className="student-list-heading task-list-heading">
-              <div>
-                <h2>Task register</h2>
-                <p>
-                  {filteredTasks.length === store.tasks.length
-                    ? `${store.tasks.length} task records`
-                    : `${filteredTasks.length} of ${store.tasks.length} task records`}
-                </p>
-              </div>
-              <span className="student-list-caption">
-                Overdue tasks are highlighted for attention
-              </span>
+      <section className="pel-table-card">
+        {loading ? (
+          <div className="pel-empty-state"><strong>Loading {view === 'followups' ? 'follow-ups' : 'tasks'}…</strong></div>
+        ) : view === 'followups' ? (
+          followUps.length === 0 ? (
+            <div className="pel-empty-state">
+              <strong>No follow-ups logged yet.</strong>
+              <p>Record a call, message, or meeting to build your team’s follow-up log.</p>
             </div>
+          ) : (
+            <>
+              <div className="pel-table-wrap">
+                <table className="pel-data-table">
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th>Summary</th>
+                      <th>Linked record</th>
+                      <th>Author</th>
+                      <th>Occurred</th>
+                      <th>Next follow-up</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {followUps.map((item) => (
+                      <tr key={item.id}>
+                        <td><span className="pel-status-badge subtle">{item.interactionType}</span></td>
+                        <td><strong>{item.notes}</strong></td>
+                        <td>
+                          {item.student?.fullName ??
+                            item.lead?.fullName ??
+                            item.task?.title ??
+                            '—'}
+                        </td>
+                        <td>{item.author ? `${item.author.firstName} ${item.author.lastName}` : 'System'}</td>
+                        <td>{formatDateTime(item.occurredAt)}</td>
+                        <td>{item.nextFollowUpAt ? formatDate(item.nextFollowUpAt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <footer className="pel-pagination">
+                <span>{total} follow-up{total === 1 ? '' : 's'}</span>
+                <div>
+                  <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">Previous</button>
+                  <span>Page {page} of {totalPages}</span>
+                  <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} type="button">Next</button>
+                </div>
+              </footer>
+            </>
+          )
+        ) : tasks.length === 0 ? (
+          <div className="pel-empty-state">
+            <strong>You’re all caught up.</strong>
+            <p>No tasks match this view right now.</p>
+          </div>
+        ) : (
+          <>
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Linked record</th>
+                    <th>Assignee</th>
+                    <th>Priority</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.map((task) => {
+                    const linked =
+                      task.student?.fullName ??
+                      task.lead?.fullName ??
+                      task.application?.reference ??
+                      '—'
+                    return (
+                      <tr key={task.id}>
+                        <td>
+                          <strong>{task.title}</strong>
+                          <small>{task.category}</small>
+                        </td>
+                        <td>{linked}</td>
+                        <td>
+                          {task.assignedEmployee
+                            ? `${task.assignedEmployee.firstName} ${task.assignedEmployee.lastName}`
+                            : 'Unassigned'}
+                        </td>
+                        <td><span className={`pel-status-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span></td>
+                        <td>{formatDate(task.dueAt)}</td>
+                        <td>{task.status.replace('_', ' ')}</td>
+                        <td>
+                          <button className="pel-link-btn" onClick={() => void openDetails(task)} type="button">
+                            Details
+                          </button>
+                          {canManage && (
+                            <button className="pel-link-btn" onClick={() => void openEdit(task)} type="button">
+                              Edit
+                            </button>
+                          )}
+                          {canManage && task.status !== 'COMPLETED' && (
+                            <button
+                              className="pel-link-btn"
+                              onClick={() => void handleComplete(task)}
+                              type="button"
+                            >
+                              Complete
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <footer className="pel-pagination">
+              <span>{total} task{total === 1 ? '' : 's'}</span>
+              <div>
+                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">Previous</button>
+                <span>Page {page} of {totalPages}</span>
+                <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} type="button">Next</button>
+              </div>
+            </footer>
+          </>
+        )}
+      </section>
 
-            <div className="student-filter-row task-filter-row">
-              <label>
-                <span>Assigned employee</span>
-                <select
-                  aria-label="Filter tasks by assigned employee"
-                  onChange={(event) => setEmployeeFilter(event.target.value)}
-                  value={employeeFilter}
-                >
-                  <option value="">All employees</option>
-                  {employeeFilterOptions.map((employee) => <option key={employee}>{employee}</option>)}
-                </select>
+      {selected && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={selected.title}>
+          <div className="pel-modal-panel pel-modal-lg">
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">{selected.category}</p>
+                <h2>{selected.title}</h2>
+                <p>Due {formatDate(selected.dueAt)} · {selected.priority} · {selected.status.replaceAll('_', ' ')}</p>
+              </div>
+              <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
+            </div>
+            <div className="pel-detail-grid">
+              <div>
+                <span>Assignee</span>
+                <strong>
+                  {selected.assignedEmployee
+                    ? `${selected.assignedEmployee.firstName} ${selected.assignedEmployee.lastName}`
+                    : 'Unassigned'}
+                </strong>
+              </div>
+              <div><span>Student</span><strong>{selected.student ? `${selected.student.fullName} (${selected.student.reference})` : '—'}</strong></div>
+              <div><span>Enquiry</span><strong>{selected.lead ? `${selected.lead.fullName} (${selected.lead.reference})` : '—'}</strong></div>
+              <div><span>Application</span><strong>{selected.application ? `${selected.application.reference} — ${selected.application.university}` : '—'}</strong></div>
+            </div>
+            {selected.description && <p className="pel-note-box">{selected.description}</p>}
+            {selected.notes && <p className="pel-note-box">{selected.notes}</p>}
+            {canManage && (
+              <div className="pel-modal-actions">
+                <button className="pel-secondary-action" onClick={() => void openEdit(selected)} type="button">
+                  Edit task
+                </button>
+                <button className="pel-secondary-action" onClick={() => void openLogFollowUp(selected)} type="button">
+                  Log follow-up
+                </button>
+                {selected.status !== 'COMPLETED' && (
+                  <button className="pel-primary-action" onClick={() => void handleComplete(selected)} type="button">
+                    Mark complete
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="pel-history-list">
+              <h3>Follow-ups ({selected.followUps.length})</h3>
+              {selected.followUps.length === 0 ? (
+                <p className="pel-muted-note">No follow-ups recorded for this task yet.</p>
+              ) : (
+                <ul>
+                  {selected.followUps.map((f) => (
+                    <li key={f.id}>
+                      <strong>{f.interactionType} · {f.author ? `${f.author.firstName} ${f.author.lastName}` : 'System'}</strong>
+                      <p>{f.notes}</p>
+                      <small>
+                        {formatDateTime(f.occurredAt)}
+                        {f.nextFollowUpAt ? ` · Next: ${formatDate(f.nextFollowUpAt)}` : ''}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="pel-history-list">
+              <h3>Status history</h3>
+              {selected.statusHistory.length === 0 ? (
+                <p className="pel-muted-note">No status changes yet.</p>
+              ) : (
+                <ul>
+                  {selected.statusHistory.map((h) => (
+                    <li key={h.id}>
+                      <strong>{h.status.replaceAll('_', ' ')}</strong>
+                      {h.note && <p>{h.note}</p>}
+                      <small>
+                        {h.changedBy ? `${h.changedBy.firstName} ${h.changedBy.lastName} · ` : ''}
+                        {formatDateTime(h.changedAt)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showForm && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={editingTaskId ? 'Edit task' : 'New task'}>
+          <form className="pel-modal-panel pel-modal-lg" onSubmit={handleSaveTask}>
+            <div className="pel-modal-header">
+              <h2>{editingTaskId ? 'Edit task' : 'New task'}</h2>
+              <button className="pel-icon-button" onClick={() => setShowForm(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field pel-field-full">
+                <span>Title *</span>
+                <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               </label>
-              <label>
+              <label className="pel-field">
                 <span>Category</span>
-                <select
-                  aria-label="Filter tasks by category"
-                  onChange={(event) => setCategoryFilter(event.target.value)}
-                  value={categoryFilter}
-                >
-                  <option value="">All categories</option>
-                  {taskCategories.map((category) => <option key={category}>{category}</option>)}
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  {form.category && !categories.includes(form.category) && (
+                    <option value={form.category}>{form.category}</option>
+                  )}
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </label>
-              <label>
+              <label className="pel-field">
                 <span>Priority</span>
                 <select
-                  aria-label="Filter tasks by priority"
-                  onChange={(event) => setPriorityFilter(event.target.value)}
-                  value={priorityFilter}
+                  value={form.priority}
+                  onChange={(e) => setForm({ ...form, priority: e.target.value as TaskApiRecord['priority'] })}
                 >
-                  <option value="">All priorities</option>
-                  {taskPriorities.map((priority) => <option key={priority}>{priority}</option>)}
+                  {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
               </label>
-              <label>
-                <span>Status</span>
-                <select
-                  aria-label="Filter tasks by status"
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                  value={statusFilter}
-                >
-                  <option value="">All statuses</option>
-                  {taskStatuses.map((status) => <option key={status}>{status}</option>)}
-                </select>
+              {editingTaskId && (
+                <label className="pel-field">
+                  <span>Status</span>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value as TaskApiRecord['status'] })}
+                  >
+                    {TASK_STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}
+                  </select>
+                </label>
+              )}
+              <label className="pel-field">
+                <span>Due date *</span>
+                <input required type="date" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} />
               </label>
-              <label>
-                <span>Related student</span>
-                <select
-                  aria-label="Filter tasks by related student"
-                  onChange={(event) => setStudentFilter(event.target.value)}
-                  value={studentFilter}
-                >
-                  <option value="">All students</option>
-                  {related.students.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.fullName} · {student.id}
-                    </option>
+              <label className="pel-field">
+                <span>Assign to</span>
+                <select value={form.assignedEmployeeId} onChange={(e) => setForm({ ...form, assignedEmployeeId: e.target.value })}>
+                  <option value="">Myself</option>
+                  {employees.filter((e) => e.status === 'ACTIVE').map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
                   ))}
                 </select>
               </label>
-              <label>
-                <span>Due from</span>
-                <input
-                  aria-label="Filter tasks due from"
-                  onChange={(event) => setDateFrom(event.target.value)}
-                  type="date"
-                  value={dateFrom}
-                />
+              <label className="pel-field">
+                <span>Link student</span>
+                <select value={form.studentId} onChange={(e) => setForm({ ...form, studentId: e.target.value })}>
+                  <option value="">None</option>
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>{s.fullName} ({s.reference})</option>
+                  ))}
+                </select>
               </label>
-              <label>
-                <span>Due to</span>
-                <input
-                  aria-label="Filter tasks due to"
-                  onChange={(event) => setDateTo(event.target.value)}
-                  type="date"
-                  value={dateTo}
-                />
+              <label className="pel-field">
+                <span>Link enquiry</span>
+                <select value={form.leadId} onChange={(e) => setForm({ ...form, leadId: e.target.value })}>
+                  <option value="">None</option>
+                  {leads.map((l) => (
+                    <option key={l.id} value={l.id}>{l.fullName} ({l.reference})</option>
+                  ))}
+                </select>
               </label>
-              {hasTaskFilters && (
-                <button className="student-clear-filters" onClick={clearTaskFilters} type="button">
-                  Clear filters
-                </button>
-              )}
+              <label className="pel-field">
+                <span>Link application</span>
+                <select value={form.applicationId} onChange={(e) => setForm({ ...form, applicationId: e.target.value })}>
+                  <option value="">None</option>
+                  {applications.map((a) => (
+                    <option key={a.id} value={a.id}>{a.reference} — {a.university}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Description</span>
+                <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Notes</span>
+                <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </label>
             </div>
-
-            <TaskTable
-              applicationsById={applicationsById}
-              leadsById={leadsById}
-              now={now}
-              onChangeStatus={handleStatusChange}
-              onSelectTask={setSelectedTaskId}
-              studentsById={studentsById}
-              tasks={filteredTasks}
-            />
-            <div className="student-table-footnote">
-              Sample task records <span>·</span> Due dates shown in local time
-            </div>
-          </section>
-        )
-      ) : (
-        <section aria-label="Follow-up history" className="student-list-panel">
-          <div className="student-list-heading task-list-heading">
-            <div>
-              <h2>Follow-up history</h2>
-              <p>
-                {filteredFollowUps.length === store.followUps.length
-                  ? `${store.followUps.length} interaction records`
-                  : `${filteredFollowUps.length} of ${store.followUps.length} interaction records`}
-              </p>
-            </div>
-            <span className="student-list-caption">
-              Mark a next-contact reminder done to clear it from the reminder queue
-            </span>
-          </div>
-          <div className="student-filter-row task-filter-row task-followup-filter-row">
-            <label>
-              <span>Recorded by</span>
-              <select
-                aria-label="Filter follow-ups by employee"
-                onChange={(event) => setFollowUpEmployeeFilter(event.target.value)}
-                value={followUpEmployeeFilter}
-              >
-                <option value="">All employees</option>
-                {employeeFilterOptions.map((employee) => <option key={employee}>{employee}</option>)}
-              </select>
-            </label>
-            <label>
-              <span>Related student</span>
-              <select
-                aria-label="Filter follow-ups by related student"
-                onChange={(event) => setFollowUpStudentFilter(event.target.value)}
-                value={followUpStudentFilter}
-              >
-                <option value="">All students</option>
-                {related.students.map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.fullName} · {student.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {(searchQuery || followUpEmployeeFilter || followUpStudentFilter) && (
-              <button
-                className="student-clear-filters"
-                onClick={() => {
-                  setFollowUpEmployeeFilter('')
-                  setFollowUpStudentFilter('')
-                  onSearchQueryChange('')
-                }}
-                type="button"
-              >
-                Clear filters
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowForm(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">
+                {saving ? 'Saving…' : editingTaskId ? 'Save changes' : 'Create task'}
               </button>
-            )}
-          </div>
-          <FollowUpTable
-            followUps={filteredFollowUps}
-            leadsById={leadsById}
-            now={now}
-            onComplete={handleCompleteFollowUp}
-            studentsById={studentsById}
-          />
-          <div className="student-table-footnote">
-            Synthetic interaction history <span>·</span> Next-contact reminders stay in-app only
-          </div>
-        </section>
+            </div>
+          </form>
+        </div>
       )}
 
-      <footer className="student-page-footer">
-        <span>Pak Euro Links Management System</span>
-        <span>Internal use only <span>·</span> Demo environment</span>
-      </footer>
-
-      {isTaskFormOpen && (
-        <TaskForm
-          applications={related.applications}
-          initialValues={editingTask ? {
-            title: editingTask.title,
-            description: editingTask.description,
-            category: editingTask.category,
-            studentId: editingTask.studentId,
-            leadId: editingTask.leadId,
-            applicationId: editingTask.applicationId,
-            assignedEmployee: editingTask.assignedEmployee,
-            priority: editingTask.priority,
-            dueAt: editingTask.dueAt,
-            status: editingTask.status,
-            notes: editingTask.notes,
-          } : undefined}
-          isEditing={Boolean(editingTask)}
-          leads={related.leads}
-          onCancel={() => {
-            setIsTaskFormOpen(false)
-            setEditingTaskId(null)
-          }}
-          onSave={handleSaveTask}
-          students={related.students}
-        />
-      )}
-
-      {isFollowUpFormOpen && (
-        <FollowUpForm
-          initialLeadId={followUpPrefill.leadId}
-          initialStudentId={followUpPrefill.studentId}
-          initialTaskId={followUpPrefill.taskId}
-          leads={related.leads}
-          onCancel={() => setIsFollowUpFormOpen(false)}
-          onSave={handleSaveFollowUp}
-          students={related.students}
-          tasks={store.tasks}
-        />
+      {showFollowUpForm && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Log follow-up">
+          <form className="pel-modal-panel" onSubmit={handleSaveFollowUp}>
+            <div className="pel-modal-header">
+              <h2>Log follow-up</h2>
+              <button className="pel-icon-button" onClick={() => setShowFollowUpForm(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field">
+                <span>Interaction type</span>
+                <select
+                  value={followUpForm.interactionType}
+                  onChange={(e) => setFollowUpForm({ ...followUpForm, interactionType: e.target.value })}
+                >
+                  {INTERACTION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className="pel-field">
+                <span>Next follow-up date</span>
+                <input
+                  type="date"
+                  value={followUpForm.nextFollowUpAt}
+                  onChange={(e) => setFollowUpForm({ ...followUpForm, nextFollowUpAt: e.target.value })}
+                />
+              </label>
+              <label className="pel-field">
+                <span>Student (optional)</span>
+                <select
+                  value={followUpForm.studentId}
+                  onChange={(e) => setFollowUpForm({ ...followUpForm, studentId: e.target.value })}
+                >
+                  <option value="">None</option>
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>{s.fullName} ({s.reference})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="pel-field">
+                <span>Enquiry (optional)</span>
+                <select
+                  value={followUpForm.leadId}
+                  onChange={(e) => setFollowUpForm({ ...followUpForm, leadId: e.target.value })}
+                >
+                  <option value="">None</option>
+                  {leads.map((l) => (
+                    <option key={l.id} value={l.id}>{l.fullName} ({l.reference})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Notes *</span>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Summary of call, message, or meeting..."
+                  value={followUpForm.notes}
+                  onChange={(e) => setFollowUpForm({ ...followUpForm, notes: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowFollowUpForm(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">
+                {saving ? 'Saving…' : 'Save follow-up'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   )
 }
-
-export default TaskManagement

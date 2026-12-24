@@ -5,6 +5,7 @@ import {
   IsArray,
   IsDateString,
   IsEmail,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -101,6 +102,11 @@ export class CreateStudentDto {
   @IsString()
   @MaxLength(1000)
   notes?: string | null;
+
+  @ApiPropertyOptional({ type: "object", additionalProperties: true, nullable: true })
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string, unknown> | null;
 
   @ApiPropertyOptional({ type: [StudentAcademicRecordDto], maxItems: 20 })
   @IsOptional()

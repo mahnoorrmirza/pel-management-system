@@ -1,4 +1,3 @@
-
 export type StudentStatus =
   | 'New enquiry'
   | 'In progress'
@@ -7,11 +6,34 @@ export type StudentStatus =
   | 'On hold'
 
 export type StudentApplication = {
+  id?: string
   reference: string
   institution: string
   program: string
+  country?: string
+  intake?: string
   status: string
+  visaStatus?: string
   updatedAt: string
+}
+
+export type StudentDocument = {
+  id: string
+  category: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  status: string
+  createdAt: string
+}
+
+export type StudentTask = {
+  id: string
+  title: string
+  category: string
+  priority: string
+  status: string
+  dueAt: string
 }
 
 export type StudentActivity = {
@@ -36,17 +58,28 @@ export type Student = {
   intendedDestination: string
   intendedDegree: string
   preferredSubject: string
+  assignedEmployeeId: string | null
   assignedEmployee: string
   registrationDate: string
   status: StudentStatus
   notes: string
+  customFields: Record<string, unknown>
   applications: StudentApplication[]
+  documents: StudentDocument[]
+  tasks: StudentTask[]
   activity: StudentActivity[]
 }
 
 export type StudentFormValues = Omit<
   Student,
-  'id' | 'backendId' | 'registrationDate' | 'status' | 'applications' | 'activity'
+  | 'id'
+  | 'backendId'
+  | 'registrationDate'
+  | 'status'
+  | 'applications'
+  | 'documents'
+  | 'tasks'
+  | 'activity'
 > & {
   status?: StudentStatus
 }

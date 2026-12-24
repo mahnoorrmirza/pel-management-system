@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiClient, ApiError, type AuthenticatedUser } from './api/apiClient'
 import { useAuth } from './auth/AuthContext'
 import LoginPage from './auth/LoginPage'
@@ -7,7 +7,7 @@ import ApplicationOverview from './components/ApplicationOverview'
 import DashboardSnapshot from './components/DashboardSnapshot'
 import Drawer from './components/Drawer'
 import SearchableSelect from './components/SearchableSelect'
-import Sidebar from './components/Sidebar'
+import Sidebar, { type NavItem } from './components/Sidebar'
 import StatCard from './components/StatCard'
 import TopBar from './components/TopBar'
 import ToastStack, { type ToastMessage } from './components/Toast'
@@ -17,30 +17,73 @@ import DocumentManagement from './features/documents/DocumentManagement'
 import EmployeeManagement from './features/employees/EmployeeManagement'
 import LeadsEnquiries from './features/leads/LeadsEnquiries'
 import ReportsAnalytics from './features/reports/ReportsAnalytics'
-import './styles/pel20-dashboard.css'
-const SettingsManagement = lazy(
-  () => import('./features/settings/SettingsManagement'),
-)
-import {
-  getInitialHomePage,
-  getSystemSettings,
-  SETTINGS_UPDATED_EVENT,
-} from './features/settings/systemSettingsData'
+import { useWorkspaceSettings } from './settings/WorkspaceSettingsContext'
 import StudentManagement from './features/students/StudentManagement'
 import TaskManagement from './features/tasks/TaskManagement'
-import type { SearchPage } from './features/global-search/globalSearchData'
+import type { SearchPage } from './features/global-search/types'
 import type {
   DashboardMetric,
   DashboardSummary,
   Statistic,
 } from './data/dashboardData'
+import './styles/pel20-dashboard.css'
 import './App.css'
 import './styles/app-redesign.css'
+
+const SettingsManagement = lazy(
+  () => import('./features/settings/SettingsManagement'),
+)
 
 type DashboardLoadState =
   | { status: 'loading' }
   | { status: 'ready'; summary: DashboardSummary }
   | { status: 'error'; message: string }
+
+function hasAnyPermission(user: AuthenticatedUser, keys: string[]): boolean {
+  if (user.roles.some((r) => r.key === 'admin')) return true
+  return keys.some((k) => user.permissions.includes(k))
+}
+
+function getAllowedNavigation(user: AuthenticatedUser): {
+  navigation: NavItem[]
+  allowedPages: Set<string>
+  canManageSettings: boolean
+} {
+  const nav: NavItem[] = [{ label: 'Dashboard', icon: 'dashboard' }]
+  if (hasAnyPermission(user, ['students.view'])) {
+    nav.push({ label: 'Students', icon: 'students' })
+  }
+  if (hasAnyPermission(user, ['leads.view'])) {
+    nav.push({ label: 'Leads & Enquiries', icon: 'leads' })
+  }
+  if (hasAnyPermission(user, ['applications.view'])) {
+    nav.push({ label: 'Applications', icon: 'applications' })
+  }
+  if (hasAnyPermission(user, ['documents.view'])) {
+    nav.push({ label: 'Documents', icon: 'documents' })
+  }
+  if (hasAnyPermission(user, ['tasks.view'])) {
+    nav.push({ label: 'Tasks & Follow-ups', icon: 'tasks' })
+  }
+  if (hasAnyPermission(user, ['employees.view'])) {
+    nav.push({ label: 'Employees', icon: 'employees' })
+  }
+  if (hasAnyPermission(user, ['reports.view.all', 'reports.view.team'])) {
+    nav.push({ label: 'Reports', icon: 'reports' })
+  }
+  const canManageSettings = hasAnyPermission(user, [
+    'settings.org.manage',
+    'settings.options.manage',
+    'settings.fields.manage',
+  ])
+  if (canManageSettings) {
+    nav.push({ label: 'Settings', icon: 'settings' })
+  }
+  const allowedPages = new Set(nav.map((item) => item.label))
+  // Settings is always reachable from the profile menu for personal preferences.
+  allowedPages.add('Settings')
+  return { navigation: nav, allowedPages, canManageSettings }
+}
 
 function toStatistic(
   label: string,
@@ -75,10 +118,12 @@ function toStatistic(
 
 function DashboardHome({
   summary,
+  allowedPages,
   onNavigate,
   onRefresh,
 }: {
   summary: DashboardSummary
+  allowedPages: Set<string>
   onNavigate: (page: string) => void
   onRefresh: () => void
 }) {
@@ -91,8 +136,8 @@ function DashboardHome({
         'Total Students',
         'students',
         summary.metrics.totalStudents,
-        'Students in your organization',
-        'Student data is not connected.',
+        'Active student records in your scope',
+        'Student data is unavailable.',
       ),
     },
     {
@@ -102,7 +147,7 @@ function DashboardHome({
         'applications',
         summary.metrics.activeApplications,
         'Applications currently in progress',
-        'Application data is not connected.',
+        'Application data is unavailable.',
       ),
     },
     {
@@ -111,21 +156,22 @@ function DashboardHome({
         'New Enquiries',
         'enquiries',
         summary.metrics.newEnquiries,
-        'Student records marked New enquiry',
-        'Student enquiry data is not connected.',
+        'New enquiries in your scope',
+        'Enquiry data is unavailable.',
       ),
     },
     {
-      page: 'Students',
+      page: 'Applications',
       statistic: toStatistic(
         'Visa Approved',
         'visa',
         summary.metrics.visaApproved,
-        'Student records marked Visa approved',
-        'Student visa data is not connected.',
+        'Approved visas in your scope',
+        'Visa data is unavailable.',
       ),
     },
   ]
+
   const workspaceOptions = [
     { value: 'Students', label: 'Students', description: 'Profiles and study plans' },
     { value: 'Leads & Enquiries', label: 'Leads & Enquiries', description: 'Pipeline and follow-ups' },
@@ -133,14 +179,15 @@ function DashboardHome({
     { value: 'Documents', label: 'Documents', description: 'Student document records' },
     { value: 'Tasks & Follow-ups', label: 'Tasks & Follow-ups', description: 'Team planning' },
     { value: 'Employees', label: 'Employees', description: 'Directory and permissions' },
-    { value: 'Reports', label: 'Reports', description: 'Analytics and exports' },
-  ]
+    { value: 'Reports', label: 'Reports', description: 'Analytics and workload' },
+  ].filter((opt) => allowedPages.has(opt.value))
+
   const quickCreateOptions = [
     { value: 'Students', label: 'Student workspace', description: 'Open the student directory' },
     { value: 'Leads & Enquiries', label: 'Enquiry workspace', description: 'Open the enquiry pipeline' },
     { value: 'Applications', label: 'Application workspace', description: 'Open the application register' },
     { value: 'Tasks & Follow-ups', label: 'Task workspace', description: 'Open task planning' },
-  ]
+  ].filter((opt) => allowedPages.has(opt.value))
 
   return (
     <div className="pel-dashboard">
@@ -153,12 +200,14 @@ function DashboardHome({
           </p>
         </div>
         <div className="pel-dashboard-header-actions">
-          <SearchableSelect
-            label="Jump to workspace"
-            onChange={onNavigate}
-            options={workspaceOptions}
-            placeholder="Jump to workspace"
-          />
+          {workspaceOptions.length > 0 && (
+            <SearchableSelect
+              label="Jump to workspace"
+              onChange={onNavigate}
+              options={workspaceOptions}
+              placeholder="Jump to workspace"
+            />
+          )}
           <button
             className="pel-secondary-action"
             onClick={onRefresh}
@@ -166,13 +215,15 @@ function DashboardHome({
           >
             Refresh
           </button>
-          <button
-            className="pel-primary-action"
-            onClick={() => setCreateOpen(true)}
-            type="button"
-          >
-            <span aria-hidden="true">+</span> Quick navigation
-          </button>
+          {quickCreateOptions.length > 0 && (
+            <button
+              className="pel-primary-action"
+              onClick={() => setCreateOpen(true)}
+              type="button"
+            >
+              <span aria-hidden="true">+</span> Quick navigation
+            </button>
+          )}
         </div>
       </section>
 
@@ -180,7 +231,9 @@ function DashboardHome({
         {statistics.map(({ page, statistic }) => (
           <StatCard
             key={statistic.label}
-            onClick={() => onNavigate(page)}
+            onClick={() => {
+              if (allowedPages.has(page)) onNavigate(page)
+            }}
             statistic={statistic}
           />
         ))}
@@ -194,15 +247,21 @@ function DashboardHome({
               <p className="pel-panel-eyebrow">SHORTCUTS</p>
               <h2>Quick actions</h2>
             </div>
-            <button onClick={() => onNavigate('Students')} type="button">
-              <span>Manage students</span><b>→</b>
-            </button>
-            <button onClick={() => onNavigate('Leads & Enquiries')} type="button">
-              <span>Review enquiries</span><b>→</b>
-            </button>
-            <button onClick={() => onNavigate('Tasks & Follow-ups')} type="button">
-              <span>Open task queue</span><b>→</b>
-            </button>
+            {allowedPages.has('Students') && (
+              <button onClick={() => onNavigate('Students')} type="button">
+                <span>Manage students</span><b>→</b>
+              </button>
+            )}
+            {allowedPages.has('Leads & Enquiries') && (
+              <button onClick={() => onNavigate('Leads & Enquiries')} type="button">
+                <span>Review enquiries</span><b>→</b>
+              </button>
+            )}
+            {allowedPages.has('Tasks & Follow-ups') && (
+              <button onClick={() => onNavigate('Tasks & Follow-ups')} type="button">
+                <span>Open task queue</span><b>→</b>
+              </button>
+            )}
             <button onClick={() => setDrawerOpen(true)} type="button">
               <span>Workspace summary</span><b>→</b>
             </button>
@@ -210,14 +269,76 @@ function DashboardHome({
           <ActivityFeed
             activities={summary.recentActivity.activities}
             status={summary.recentActivity.status}
-            onViewReports={() => onNavigate('Reports')}
-            onViewTasks={() => onNavigate('Tasks & Follow-ups')}
+            onViewReports={() => {
+              if (allowedPages.has('Reports')) onNavigate('Reports')
+            }}
+            onViewTasks={() => {
+              if (allowedPages.has('Tasks & Follow-ups')) onNavigate('Tasks & Follow-ups')
+            }}
           />
         </div>
       </section>
 
       <section className="pel-dashboard-bottom-grid">
-        <ApplicationOverview onOpenApplications={() => onNavigate('Applications')} />
+        <ApplicationOverview
+          deadlines={summary.upcomingDeadlines}
+          onOpenApplications={() => {
+            if (allowedPages.has('Applications')) onNavigate('Applications')
+          }}
+          overview={summary.applicationOverview}
+        />
+        <section aria-labelledby="tasks-due-title" className="panel tasks-due-panel">
+          <div className="panel-heading">
+            <div>
+              <h2 id="tasks-due-title">Tasks due</h2>
+              <p>
+                {summary.tasksDue.status === 'not_authorized'
+                  ? 'You do not have access to tasks'
+                  : `${summary.tasksDue.overdueCount} overdue · ${summary.tasksDue.todayCount} due today`}
+              </p>
+            </div>
+            {allowedPages.has('Tasks & Follow-ups') && (
+              <button
+                className="pel-text-action"
+                onClick={() => onNavigate('Tasks & Follow-ups')}
+                type="button"
+              >
+                Open tasks <span aria-hidden="true">→</span>
+              </button>
+            )}
+          </div>
+          {summary.tasksDue.status === 'not_authorized' ? (
+            <div className="pel-empty-state">
+              <strong>Access restricted</strong>
+              <p>Your account cannot view tasks.</p>
+            </div>
+          ) : summary.tasksDue.items.length === 0 ? (
+            <div className="pel-empty-state">
+              <strong>You’re all caught up.</strong>
+              <p>No overdue or due-today tasks right now.</p>
+            </div>
+          ) : (
+            <ul className="pel-due-task-list">
+              {summary.tasksDue.items.map((task) => (
+                <li
+                  className={task.isOverdue ? 'is-overdue' : ''}
+                  key={task.id}
+                >
+                  <div>
+                    <strong>{task.title}</strong>
+                    <span>
+                      {task.category}
+                      {task.linkedLabel ? ` · ${task.linkedLabel}` : ''}
+                    </span>
+                  </div>
+                  <span className={`pel-due-tag${task.isOverdue ? ' overdue' : ''}`}>
+                    {task.isOverdue ? 'Overdue' : 'Today'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </section>
 
       {createOpen && (
@@ -275,16 +396,18 @@ function DashboardHome({
               </div>
             ))}
           </div>
-          <button
-            className="pel-primary-action pel-drawer-action"
-            onClick={() => {
-              setDrawerOpen(false)
-              onNavigate('Reports')
-            }}
-            type="button"
-          >
-            Open reports
-          </button>
+          {allowedPages.has('Reports') && (
+            <button
+              className="pel-primary-action pel-drawer-action"
+              onClick={() => {
+                setDrawerOpen(false)
+                onNavigate('Reports')
+              }}
+              type="button"
+            >
+              Open reports
+            </button>
+          )}
         </Drawer>
       )}
 
@@ -303,8 +426,13 @@ function DashboardApp({
   user: AuthenticatedUser
   onLogout: () => void
 }) {
-  const [activePage, setActivePage] = useState<string>(getInitialHomePage)
-  const [systemSettings, setSystemSettings] = useState(getSystemSettings)
+  const { companyName, orgProfile, preferences, payload } = useWorkspaceSettings()
+  const { navigation, allowedPages, canManageSettings } = useMemo(
+    () => getAllowedNavigation(user),
+    [user],
+  )
+  const [activePage, setActivePage] = useState<string>('Dashboard')
+  const appliedInitialHomeRef = useRef(false)
   const [search, setSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -323,6 +451,19 @@ function DashboardApp({
   const [dashboardState, setDashboardState] = useState<DashboardLoadState>({
     status: 'loading',
   })
+
+  // Apply user's persisted default home page once after GET /settings loads.
+  useEffect(() => {
+    if (!payload || appliedInitialHomeRef.current) return
+    appliedInitialHomeRef.current = true
+    const preferred = preferences.defaultHomePage
+    if (preferred && preferred !== 'Dashboard' && allowedPages.has(preferred)) {
+      void Promise.resolve().then(() => setActivePage(preferred))
+    }
+  }, [payload, preferences.defaultHomePage, allowedPages])
+
+  const canCreateStudents = hasAnyPermission(user, ['students.create', 'students.manage'])
+  const canUpdateStudents = hasAnyPermission(user, ['students.manage'])
 
   const refreshDashboardData = useCallback(async (announce: boolean) => {
     setDashboardState({ status: 'loading' })
@@ -360,38 +501,29 @@ function DashboardApp({
     }
   }, [activePage, refreshDashboardData])
 
-  useEffect(() => {
-    const refreshSettings = () => setSystemSettings(getSystemSettings())
-    window.addEventListener(SETTINGS_UPDATED_EVENT, refreshSettings)
-    window.addEventListener('storage', refreshSettings)
-    return () => {
-      window.removeEventListener(SETTINGS_UPDATED_EVENT, refreshSettings)
-      window.removeEventListener('storage', refreshSettings)
-    }
-  }, [])
+  const navigate = useCallback(
+    (page: string) => {
+      const target = allowedPages.has(page) ? page : 'Dashboard'
+      setActivePage(target)
+      setSearch('')
+      setRecordToOpen(null)
+      setSidebarOpen(false)
+    },
+    [allowedPages],
+  )
 
   return (
     <div className="app-shell">
       <Sidebar
         activePage={activePage}
-        currentRole={
-  user.roles.some((role) => role.name.toLowerCase() === 'admin')
-    ? 'Admin'
-    : user.roles.some((role) => role.name.toLowerCase() === 'manager')
-      ? 'Manager'
-      : 'Employee'
-}
-        isOpen={sidebarOpen}
-        companyName={systemSettings.general.companyName}
-        companyLogoDataUrl={systemSettings.general.logoDataUrl}
+        canManageSettings={canManageSettings}
+        companyLogoDataUrl={orgProfile.logoDataUrl}
+        companyName={companyName}
         isCollapsed={sidebarCollapsed}
+        isOpen={sidebarOpen}
+        navigation={navigation}
         onClose={() => setSidebarOpen(false)}
-        onNavigate={(page) => {
-          setActivePage(page)
-          setSearch('')
-          setRecordToOpen(null)
-          setSidebarOpen(false)
-        }}
+        onNavigate={navigate}
         onToggleCollapse={() => {
           setSidebarCollapsed((collapsed) => {
             const next = !collapsed
@@ -416,13 +548,10 @@ function DashboardApp({
       <div className={`main-area${sidebarCollapsed ? ' main-area-collapsed' : ''}`}>
         <TopBar
           onMenuClick={() => setSidebarOpen(true)}
-          onSettingsClick={() => {
-            setActivePage('Settings')
-            setSearch('')
-            setSidebarOpen(false)
-          }}
+          onSettingsClick={() => navigate('Settings')}
           onSearch={setSearch}
           onOpenRecord={(page, id) => {
+            if (!allowedPages.has(page)) return
             setActivePage(page)
             setSearch('')
             setRecordToOpen({ page, id, token: Date.now() })
@@ -437,61 +566,55 @@ function DashboardApp({
           search={search}
         />
         <main className="dashboard-content">
-          {activePage === 'Applications' ? (
+          {activePage === 'Applications' && allowedPages.has('Applications') ? (
             <ApplicationManagement
               key={recordToOpen?.page === 'Applications' ? recordToOpen.token : 'applications'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Applications' ? recordToOpen : null}
             />
-          ) : activePage === 'Students' ? (
+          ) : activePage === 'Students' && allowedPages.has('Students') ? (
             <StudentManagement
+              canCreate={canCreateStudents}
+              canUpdate={canUpdateStudents}
               key={recordToOpen?.page === 'Students' ? recordToOpen.token : 'students'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Students' ? recordToOpen : null}
             />
-          ) : activePage === 'Leads & Enquiries' ? (
+          ) : activePage === 'Leads & Enquiries' && allowedPages.has('Leads & Enquiries') ? (
             <LeadsEnquiries
               key={recordToOpen?.page === 'Leads & Enquiries' ? recordToOpen.token : 'leads'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Leads & Enquiries' ? recordToOpen : null}
             />
-          ) : activePage === 'Documents' ? (
+          ) : activePage === 'Documents' && allowedPages.has('Documents') ? (
             <DocumentManagement
               key={recordToOpen?.page === 'Documents' ? recordToOpen.token : 'documents'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Documents' ? recordToOpen : null}
             />
-          ) : activePage === 'Tasks & Follow-ups' ? (
+          ) : activePage === 'Tasks & Follow-ups' && allowedPages.has('Tasks & Follow-ups') ? (
             <TaskManagement
               key={recordToOpen?.page === 'Tasks & Follow-ups' ? recordToOpen.token : 'tasks'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Tasks & Follow-ups' ? recordToOpen : null}
             />
-          ) : activePage === 'Employees' ? (
+          ) : activePage === 'Employees' && allowedPages.has('Employees') ? (
             <EmployeeManagement
               key={recordToOpen?.page === 'Employees' ? recordToOpen.token : 'employees'}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Employees' ? recordToOpen : null}
             />
-          ) : activePage === 'Reports' ? (
-            <ReportsAnalytics searchQuery={search} />
+          ) : activePage === 'Reports' && allowedPages.has('Reports') ? (
+            <ReportsAnalytics />
           ) : activePage === 'Settings' ? (
             <Suspense fallback={<div className="settings-loading">Loading settings…</div>}>
-             <SettingsManagement
-  currentRole={
-    user.roles.some((role) => role.name.toLowerCase() === 'admin')
-      ? 'Admin'
-      : user.roles.some((role) => role.name.toLowerCase() === 'manager')
-        ? 'Manager'
-        : 'Employee'
-  }
-/>
+              <SettingsManagement />
             </Suspense>
           ) : (
             <>
@@ -509,10 +632,8 @@ function DashboardApp({
                 </section>
               ) : (
                 <DashboardHome
-                  onNavigate={(page) => {
-                    setActivePage(page)
-                    setSearch('')
-                  }}
+                  allowedPages={allowedPages}
+                  onNavigate={navigate}
                   onRefresh={() => void refreshDashboardData(true)}
                   summary={dashboardState.summary}
                 />
@@ -563,7 +684,7 @@ function App() {
     return <LoginPage />
   }
 
-    return (
+  return (
     <DashboardApp
       user={state.user}
       onLogout={() => void logout()}

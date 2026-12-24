@@ -12,6 +12,7 @@ export interface PermissionDefinition {
     | "documents"
     | "tasks"
     | "reports"
+    | "activity"
     | "settings";
 }
 
@@ -61,7 +62,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     key: "employees.view.team",
     name: "View team employees",
-    description: "View employees assigned directly to your team.",
+    description: "View employees in your reporting hierarchy.",
     category: "employees",
   },
   {
@@ -109,13 +110,19 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     key: "students.view.team",
     name: "View team students",
-    description: "View students assigned to you or your direct team members.",
+    description: "View students assigned to you or your reporting team.",
     category: "students",
   },
   {
     key: "students.view.assigned",
     name: "View assigned students",
     description: "View students assigned directly to your account.",
+    category: "students",
+  },
+  {
+    key: "students.view.created",
+    name: "View created students",
+    description: "View students you created.",
     category: "students",
   },
   {
@@ -149,13 +156,19 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "students",
   },
   {
+    key: "students.update.created",
+    name: "Update created students",
+    description: "Update students you created.",
+    category: "students",
+  },
+  {
     key: "students.assign",
     name: "Assign students",
     description: "Assign or reassign students within permitted team scope.",
     category: "students",
   },
 
-  // Leads & Enquiries (Phase 2 ready)
+  // Leads & Enquiries
   {
     key: "leads.view",
     name: "View leads",
@@ -171,7 +184,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     key: "leads.view.team",
     name: "View team leads",
-    description: "View leads assigned to you or your team.",
+    description: "View leads assigned to you or your reporting team.",
     category: "leads",
   },
   {
@@ -181,9 +194,39 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "leads",
   },
   {
+    key: "leads.view.created",
+    name: "View created leads",
+    description: "View leads and enquiries you created.",
+    category: "leads",
+  },
+  {
     key: "leads.manage",
     name: "Manage leads",
     description: "Create and update permitted leads and follow-ups.",
+    category: "leads",
+  },
+  {
+    key: "leads.update.all",
+    name: "Update all leads",
+    description: "Update any lead in the organization.",
+    category: "leads",
+  },
+  {
+    key: "leads.update.team",
+    name: "Update team leads",
+    description: "Update leads for your reporting team.",
+    category: "leads",
+  },
+  {
+    key: "leads.update.assigned",
+    name: "Update assigned leads",
+    description: "Update leads assigned directly to you.",
+    category: "leads",
+  },
+  {
+    key: "leads.update.created",
+    name: "Update created leads",
+    description: "Update leads you created.",
     category: "leads",
   },
   {
@@ -199,7 +242,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "leads",
   },
 
-  // Applications (Phase 2 ready)
+  // Applications
   {
     key: "applications.view",
     name: "View applications",
@@ -215,7 +258,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     key: "applications.view.team",
     name: "View team applications",
-    description: "View applications for your team.",
+    description: "View applications for your reporting team.",
     category: "applications",
   },
   {
@@ -225,9 +268,39 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "applications",
   },
   {
+    key: "applications.view.created",
+    name: "View created applications",
+    description: "View applications you created.",
+    category: "applications",
+  },
+  {
     key: "applications.manage",
     name: "Manage applications",
     description: "Create and update permitted application progress.",
+    category: "applications",
+  },
+  {
+    key: "applications.update.all",
+    name: "Update all applications",
+    description: "Update any application in the organization.",
+    category: "applications",
+  },
+  {
+    key: "applications.update.team",
+    name: "Update team applications",
+    description: "Update applications for your reporting team.",
+    category: "applications",
+  },
+  {
+    key: "applications.update.assigned",
+    name: "Update assigned applications",
+    description: "Update applications assigned directly to you.",
+    category: "applications",
+  },
+  {
+    key: "applications.update.created",
+    name: "Update created applications",
+    description: "Update applications you created.",
     category: "applications",
   },
   {
@@ -237,11 +310,11 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "applications",
   },
 
-  // Documents (Phase 2 ready)
+  // Documents
   {
     key: "documents.view",
     name: "View documents",
-    description: "View documents for permitted student records.",
+    description: "View and download documents for permitted student records.",
     category: "documents",
   },
   {
@@ -256,8 +329,14 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     description: "Approve, reject, or review uploaded documents.",
     category: "documents",
   },
+  {
+    key: "documents.delete",
+    name: "Delete documents",
+    description: "Delete uploaded student or application documents.",
+    category: "documents",
+  },
 
-  // Tasks & Follow-ups (Phase 2 ready)
+  // Tasks & Follow-ups
   {
     key: "tasks.view",
     name: "View tasks",
@@ -273,7 +352,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     key: "tasks.view.team",
     name: "View team tasks",
-    description: "View tasks assigned to you or your team.",
+    description: "View tasks assigned to you or your reporting team.",
     category: "tasks",
   },
   {
@@ -283,9 +362,39 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "tasks",
   },
   {
+    key: "tasks.view.created",
+    name: "View created tasks",
+    description: "View tasks you created.",
+    category: "tasks",
+  },
+  {
     key: "tasks.manage",
     name: "Manage tasks",
     description: "Create and update permitted tasks and follow-ups.",
+    category: "tasks",
+  },
+  {
+    key: "tasks.update.all",
+    name: "Update all tasks",
+    description: "Update any task in the organization.",
+    category: "tasks",
+  },
+  {
+    key: "tasks.update.team",
+    name: "Update team tasks",
+    description: "Update tasks for your reporting team.",
+    category: "tasks",
+  },
+  {
+    key: "tasks.update.assigned",
+    name: "Update assigned tasks",
+    description: "Update tasks assigned directly to you.",
+    category: "tasks",
+  },
+  {
+    key: "tasks.update.created",
+    name: "Update created tasks",
+    description: "Update tasks you created.",
     category: "tasks",
   },
   {
@@ -295,7 +404,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "tasks",
   },
 
-  // Reports & Settings (Phase 2 ready)
+  // Reports & Activity
   {
     key: "reports.view.all",
     name: "View organization reports",
@@ -309,10 +418,36 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: "reports",
   },
   {
+    key: "activity.view.all",
+    name: "View all activity",
+    description: "View organization-wide activity logs.",
+    category: "activity",
+  },
+  {
+    key: "activity.view.team",
+    name: "View team activity",
+    description: "View activity for your reporting team.",
+    category: "activity",
+  },
+  {
+    key: "activity.view.self",
+    name: "View own activity",
+    description: "View activity for your assigned records.",
+    category: "activity",
+  },
+
+  // Settings
+  {
     key: "settings.options.manage",
     name: "Manage system options",
     description:
       "Add, edit, and deactivate countries, universities, programs, and dropdown options.",
+    category: "settings",
+  },
+  {
+    key: "settings.fields.manage",
+    name: "Manage custom student fields",
+    description: "Create, update, and deactivate custom student fields.",
     category: "settings",
   },
   {
@@ -332,14 +467,14 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
   {
     key: SYSTEM_ROLE_KEYS.ADMIN,
     name: "Administrator",
-    description: "Initial organization administrator role.",
+    description: "Full organization administrator access.",
     permissionKeys: PERMISSION_CATALOG.map((permission) => permission.key),
   },
   {
     key: SYSTEM_ROLE_KEYS.MANAGER,
     name: "Manager",
     description:
-      "Team manager with access to assigned team records, team reports, and task/lead assignment.",
+      "Team manager with access to reporting team records, team reports, and task/lead assignment.",
     permissionKeys: [
       "dashboard.view.team",
       "employees.view",
@@ -354,11 +489,13 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
       "leads.view",
       "leads.view.team",
       "leads.manage",
+      "leads.update.team",
       "leads.assign",
       "leads.convert",
       "applications.view",
       "applications.view.team",
       "applications.manage",
+      "applications.update.team",
       "applications.assign",
       "documents.view",
       "documents.upload",
@@ -366,8 +503,10 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
       "tasks.view",
       "tasks.view.team",
       "tasks.manage",
+      "tasks.update.team",
       "tasks.assign",
       "reports.view.team",
+      "activity.view.team",
     ],
   },
   {
@@ -385,15 +524,19 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
       "leads.view",
       "leads.view.assigned",
       "leads.manage",
+      "leads.update.assigned",
       "leads.convert",
       "applications.view",
       "applications.view.assigned",
       "applications.manage",
+      "applications.update.assigned",
       "documents.view",
       "documents.upload",
       "tasks.view",
       "tasks.view.assigned",
       "tasks.manage",
+      "tasks.update.assigned",
+      "activity.view.self",
     ],
   },
 ];

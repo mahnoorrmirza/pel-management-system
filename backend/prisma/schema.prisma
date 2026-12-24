@@ -27,21 +27,104 @@ enum StudentStatus {
   ON_HOLD        @map("On hold")
 }
 
+enum VisaStatus {
+  NOT_STARTED       @map("Not started")
+  DOCUMENTS_PENDING @map("Documents pending")
+  SUBMITTED         @map("Submitted")
+  INTERVIEW         @map("Interview")
+  APPROVED          @map("Approved")
+  REFUSED           @map("Refused")
+}
+
+enum DocumentStatus {
+  PENDING      @map("Pending")
+  UPLOADED     @map("Uploaded")
+  UNDER_REVIEW @map("Under Review")
+  APPROVED     @map("Approved")
+  REJECTED     @map("Rejected")
+  EXPIRED      @map("Expired")
+}
+
+enum TaskPriority {
+  LOW    @map("Low")
+  MEDIUM @map("Medium")
+  HIGH   @map("High")
+  URGENT @map("Urgent")
+}
+
+enum TaskStatus {
+  PENDING     @map("Pending")
+  IN_PROGRESS @map("In Progress")
+  COMPLETED   @map("Completed")
+  CANCELLED   @map("Cancelled")
+}
+
+enum FollowUpInteractionType {
+  CALL    @map("Call")
+  MESSAGE @map("Message")
+  MEETING @map("Meeting")
+  OTHER   @map("Other")
+}
+
+enum CustomFieldEntity {
+  STUDENT
+}
+
+enum CustomFieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  DATE
+  SELECT
+  MULTI_SELECT
+  CHECKBOX
+  EMAIL
+  PHONE
+  URL
+}
+
+enum SystemOptionGroup {
+  COUNTRIES
+  UNIVERSITIES
+  DEGREE_LEVELS
+  INTAKES
+  APPLICATION_STATUSES
+  LEAD_SOURCES
+  LEAD_STATUSES
+  DOCUMENT_CATEGORIES
+  TASK_CATEGORIES
+}
+
 model Organization {
   id            String             @id @default(uuid()) @db.Char(36)
   name          String             @db.VarChar(200)
   slug          String             @unique @db.VarChar(100)
   status        OrganizationStatus @default(ACTIVE)
+  settings      Json?
   deactivatedAt DateTime?          @db.DateTime(3)
   createdAt     DateTime           @default(now()) @db.DateTime(3)
   updatedAt     DateTime           @updatedAt @db.DateTime(3)
 
-  users           User[]
-  students        Student[]
-  academicRecords StudentAcademicRecord[]
-  roles           Role[]
-  auditLogs       AuditLog[]
-  authSessions    AuthSession[]
+  users                    User[]
+  students                 Student[]
+  academicRecords          StudentAcademicRecord[]
+  leads                    Lead[]
+  leadContacts             LeadContact[]
+  applications             Application[]
+  applicationDeadlines     ApplicationDeadline[]
+  applicationStatusHistory ApplicationStatusHistory[]
+  applicationUpdates       ApplicationUpdate[]
+  documents                Document[]
+  documentStatusHistory    DocumentStatusHistory[]
+  documentReviewNotes      DocumentReviewNote[]
+  tasks                    Task[]
+  taskStatusHistory        TaskStatusHistory[]
+  followUps                FollowUp[]
+  systemOptions            SystemOption[]
+  customFieldDefinitions   CustomFieldDefinition[]
+  roles                    Role[]
+  auditLogs                AuditLog[]
+  authSessions             AuthSession[]
 
   @@index([status])
 }
@@ -59,19 +142,35 @@ model User {
   joiningDate        DateTime?  @db.Date
   managerId          String?    @db.Char(36)
   mustChangePassword Boolean    @default(false)
+  preferences        Json?
   status             UserStatus @default(INVITED)
   deactivatedAt      DateTime?  @db.DateTime(3)
   lastLoginAt        DateTime?  @db.DateTime(3)
   createdAt          DateTime   @default(now()) @db.DateTime(3)
   updatedAt          DateTime   @updatedAt @db.DateTime(3)
 
-  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  manager          User?         @relation("TeamHierarchy", fields: [managerId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  teamMembers      User[]        @relation("TeamHierarchy")
-  userRoles        UserRole[]
-  assignedStudents Student[]     @relation("StudentAssignee")
-  auditLogs        AuditLog[]    @relation("AuditActor")
-  authSessions     AuthSession[]
+  organization             Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  manager                  User?                      @relation("TeamHierarchy", fields: [managerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  teamMembers              User[]                     @relation("TeamHierarchy")
+  userRoles                UserRole[]
+  assignedStudents         Student[]                  @relation("StudentAssignee")
+  createdStudents          Student[]                  @relation("StudentCreator")
+  assignedLeads            Lead[]                     @relation("LeadAssignee")
+  createdLeads             Lead[]                     @relation("LeadCreator")
+  leadContacts             LeadContact[]              @relation("LeadContactAuthor")
+  assignedApplications     Application[]              @relation("ApplicationAssignee")
+  createdApplications      Application[]              @relation("ApplicationCreator")
+  applicationStatusChanges ApplicationStatusHistory[] @relation("ApplicationStatusActor")
+  applicationUpdates       ApplicationUpdate[]        @relation("ApplicationUpdateAuthor")
+  uploadedDocuments        Document[]                 @relation("DocumentUploader")
+  documentStatusChanges    DocumentStatusHistory[]    @relation("DocumentStatusActor")
+  documentReviewNotes      DocumentReviewNote[]       @relation("DocumentReviewAuthor")
+  assignedTasks            Task[]                     @relation("TaskAssignee")
+  createdTasks             Task[]                     @relation("TaskCreator")
+  taskStatusChanges        TaskStatusHistory[]        @relation("TaskStatusActor")
+  followUps                FollowUp[]                 @relation("FollowUpAuthor")
+  auditLogs                AuditLog[]                 @relation("AuditActor")
+  authSessions             AuthSession[]
 
   @@unique([organizationId, email])
   @@unique([id, organizationId])
@@ -96,21 +195,32 @@ model Student {
   intendedDegree        String        @db.VarChar(120)
   preferredSubject      String        @db.VarChar(200)
   assignedEmployeeId    String?       @db.Char(36)
+  createdByUserId       String?       @db.Char(36)
+  sourceLeadId          String?       @db.Char(36)
   status                StudentStatus @default(NEW_ENQUIRY)
   notes                 String?       @db.Text
+  customFields          Json?
   createdAt             DateTime      @default(now()) @db.DateTime(3)
   updatedAt             DateTime      @updatedAt @db.DateTime(3)
 
   organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   assignedEmployee User?                   @relation("StudentAssignee", fields: [assignedEmployeeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy        User?                   @relation("StudentCreator", fields: [createdByUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
   academicHistory  StudentAcademicRecord[]
+  applications     Application[]
+  documents        Document[]
+  tasks            Task[]
+  followUps        FollowUp[]
+  convertedFrom    Lead?                   @relation("LeadConvertedStudent")
 
   @@unique([organizationId, reference])
+  @@unique([organizationId, sourceLeadId])
   @@unique([id, organizationId])
   @@index([organizationId, status, createdAt])
   @@index([organizationId, intendedDestination])
   @@index([organizationId, educationLevel])
   @@index([organizationId, assignedEmployeeId])
+  @@index([organizationId, createdByUserId])
   @@index([organizationId, fullName])
 }
 
@@ -130,6 +240,333 @@ model StudentAcademicRecord {
   student      Student      @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Cascade)
 
   @@index([organizationId, studentId])
+}
+
+model Lead {
+  id                  String    @id @default(uuid()) @db.Char(36)
+  organizationId      String    @db.Char(36)
+  reference           String    @db.VarChar(32)
+  fullName            String    @db.VarChar(200)
+  phone               String    @db.VarChar(40)
+  email               String    @db.VarChar(254)
+  city                String    @db.VarChar(120)
+  intendedDestination String    @db.VarChar(120)
+  intendedDegree      String    @db.VarChar(120)
+  preferredSubject    String    @db.VarChar(200)
+  currentEducation    String    @db.VarChar(200)
+  academicScore       String    @db.VarChar(100)
+  englishProficiency  String?   @db.VarChar(120)
+  source              String    @db.VarChar(100)
+  status              String    @db.VarChar(100)
+  assignedEmployeeId  String?   @db.Char(36)
+  createdByUserId     String?   @db.Char(36)
+  enquiryDate         DateTime  @default(now()) @db.Date
+  followUpDate        DateTime? @db.Date
+  followUpTaskId      String?   @db.Char(36)
+  notes               String?   @db.Text
+  convertedStudentId  String?   @db.Char(36)
+  convertedAt         DateTime? @db.DateTime(3)
+  convertedByUserId   String?   @db.Char(36)
+  createdAt           DateTime  @default(now()) @db.DateTime(3)
+  updatedAt           DateTime  @updatedAt @db.DateTime(3)
+
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assignedEmployee User?         @relation("LeadAssignee", fields: [assignedEmployeeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy        User?         @relation("LeadCreator", fields: [createdByUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  convertedStudent Student?      @relation("LeadConvertedStudent", fields: [convertedStudentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  contactHistory   LeadContact[]
+  tasks            Task[]
+  followUps        FollowUp[]
+
+  @@unique([organizationId, reference])
+  @@unique([convertedStudentId, organizationId])
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, assignedEmployeeId])
+  @@index([organizationId, createdByUserId])
+  @@index([organizationId, followUpDate])
+  @@index([organizationId, source])
+}
+
+model LeadContact {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @db.Char(36)
+  leadId         String    @db.Char(36)
+  authorUserId   String?   @db.Char(36)
+  note           String    @db.Text
+  followUpDate   DateTime? @db.Date
+  contactedAt    DateTime  @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead         @relation(fields: [leadId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  author       User?        @relation("LeadContactAuthor", fields: [authorUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, leadId, contactedAt])
+}
+
+model Application {
+  id                 String     @id @default(uuid()) @db.Char(36)
+  organizationId     String     @db.Char(36)
+  reference          String     @db.VarChar(32)
+  studentId          String     @db.Char(36)
+  country            String     @db.VarChar(120)
+  university         String     @db.VarChar(250)
+  program            String     @db.VarChar(250)
+  intake             String     @db.VarChar(100)
+  status             String     @db.VarChar(100)
+  visaStatus         VisaStatus @default(NOT_STARTED)
+  offerDetails       String?    @db.Text
+  submissionDate     DateTime?  @db.Date
+  assignedEmployeeId String?    @db.Char(36)
+  createdByUserId    String?    @db.Char(36)
+  notes              String?    @db.Text
+  createdAt          DateTime   @default(now()) @db.DateTime(3)
+  updatedAt          DateTime   @updatedAt @db.DateTime(3)
+
+  organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  student          Student                    @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignedEmployee User?                      @relation("ApplicationAssignee", fields: [assignedEmployeeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy        User?                      @relation("ApplicationCreator", fields: [createdByUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  deadlines        ApplicationDeadline[]
+  statusHistory    ApplicationStatusHistory[]
+  updates          ApplicationUpdate[]
+  documents        Document[]
+  tasks            Task[]
+
+  @@unique([organizationId, reference])
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, studentId])
+  @@index([organizationId, assignedEmployeeId])
+  @@index([organizationId, createdByUserId])
+  @@index([organizationId, country])
+  @@index([organizationId, visaStatus])
+}
+
+model ApplicationDeadline {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  applicationId  String   @db.Char(36)
+  label          String   @db.VarChar(120)
+  dueDate        DateTime @db.Date
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  application  Application  @relation(fields: [applicationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, applicationId])
+  @@index([organizationId, dueDate])
+}
+
+model ApplicationStatusHistory {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  applicationId  String   @db.Char(36)
+  status         String   @db.VarChar(100)
+  note           String?  @db.Text
+  changedById    String?  @db.Char(36)
+  changedAt      DateTime @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  application  Application  @relation(fields: [applicationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  changedBy    User?        @relation("ApplicationStatusActor", fields: [changedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, applicationId, changedAt])
+}
+
+model ApplicationUpdate {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  applicationId  String   @db.Char(36)
+  text           String   @db.Text
+  createdById    String?  @db.Char(36)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  application  Application  @relation(fields: [applicationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  createdBy    User?        @relation("ApplicationUpdateAuthor", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, applicationId, createdAt])
+}
+
+model Document {
+  id               String         @id @default(uuid()) @db.Char(36)
+  organizationId   String         @db.Char(36)
+  studentId        String         @db.Char(36)
+  applicationId    String?        @db.Char(36)
+  category         String         @db.VarChar(120)
+  originalName     String         @db.VarChar(255)
+  mimeType         String         @db.VarChar(150)
+  sizeBytes        Int
+  sha256           String         @db.Char(64)
+  storageProvider  String         @default("local") @db.VarChar(32)
+  storageKey       String         @unique @db.VarChar(255)
+  status           DocumentStatus @default(UPLOADED)
+  description      String?        @db.Text
+  uploadedByUserId String?        @db.Char(36)
+  createdAt        DateTime       @default(now()) @db.DateTime(3)
+  updatedAt        DateTime       @updatedAt @db.DateTime(3)
+
+  organization  Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  student       Student                 @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  application   Application?            @relation(fields: [applicationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  uploadedBy    User?                   @relation("DocumentUploader", fields: [uploadedByUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  statusHistory DocumentStatusHistory[]
+  reviewNotes   DocumentReviewNote[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, studentId])
+  @@index([organizationId, applicationId])
+  @@index([organizationId, status])
+  @@index([organizationId, category])
+}
+
+model DocumentStatusHistory {
+  id             String         @id @default(uuid()) @db.Char(36)
+  organizationId String         @db.Char(36)
+  documentId     String         @db.Char(36)
+  status         DocumentStatus
+  note           String?        @db.Text
+  changedById    String?        @db.Char(36)
+  changedAt      DateTime       @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  document     Document     @relation(fields: [documentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  changedBy    User?        @relation("DocumentStatusActor", fields: [changedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, documentId, changedAt])
+}
+
+model DocumentReviewNote {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @db.Char(36)
+  documentId     String   @db.Char(36)
+  note           String   @db.Text
+  createdById    String?  @db.Char(36)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  document     Document     @relation(fields: [documentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  createdBy    User?        @relation("DocumentReviewAuthor", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, documentId, createdAt])
+}
+
+model Task {
+  id                 String       @id @default(uuid()) @db.Char(36)
+  organizationId     String       @db.Char(36)
+  title              String       @db.VarChar(200)
+  description        String?      @db.Text
+  category           String       @db.VarChar(120)
+  priority           TaskPriority @default(MEDIUM)
+  status             TaskStatus   @default(PENDING)
+  dueAt              DateTime     @db.DateTime(3)
+  completedAt        DateTime?    @db.DateTime(3)
+  notes              String?      @db.Text
+  studentId          String?      @db.Char(36)
+  leadId             String?      @db.Char(36)
+  applicationId      String?      @db.Char(36)
+  assignedEmployeeId String?      @db.Char(36)
+  createdByUserId    String?      @db.Char(36)
+  createdAt          DateTime     @default(now()) @db.DateTime(3)
+  updatedAt          DateTime     @updatedAt @db.DateTime(3)
+
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  student          Student?            @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  lead             Lead?               @relation(fields: [leadId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  application      Application?        @relation(fields: [applicationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignedEmployee User?               @relation("TaskAssignee", fields: [assignedEmployeeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy        User?               @relation("TaskCreator", fields: [createdByUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  statusHistory    TaskStatusHistory[]
+  followUps        FollowUp[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, assignedEmployeeId, status])
+  @@index([organizationId, createdByUserId])
+  @@index([organizationId, studentId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, applicationId])
+}
+
+model TaskStatusHistory {
+  id             String     @id @default(uuid()) @db.Char(36)
+  organizationId String     @db.Char(36)
+  taskId         String     @db.Char(36)
+  status         TaskStatus
+  note           String?    @db.Text
+  changedById    String?    @db.Char(36)
+  changedAt      DateTime   @default(now()) @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  task         Task         @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  changedBy    User?        @relation("TaskStatusActor", fields: [changedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, taskId, changedAt])
+}
+
+model FollowUp {
+  id                    String                  @id @default(uuid()) @db.Char(36)
+  organizationId        String                  @db.Char(36)
+  taskId                String?                 @db.Char(36)
+  studentId             String?                 @db.Char(36)
+  leadId                String?                 @db.Char(36)
+  interactionType       FollowUpInteractionType @default(CALL)
+  authorUserId          String?                 @db.Char(36)
+  notes                 String                  @db.Text
+  occurredAt            DateTime                @default(now()) @db.DateTime(3)
+  nextFollowUpAt        DateTime?               @db.DateTime(3)
+  nextFollowUpCompleted DateTime?               @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  task         Task?        @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  student      Student?     @relation(fields: [studentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  lead         Lead?        @relation(fields: [leadId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  author       User?        @relation("FollowUpAuthor", fields: [authorUserId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, occurredAt])
+  @@index([organizationId, studentId])
+  @@index([organizationId, leadId])
+  @@index([organizationId, taskId])
+}
+
+model SystemOption {
+  id             String            @id @default(uuid()) @db.Char(36)
+  organizationId String            @db.Char(36)
+  group          SystemOptionGroup
+  label          String            @db.VarChar(120)
+  value          String            @db.VarChar(120)
+  sortOrder      Int               @default(0)
+  isBuiltIn      Boolean           @default(false)
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now()) @db.DateTime(3)
+  updatedAt      DateTime          @updatedAt @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, group, value])
+  @@index([organizationId, group, isActive, sortOrder])
+}
+
+model CustomFieldDefinition {
+  id             String            @id @default(uuid()) @db.Char(36)
+  organizationId String            @db.Char(36)
+  entityType     CustomFieldEntity @default(STUDENT)
+  key            String            @db.VarChar(80)
+  label          String            @db.VarChar(120)
+  fieldType      CustomFieldType   @default(TEXT)
+  options        Json?
+  required       Boolean           @default(false)
+  sortOrder      Int               @default(0)
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now()) @db.DateTime(3)
+  updatedAt      DateTime          @updatedAt @db.DateTime(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, entityType, key])
+  @@index([organizationId, entityType, isActive, sortOrder])
 }
 
 model Role {

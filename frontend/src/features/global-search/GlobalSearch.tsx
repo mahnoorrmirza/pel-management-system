@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { apiClient, type GlobalSearchResultApi } from '../../api/apiClient'
 import Icon from '../../components/Icon'
-import { DEMO_DATA_UPDATED_EVENT } from '../settings/systemSettingsData'
-import {
-  getGlobalSearchIndex,
-  GLOBAL_SEARCH_STORAGE_KEYS,
-  searchGlobalRecords,
-  type SearchPage,
-  type SearchResult,
-} from './globalSearchData'
+import type { SearchPage } from './types'
 
 type GlobalSearchProps = {
   search: string
@@ -15,39 +9,60 @@ type GlobalSearchProps = {
   onOpenRecord: (page: SearchPage, id: string) => void
 }
 
-const categoryOrder = [
-  'Student',
-  'Lead',
-  'Application',
-  'Task',
-  'Employee',
-  'Document',
+const TYPE_TO_META: Record<
+  GlobalSearchResultApi['type'],
+  { label: string; page: SearchPage }
+> = {
+  student: { label: 'Student', page: 'Students' },
+  lead: { label: 'Enquiry', page: 'Leads & Enquiries' },
+  application: { label: 'Application', page: 'Applications' },
+  document: { label: 'Document', page: 'Documents' },
+  task: { label: 'Task', page: 'Tasks & Follow-ups' },
+  employee: { label: 'Team', page: 'Employees' },
+}
+
+const CATEGORY_ORDER: GlobalSearchResultApi['type'][] = [
+  'student',
+  'lead',
+  'application',
+  'task',
+  'employee',
+  'document',
 ]
 
 function GlobalSearch({ search, onSearch, onOpenRecord }: GlobalSearchProps) {
-  const [index, setIndex] = useState(getGlobalSearchIndex)
+  const [results, setResults] = useState<GlobalSearchResultApi[]>([])
+  const [loading, setLoading] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const results = searchGlobalRecords(index, search)
 
   useEffect(() => {
-    const refresh = () => setIndex(getGlobalSearchIndex())
-    const refreshStoredRecords = (event: StorageEvent) => {
-      if (
-        event.key === null ||
-        GLOBAL_SEARCH_STORAGE_KEYS.some((key) => key === event.key)
-      ) {
-        refresh()
+    const trimmed = search.trim()
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      if (trimmed.length < 2) {
+        if (!cancelled) {
+          setResults([])
+          setLoading(false)
+        }
+        return
       }
-    }
-    window.addEventListener(DEMO_DATA_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refreshStoredRecords)
+      setLoading(true)
+      try {
+        const res = await apiClient.searchGlobal(trimmed)
+        if (!cancelled) setResults(res.results)
+      } catch {
+        if (!cancelled) setResults([])
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }, 220)
     return () => {
-      window.removeEventListener(DEMO_DATA_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refreshStoredRecords)
+      cancelled = true
+      window.clearTimeout(timer)
     }
-  }, [])
+  }, [search])
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -72,25 +87,16 @@ function GlobalSearch({ search, onSearch, onOpenRecord }: GlobalSearchProps) {
 
   const categories = useMemo(
     () =>
-      categoryOrder
-        .map((type) => ({
-          type,
-          results: results.filter((result) => result.type === type),
-        }))
-        .filter((category) => category.results.length > 0),
+      CATEGORY_ORDER.map((type) => ({
+        type,
+        label: TYPE_TO_META[type].label,
+        items: results.filter((r) => r.type === type),
+      })).filter((c) => c.items.length > 0),
     [results],
   )
-  function chooseResult(result: SearchResult) {
-    setIsOpen(false)
-    onSearch('')
-    onOpenRecord(result.page, result.id)
-  }
 
   return (
-    <div
-      className="global-search-container"
-      ref={containerRef}
-    >
+    <div className="global-search-container" ref={containerRef}>
       <label className="search-box">
         <Icon name="search" size={19} />
         <input
@@ -103,12 +109,7 @@ function GlobalSearch({ search, onSearch, onOpenRecord }: GlobalSearchProps) {
             setIsOpen(true)
           }}
           onFocus={() => setIsOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setIsOpen(false)
-            }
-          }}
-          placeholder="Search students, leads, applications..."
+          placeholder="Search students, enquiries, applications..."
           ref={inputRef}
           role="combobox"
           type="search"
@@ -139,46 +140,49 @@ function GlobalSearch({ search, onSearch, onOpenRecord }: GlobalSearchProps) {
         >
           <div className="global-search-heading">
             <span>Search results</span>
-            <span>{results.length} found</span>
+            <span>{loading ? 'Searching…' : `${results.length} found`}</span>
           </div>
-          {!search.trim() ? (
+          {search.trim().length < 2 ? (
             <div className="global-search-empty">
-              <strong>Search all records</strong>
-              <span>Type a name, reference ID, email, phone or keyword.</span>
+              <strong>Search your workspace</strong>
+              <span>Type at least 2 characters — name, reference, email, or phone.</span>
+            </div>
+          ) : loading ? (
+            <div className="global-search-empty" role="status">
+              <strong>Searching…</strong>
+              <span>Checking records you have access to.</span>
             </div>
           ) : categories.length === 0 ? (
             <div className="global-search-empty" role="status">
-              <strong>No matching records</strong>
-              <span>Try a name, reference ID, email or keyword.</span>
+              <strong>No results found.</strong>
+              <span>Try another search term.</span>
             </div>
           ) : (
-            categories.map(({ type, results: categoryResults }) => (
+            categories.map(({ type, label, items }) => (
               <section className="global-search-category" key={type}>
                 <h2>
-                  {type}
-                  <span>{categoryResults.length}</span>
+                  {label}
+                  <span>{items.length}</span>
                 </h2>
-                {categoryResults.slice(0, 5).map((result) => (
+                {items.map((item) => (
                   <button
-                    aria-label={`Open ${result.type}: ${result.title}, ${result.identifier}`}
                     className="global-search-result"
-                    key={`${result.type}-${result.id}`}
-                    onClick={() => chooseResult(result)}
+                    key={`${item.type}-${item.id}`}
+                    onClick={() => {
+                      setIsOpen(false)
+                      onSearch('')
+                      onOpenRecord(TYPE_TO_META[item.type].page, item.id)
+                    }}
                     role="option"
                     type="button"
                   >
                     <span className="global-result-copy">
-                      <strong>{result.title}</strong>
-                      <span>{result.detail}</span>
+                      <strong>{item.title}</strong>
+                      <span>{item.subtitle}</span>
                     </span>
-                    <span className="global-result-id">{result.identifier}</span>
+                    <span className="global-result-id">{item.badge}</span>
                   </button>
                 ))}
-                {categoryResults.length > 5 && (
-                  <span className="global-search-more">
-                    +{categoryResults.length - 5} more {type.toLowerCase()} results
-                  </span>
-                )}
               </section>
             ))
           )}

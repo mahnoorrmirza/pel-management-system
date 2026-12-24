@@ -6,8 +6,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma, StudentStatus, UserStatus } from "../generated/prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { ReferenceSequenceService } from "../common/reference-sequence.service";
+import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { ListStudentsQueryDto } from "./dto/list-students-query.dto";
 import { StudentAcademicRecordDto } from "./dto/student-academic-record.dto";
@@ -30,11 +32,14 @@ const studentSelect = {
   intendedDegree: true,
   preferredSubject: true,
   assignedEmployeeId: true,
+  createdByUserId: true,
+  sourceLeadId: true,
   assignedEmployee: {
     select: { id: true, firstName: true, lastName: true, email: true },
   },
   status: true,
   notes: true,
+  customFields: true,
   createdAt: true,
   updatedAt: true,
   academicHistory: {
@@ -52,9 +57,48 @@ const studentSelect = {
   },
 } satisfies Prisma.StudentSelect;
 
-function isAdministrator(user: AuthenticatedUser): boolean {
-  return user.roles.some((role) => role.key === "admin");
-}
+const studentDetailSelect = {
+  ...studentSelect,
+  applications: {
+    select: {
+      id: true,
+      reference: true,
+      country: true,
+      university: true,
+      program: true,
+      intake: true,
+      status: true,
+      visaStatus: true,
+      submissionDate: true,
+      updatedAt: true,
+    },
+    orderBy: [{ createdAt: "desc" }],
+  },
+  documents: {
+    select: {
+      id: true,
+      category: true,
+      originalName: true,
+      mimeType: true,
+      sizeBytes: true,
+      status: true,
+      applicationId: true,
+      createdAt: true,
+    },
+    orderBy: [{ createdAt: "desc" }],
+  },
+  tasks: {
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      priority: true,
+      status: true,
+      dueAt: true,
+    },
+    orderBy: [{ dueAt: "asc" }],
+  },
+} satisfies Prisma.StudentSelect;
 
 function toDatabaseDate(value: string | null | undefined): Date | null {
   return value ? new Date(`${value}T00:00:00.000Z`) : null;
@@ -82,7 +126,11 @@ function toAcademicRecordData(
 
 @Injectable()
 export class StudentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scope: AccessScopeService,
+    private readonly sequences: ReferenceSequenceService,
+  ) {}
 
   async list(
     actorOrOrganizationId: AuthenticatedUser | string,
@@ -92,50 +140,61 @@ export class StudentsService {
       typeof actorOrOrganizationId === "string"
         ? actorOrOrganizationId
         : actorOrOrganizationId.organizationId;
-    const scope =
+    const scopeWhere =
       typeof actorOrOrganizationId === "string"
         ? {}
-        : this.studentScope(actorOrOrganizationId, "view");
-    const where: Prisma.StudentWhereInput = {
-      organizationId,
-      ...scope,
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.intendedDestination
-        ? { intendedDestination: query.intendedDestination }
-        : {}),
-      ...(query.educationLevel ? { educationLevel: query.educationLevel } : {}),
-      ...(query.assignedEmployeeId
-        ? { assignedEmployeeId: query.assignedEmployeeId }
-        : {}),
-    };
+        : ((await this.scope.buildRecordWhere(
+            actorOrOrganizationId,
+            "students",
+            "view",
+          )) as Prisma.StudentWhereInput);
+
+    const conditions: Prisma.StudentWhereInput[] = [
+      { organizationId },
+      scopeWhere,
+    ];
+    if (query.status) conditions.push({ status: query.status });
+    if (query.intendedDestination) {
+      conditions.push({ intendedDestination: query.intendedDestination });
+    }
+    if (query.educationLevel) {
+      conditions.push({ educationLevel: query.educationLevel });
+    }
+    if (query.assignedEmployeeId) {
+      conditions.push({ assignedEmployeeId: query.assignedEmployeeId });
+    }
 
     const search = query.search?.trim();
     if (search) {
-      where.OR = [
-        { reference: { contains: search } },
-        { fullName: { contains: search } },
-        { email: { contains: search } },
-        { phone: { contains: search } },
-        { city: { contains: search } },
-        { educationLevel: { contains: search } },
-        { previousQualification: { contains: search } },
-        { academicScore: { contains: search } },
-        { intendedDestination: { contains: search } },
-        { intendedDegree: { contains: search } },
-        { preferredSubject: { contains: search } },
-        {
-          academicHistory: {
-            some: {
-              OR: [
-                { qualification: { contains: search } },
-                { institution: { contains: search } },
-                { fieldOfStudy: { contains: search } },
-              ],
+      conditions.push({
+        OR: [
+          { reference: { contains: search } },
+          { fullName: { contains: search } },
+          { email: { contains: search } },
+          { phone: { contains: search } },
+          { city: { contains: search } },
+          { educationLevel: { contains: search } },
+          { previousQualification: { contains: search } },
+          { academicScore: { contains: search } },
+          { intendedDestination: { contains: search } },
+          { intendedDegree: { contains: search } },
+          { preferredSubject: { contains: search } },
+          {
+            academicHistory: {
+              some: {
+                OR: [
+                  { qualification: { contains: search } },
+                  { institution: { contains: search } },
+                  { fieldOfStudy: { contains: search } },
+                ],
+              },
             },
           },
-        },
-      ];
+        ],
+      });
     }
+
+    const where: Prisma.StudentWhereInput = { AND: conditions };
 
     const orderBy =
       query.sortBy === "fullName"
@@ -173,31 +232,58 @@ export class StudentsService {
       typeof actorOrOrganizationId === "string"
         ? actorOrOrganizationId
         : actorOrOrganizationId.organizationId;
-    const scope =
+    const scopeWhere =
       typeof actorOrOrganizationId === "string"
         ? {}
-        : this.studentScope(actorOrOrganizationId, "view");
+        : ((await this.scope.buildRecordWhere(
+            actorOrOrganizationId,
+            "students",
+            "view",
+          )) as Prisma.StudentWhereInput);
+
     const student = await this.prisma.student.findFirst({
-      where: { id: studentId, organizationId, ...scope },
-      select: studentSelect,
+      where: { id: studentId, organizationId, ...scopeWhere },
+      select: studentDetailSelect,
     });
 
     if (!student) {
       throw new NotFoundException("Student not found");
     }
 
-    return toStudentResponse(student);
+    const activity = await this.prisma.auditLog.findMany({
+      where: {
+        organizationId,
+        entityType: "Student",
+        entityId: student.id,
+      },
+      orderBy: [{ createdAt: "desc" }],
+      take: 25,
+      select: {
+        id: true,
+        action: true,
+        metadata: true,
+        createdAt: true,
+        actor: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+
+    return { ...toStudentResponse(student), activity };
   }
 
   async create(actor: AuthenticatedUser, dto: CreateStudentDto) {
     if (
-      !isAdministrator(actor) &&
+      !this.scope.isAdministrator(actor) &&
       !actor.permissions.includes("students.create")
     ) {
       throw new ForbiddenException(
         "You do not have permission to create student records",
       );
     }
+
+    const sanitizedCustomFields = await this.sanitizeCustomFields(
+      actor.organizationId,
+      dto.customFields,
+    );
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
@@ -209,9 +295,10 @@ export class StudentsService {
           );
         }
 
-        const reference = await this.generateNextReference(
+        const reference = await this.sequences.next(
           transaction,
           actor.organizationId,
+          "student",
         );
         const created = await transaction.student.create({
           data: {
@@ -229,8 +316,17 @@ export class StudentsService {
             intendedDegree: dto.intendedDegree,
             preferredSubject: dto.preferredSubject,
             assignedEmployeeId: dto.assignedEmployeeId ?? null,
+            createdByUserId: actor.id,
             status: StudentStatus.NEW_ENQUIRY,
             notes: dto.notes || null,
+            ...(sanitizedCustomFields !== undefined
+              ? {
+                  customFields:
+                    sanitizedCustomFields === null
+                      ? Prisma.JsonNull
+                      : (sanitizedCustomFields as Prisma.InputJsonValue),
+                }
+              : {}),
           },
           select: { id: true },
         });
@@ -281,8 +377,13 @@ export class StudentsService {
     studentId: string,
     dto: UpdateStudentDto,
   ) {
-    const scope = this.studentScope(actor, "update");
-    const { academicHistory, ...profile } = dto;
+    const scopeWhere = (await this.scope.buildRecordWhere(
+      actor,
+      "students",
+      "update",
+    )) as Prisma.StudentWhereInput;
+
+    const { academicHistory, customFields, ...profile } = dto;
     const data: Prisma.StudentUncheckedUpdateInput = {};
 
     if (profile.fullName !== undefined) data.fullName = profile.fullName;
@@ -316,6 +417,17 @@ export class StudentsService {
     if (profile.status !== undefined) data.status = profile.status;
     if (profile.notes !== undefined) data.notes = profile.notes || null;
 
+    if (customFields !== undefined) {
+      const sanitized = await this.sanitizeCustomFields(
+        actor.organizationId,
+        customFields,
+      );
+      data.customFields =
+        sanitized === null
+          ? Prisma.JsonNull
+          : (sanitized as Prisma.InputJsonValue);
+    }
+
     if (Object.keys(data).length === 0 && academicHistory === undefined) {
       throw new BadRequestException(
         "Provide at least one student field to update",
@@ -328,7 +440,7 @@ export class StudentsService {
           where: {
             id: studentId,
             organizationId: actor.organizationId,
-            ...scope,
+            ...scopeWhere,
           },
           select: { id: true },
         });
@@ -339,7 +451,7 @@ export class StudentsService {
         if (profile.assignedEmployeeId !== undefined) {
           if (
             profile.assignedEmployeeId === null &&
-            !isAdministrator(actor) &&
+            !this.scope.isAdministrator(actor) &&
             !actor.permissions.includes("students.assign")
           ) {
             throw new ForbiddenException(
@@ -422,6 +534,27 @@ export class StudentsService {
     }
   }
 
+  private async sanitizeCustomFields(
+    organizationId: string,
+    input: Record<string, unknown> | null | undefined,
+  ): Promise<Record<string, unknown> | null | undefined> {
+    if (input === undefined || input === null) {
+      return input;
+    }
+    const defs = await this.prisma.customFieldDefinition.findMany({
+      where: { organizationId, entityType: "STUDENT", isActive: true },
+      select: { key: true, label: true, required: true },
+    });
+    const allowedKeys = new Set(defs.map((d) => d.key));
+    const cleaned: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (allowedKeys.has(key)) {
+        cleaned[key] = value;
+      }
+    }
+    return cleaned;
+  }
+
   private async assertAssigneeAvailable(
     transaction: Prisma.TransactionClient,
     actor: AuthenticatedUser,
@@ -434,7 +567,7 @@ export class StudentsService {
         status: UserStatus.ACTIVE,
         deactivatedAt: null,
       },
-      select: { id: true, managerId: true },
+      select: { id: true },
     });
     if (!employee) {
       throw new BadRequestException(
@@ -442,91 +575,6 @@ export class StudentsService {
       );
     }
 
-    if (isAdministrator(actor) || employeeId === actor.id) {
-      return;
-    }
-    if (
-      actor.permissions.includes("students.assign") &&
-      employee.managerId === actor.id
-    ) {
-      return;
-    }
-    throw new ForbiddenException(
-      "You cannot assign students outside your permitted team",
-    );
-  }
-
-  private studentScope(
-    actor: AuthenticatedUser,
-    operation: "view" | "update",
-  ): Prisma.StudentWhereInput {
-    if (isAdministrator(actor)) {
-      return {};
-    }
-
-    const allPermission =
-      operation === "view" ? "students.view.all" : "students.update.all";
-    const teamPermission =
-      operation === "view" ? "students.view.team" : "students.update.team";
-    const assignedPermission =
-      operation === "view"
-        ? "students.view.assigned"
-        : "students.update.assigned";
-
-    if (actor.permissions.includes(allPermission)) {
-      return {};
-    }
-    if (actor.permissions.includes(teamPermission)) {
-      return {
-        OR: [
-          { assignedEmployeeId: actor.id },
-          {
-            assignedEmployee: {
-              is: { managerId: actor.id },
-            },
-          },
-        ],
-      };
-    }
-    if (actor.permissions.includes(assignedPermission)) {
-      return { assignedEmployeeId: actor.id };
-    }
-    throw new ForbiddenException(
-      operation === "view"
-        ? "You do not have permission to view student records"
-        : "You do not have permission to update student records",
-    );
-  }
-
-  private async generateNextReference(
-    transaction: Prisma.TransactionClient,
-    organizationId: string,
-  ): Promise<string> {
-    const organizations = await transaction.$queryRaw<{ id: string }[]>`
-      SELECT id
-      FROM Organization
-      WHERE id = ${organizationId}
-      FOR UPDATE
-    `;
-    if (organizations.length === 0) {
-      throw new NotFoundException("Organization not found");
-    }
-
-    const year = new Date().getUTCFullYear();
-    const prefix = `PEL-${year}-`;
-    const nextYearPrefix = `PEL-${year + 1}-`;
-    const existing = await transaction.student.findMany({
-      where: {
-        organizationId,
-        reference: { gte: prefix, lt: nextYearPrefix },
-      },
-      select: { reference: true },
-    });
-    const sequence = existing.reduce((highest, { reference }) => {
-      const match = new RegExp(`^PEL-${year}-(\\d+)$`).exec(reference);
-      return match ? Math.max(highest, Number(match[1])) : highest;
-    }, 0);
-
-    return `${prefix}${String(sequence + 1).padStart(4, "0")}`;
+    await this.scope.assertCanAssignTo(actor, employeeId, "students.assign");
   }
 }

@@ -182,7 +182,22 @@
 .pel-login-error { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; padding: 12px 13px; border: 1px solid #efc8c8; border-radius: 9px; color: #a13e3e; background: #fff6f5; font-size: 12px; line-height: 1.5; }
 .pel-login-error-dot { flex: 0 0 7px; width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; background: #ca5b5b; }
 [data-theme='dark'] .pel-login-error { border-color: #673b43; color: #ffb6b6; background: #35232b; }
-.pel-login-secure-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 27px; color: var(--pel-muted); font-size: 10px; }
+.pel-login-mode-toggle {
+  width: 100%;
+  margin-top: 14px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--pel-navy);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-theme='dark'] .pel-login-mode-toggle { color: var(--pel-gold); }
+.pel-login-secure-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; color: var(--pel-muted); font-size: 10px; }
 .pel-login-lock { color: var(--pel-gold); font-size: 13px; }
 .pel-login-footer { width: 100%; max-width: 390px; display: flex; justify-content: space-between; gap: 12px; margin: 44px auto 0; color: var(--pel-muted); font-size: 10px; }
 

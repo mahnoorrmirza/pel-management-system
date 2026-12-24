@@ -1,7 +1,10 @@
 import type {
   DashboardActivity,
+  DashboardDeadlineItem,
   DashboardMetric,
+  DashboardStatusSlice,
   DashboardSummary,
+  DashboardTaskDueItem,
 } from '../data/dashboardData'
 
 export interface AuthenticatedRole {
@@ -17,6 +20,7 @@ export interface AuthenticatedUser {
   firstName: string
   lastName: string
   phone: string | null
+  mustChangePassword?: boolean
   roles: AuthenticatedRole[]
   permissions: string[]
 }
@@ -32,6 +36,18 @@ export interface LoginResponse {
   tokenType: 'Bearer'
   expiresIn: number
   user: AuthenticatedUser
+}
+
+export interface PaginationMeta {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+export interface PaginatedResponse<T> {
+  data: T[]
+  pagination: PaginationMeta
 }
 
 export type StudentStatus =
@@ -56,6 +72,8 @@ export interface StudentApiRecord {
   intendedDegree: string
   preferredSubject: string
   assignedEmployeeId: string | null
+  createdByUserId?: string | null
+  sourceLeadId?: string | null
   assignedEmployee: {
     id: string
     firstName: string
@@ -64,6 +82,7 @@ export interface StudentApiRecord {
   } | null
   status: StudentStatus
   notes: string | null
+  customFields?: Record<string, unknown> | null
   createdAt: string
   updatedAt: string
   academicHistory: {
@@ -78,6 +97,46 @@ export interface StudentApiRecord {
   }[]
 }
 
+export interface StudentDetailApiRecord extends StudentApiRecord {
+  applications?: {
+    id: string
+    reference: string
+    country: string
+    university: string
+    program: string
+    intake: string
+    status: string
+    visaStatus: string
+    submissionDate: string | null
+    updatedAt: string
+  }[]
+  documents?: {
+    id: string
+    category: string
+    originalName: string
+    mimeType: string
+    sizeBytes: number
+    status: string
+    applicationId: string | null
+    createdAt: string
+  }[]
+  tasks?: {
+    id: string
+    title: string
+    category: string
+    priority: string
+    status: string
+    dueAt: string
+  }[]
+  activity?: {
+    id: string
+    action: string
+    metadata: unknown
+    createdAt: string
+    actor: { id: string; firstName: string; lastName: string } | null
+  }[]
+}
+
 export interface StudentListQuery {
   page: number
   pageSize: number
@@ -88,14 +147,168 @@ export interface StudentListQuery {
   sortOrder: 'asc' | 'desc'
 }
 
-export interface StudentListResponse {
-  data: StudentApiRecord[]
-  pagination: {
-    page: number
-    pageSize: number
-    total: number
-    totalPages: number
-  }
+export type StudentListResponse = PaginatedResponse<StudentApiRecord>
+
+export interface StudentMutationPayload {
+  fullName: string
+  email: string
+  phone: string
+  dateOfBirth: string
+  city: string
+  educationLevel: string
+  previousQualification: string
+  academicScore: string
+  intendedDestination: string
+  intendedDegree: string
+  preferredSubject: string
+  assignedEmployeeId?: string | null
+  notes?: string
+  status?: StudentStatus
+  customFields?: Record<string, unknown> | null
+}
+
+export interface LeadApiRecord {
+  id: string
+  reference: string
+  fullName: string
+  phone: string
+  email: string
+  city: string
+  intendedDestination: string
+  intendedDegree: string
+  preferredSubject: string
+  currentEducation: string
+  academicScore: string
+  englishProficiency: string | null
+  source: string
+  status: string
+  assignedEmployeeId: string | null
+  createdByUserId: string | null
+  enquiryDate: string
+  followUpDate: string | null
+  followUpTaskId: string | null
+  notes: string | null
+  convertedStudentId: string | null
+  convertedAt: string | null
+  createdAt: string
+  updatedAt: string
+  assignedEmployee: { id: string; firstName: string; lastName: string; email: string } | null
+  convertedStudent: { id: string; reference: string; fullName: string } | null
+  contactHistory: {
+    id: string
+    note: string
+    followUpDate: string | null
+    contactedAt: string
+    author: { id: string; firstName: string; lastName: string } | null
+  }[]
+}
+
+export interface ApplicationApiRecord {
+  id: string
+  reference: string
+  studentId: string
+  country: string
+  university: string
+  program: string
+  intake: string
+  status: string
+  visaStatus: string
+  offerDetails: string | null
+  submissionDate: string | null
+  assignedEmployeeId: string | null
+  createdByUserId: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+  student: { id: string; reference: string; fullName: string; email: string; phone: string }
+  assignedEmployee: { id: string; firstName: string; lastName: string; email: string } | null
+  deadlines: { id: string; label: string; dueDate: string; createdAt: string }[]
+  statusHistory: {
+    id: string
+    status: string
+    note: string | null
+    changedAt: string
+    changedBy: { id: string; firstName: string; lastName: string } | null
+  }[]
+  updates: {
+    id: string
+    text: string
+    createdAt: string
+    createdBy: { id: string; firstName: string; lastName: string } | null
+  }[]
+  _count?: { documents: number; tasks: number }
+}
+
+export interface DocumentApiRecord {
+  id: string
+  studentId: string
+  applicationId: string | null
+  category: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  sha256: string
+  storageProvider: string
+  status: string
+  description: string | null
+  uploadedByUserId: string | null
+  createdAt: string
+  updatedAt: string
+  student: { id: string; reference: string; fullName: string }
+  application: { id: string; reference: string; university: string; program: string } | null
+  uploadedBy: { id: string; firstName: string; lastName: string } | null
+  statusHistory: {
+    id: string
+    status: string
+    note: string | null
+    changedAt: string
+    changedBy: { id: string; firstName: string; lastName: string } | null
+  }[]
+  reviewNotes: {
+    id: string
+    note: string
+    createdAt: string
+    createdBy: { id: string; firstName: string; lastName: string } | null
+  }[]
+}
+
+export interface TaskApiRecord {
+  id: string
+  title: string
+  description: string | null
+  category: string
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+  dueAt: string
+  completedAt: string | null
+  notes: string | null
+  studentId: string | null
+  leadId: string | null
+  applicationId: string | null
+  assignedEmployeeId: string | null
+  createdByUserId: string | null
+  createdAt: string
+  updatedAt: string
+  student: { id: string; reference: string; fullName: string } | null
+  lead: { id: string; reference: string; fullName: string } | null
+  application: { id: string; reference: string; university: string; program: string } | null
+  assignedEmployee: { id: string; firstName: string; lastName: string; email: string } | null
+  createdBy: { id: string; firstName: string; lastName: string } | null
+  statusHistory: {
+    id: string
+    status: string
+    note: string | null
+    changedAt: string
+    changedBy: { id: string; firstName: string; lastName: string } | null
+  }[]
+  followUps: {
+    id: string
+    interactionType: string
+    notes: string
+    occurredAt: string
+    nextFollowUpAt: string | null
+    author: { id: string; firstName: string; lastName: string } | null
+  }[]
 }
 
 export interface EmployeeApiRecord {
@@ -118,20 +331,107 @@ export interface EmployeeApiRecord {
   roles: AuthenticatedRole[]
 }
 
-export interface StudentMutationPayload {
-  fullName: string
-  email: string
-  phone: string
-  dateOfBirth: string
-  city: string
-  educationLevel: string
-  previousQualification: string
-  academicScore: string
-  intendedDestination: string
-  intendedDegree: string
-  preferredSubject: string
-  notes?: string
-  status?: StudentStatus
+export interface RoleApiRecord {
+  id: string
+  organizationId: string
+  name: string
+  key: string
+  description: string | null
+  isSystem: boolean
+  deactivatedAt: string | null
+  memberCount?: number
+  permissions: string[]
+}
+
+export interface PermissionApiRecord {
+  id: string
+  key: string
+  name: string
+  description: string | null
+  category?: string
+}
+
+export interface SystemOptionApiRecord {
+  id: string
+  group: string
+  label: string
+  value: string
+  sortOrder: number
+  isBuiltIn: boolean
+  isActive: boolean
+}
+
+export interface CustomFieldApiRecord {
+  id: string
+  entityType: 'STUDENT'
+  key: string
+  label: string
+  fieldType:
+    | 'TEXT'
+    | 'TEXTAREA'
+    | 'NUMBER'
+    | 'DATE'
+    | 'SELECT'
+    | 'MULTI_SELECT'
+    | 'CHECKBOX'
+    | 'EMAIL'
+    | 'PHONE'
+    | 'URL'
+  options: string[] | null
+  required: boolean
+  sortOrder: number
+  isActive: boolean
+}
+
+export interface SettingsPayload {
+  organization: {
+    id: string
+    name: string
+    slug: string
+    settings: Record<string, unknown> | null
+    updatedAt: string
+  }
+  preferences: Record<string, unknown>
+  options: SystemOptionApiRecord[]
+  customFields: CustomFieldApiRecord[]
+}
+
+export interface ReportsSummaryApi {
+  range: { dateFrom: string | null; dateTo: string | null }
+  overview: {
+    totalStudents: number
+    totalLeads: number
+    convertedLeads: number
+    conversionRate: number
+    totalApplications: number
+    overdueTasks: number
+  }
+  studentsByStatus: { label: string; count: number }[]
+  leadsByStatus: { label: string; count: number }[]
+  leadsBySource: { label: string; count: number }[]
+  applicationsByStatus: { label: string; count: number }[]
+  applicationsByCountry: { label: string; count: number }[]
+  applicationsByUniversity: { label: string; count: number }[]
+  applicationsByIntake: { label: string; count: number }[]
+  applicationsByVisaStatus: { label: string; count: number }[]
+  documentsByStatus: { label: string; count: number }[]
+  tasksByStatus: { label: string; count: number }[]
+  employeeWorkload: {
+    id: string
+    name: string
+    jobTitle: string | null
+    students: number
+    applications: number
+    openTasks: number
+  }[]
+}
+
+export interface GlobalSearchResultApi {
+  id: string
+  type: 'student' | 'lead' | 'application' | 'document' | 'task' | 'employee'
+  title: string
+  subtitle: string
+  badge: string
 }
 
 export type ApiErrorKind =
@@ -230,6 +530,31 @@ function isDashboardActivity(value: unknown): value is DashboardActivity {
   )
 }
 
+function isStatusSlice(value: unknown): value is DashboardStatusSlice {
+  return isRecord(value) && typeof value.status === 'string' && typeof value.count === 'number'
+}
+
+function isDeadlineItem(value: unknown): value is DashboardDeadlineItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.applicationId === 'string' &&
+    typeof value.studentName === 'string' &&
+    typeof value.university === 'string' &&
+    typeof value.dueDate === 'string'
+  )
+}
+
+function isTaskDueItem(value: unknown): value is DashboardTaskDueItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.dueAt === 'string' &&
+    typeof value.isOverdue === 'boolean'
+  )
+}
+
 function isDashboardSummary(value: unknown): value is DashboardSummary {
   return (
     isRecord(value) &&
@@ -239,7 +564,16 @@ function isDashboardSummary(value: unknown): value is DashboardSummary {
     isDashboardMetric(value.metrics.newEnquiries) &&
     isDashboardMetric(value.metrics.visaApproved) &&
     isRecord(value.applicationOverview) &&
-    value.applicationOverview.status === 'not_connected' &&
+    (value.applicationOverview.status === 'available' ||
+      value.applicationOverview.status === 'not_authorized') &&
+    Array.isArray(value.applicationOverview.breakdown) &&
+    value.applicationOverview.breakdown.every(isStatusSlice) &&
+    isRecord(value.upcomingDeadlines) &&
+    Array.isArray(value.upcomingDeadlines.items) &&
+    value.upcomingDeadlines.items.every(isDeadlineItem) &&
+    isRecord(value.tasksDue) &&
+    Array.isArray(value.tasksDue.items) &&
+    value.tasksDue.items.every(isTaskDueItem) &&
     isRecord(value.recentActivity) &&
     (value.recentActivity.status === 'available' ||
       value.recentActivity.status === 'not_authorized') &&
@@ -289,22 +623,7 @@ function isStudentApiRecord(value: unknown): value is StudentApiRecord {
     (typeof value.notes === 'string' || value.notes === null) &&
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string' &&
-    Array.isArray(value.academicHistory) &&
-    value.academicHistory.every(
-      (record) =>
-        isRecord(record) &&
-        typeof record.id === 'string' &&
-        typeof record.qualification === 'string' &&
-        (typeof record.institution === 'string' ||
-          record.institution === null) &&
-        (typeof record.fieldOfStudy === 'string' ||
-          record.fieldOfStudy === null) &&
-        typeof record.result === 'string' &&
-        (typeof record.completedAt === 'string' ||
-          record.completedAt === null) &&
-        typeof record.createdAt === 'string' &&
-        typeof record.updatedAt === 'string',
-    )
+    Array.isArray(value.academicHistory)
   )
 }
 
@@ -325,19 +644,7 @@ function isEmployeeApiRecord(value: unknown): value is EmployeeApiRecord {
     (value.status === 'INVITED' ||
       value.status === 'ACTIVE' ||
       value.status === 'DEACTIVATED') &&
-    (typeof value.deactivatedAt === 'string' ||
-      value.deactivatedAt === null) &&
-    (typeof value.lastLoginAt === 'string' || value.lastLoginAt === null) &&
-    typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string' &&
-    Array.isArray(value.roles) &&
-    value.roles.every(
-      (role) =>
-        isRecord(role) &&
-        typeof role.id === 'string' &&
-        typeof role.key === 'string' &&
-        typeof role.name === 'string',
-    )
+    Array.isArray(value.roles)
   )
 }
 
@@ -361,19 +668,12 @@ function isStudentListResponse(value: unknown): value is StudentListResponse {
 function createBrowserSessionStorage(): SessionTokenStorage {
   function getStorage(): Storage {
     if (typeof window === 'undefined') {
-      throw new ApiError(
-        'Browser session storage is unavailable.',
-        'storage',
-      )
+      throw new ApiError('Browser session storage is unavailable.', 'storage')
     }
-
     try {
       return window.sessionStorage
     } catch {
-      throw new ApiError(
-        'Browser session storage is unavailable.',
-        'storage',
-      )
+      throw new ApiError('Browser session storage is unavailable.', 'storage')
     }
   }
 
@@ -409,18 +709,26 @@ function getErrorMessage(body: unknown, status: number): string {
   if (isRecord(body)) {
     const message = body.message
     if (typeof message === 'string') return message
-    if (
-      Array.isArray(message) &&
-      message.every((item) => typeof item === 'string')
-    ) {
+    if (Array.isArray(message) && message.every((item) => typeof item === 'string')) {
       return message.join(' ')
     }
   }
 
-  if (status === 401) return 'Your session is no longer valid. Sign in again.'
-  if (status === 403) return 'You do not have permission to do that.'
-  if (status >= 500) return 'The server could not complete the request.'
-  return 'The request could not be completed.'
+  if (status === 401) return 'Your session expired. Sign in again.'
+  if (status === 403) return 'You don’t have permission to do that.'
+  if (status >= 500) return 'Something went wrong on the server. Give it another try.'
+  return 'That request didn’t go through. Check your details and try again.'
+}
+
+function toQueryString(params: Record<string, string | number | boolean | undefined | null>) {
+  const sp = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      sp.set(key, String(value))
+    }
+  }
+  const str = sp.toString()
+  return str ? `?${str}` : ''
 }
 
 export function createApiClient({
@@ -434,7 +742,7 @@ export function createApiClient({
     const normalizedBaseUrl = baseUrl.trim()
     if (!normalizedBaseUrl) {
       throw new ApiError(
-        'Set VITE_API_BASE_URL to the backend API base URL.',
+        'Backend API URL is not configured. Set VITE_API_BASE_URL.',
         'configuration',
       )
     }
@@ -443,17 +751,11 @@ export function createApiClient({
     try {
       base = new URL(`${normalizedBaseUrl.replace(/\/+$/, '')}/`)
     } catch {
-      throw new ApiError(
-        'VITE_API_BASE_URL must be a valid absolute URL.',
-        'configuration',
-      )
+      throw new ApiError('VITE_API_BASE_URL must be a valid URL.', 'configuration')
     }
 
     if (base.protocol !== 'http:' && base.protocol !== 'https:') {
-      throw new ApiError(
-        'VITE_API_BASE_URL must use HTTP or HTTPS.',
-        'configuration',
-      )
+      throw new ApiError('VITE_API_BASE_URL must use HTTP or HTTPS.', 'configuration')
     }
 
     return new URL(path.replace(/^\/+/, ''), base).toString()
@@ -462,13 +764,12 @@ export function createApiClient({
   async function readResponseBody(response: Response): Promise<unknown> {
     const text = await response.text()
     if (!text) return undefined
-
     try {
       return JSON.parse(text) as unknown
     } catch {
       if (response.ok) {
         throw new ApiError(
-          'The server returned an invalid response.',
+          'The server returned an unexpected response.',
           'invalid-response',
           response.status,
         )
@@ -485,7 +786,10 @@ export function createApiClient({
     const token = authenticated ? tokenStorage.getToken() : null
     const headers = new Headers({ Accept: 'application/json' })
 
-    if (options.body !== undefined) {
+    const isFormData =
+      typeof FormData !== 'undefined' && options.body instanceof FormData
+
+    if (options.body !== undefined && !isFormData) {
       headers.set('Content-Type', 'application/json')
     }
     if (token) {
@@ -501,11 +805,13 @@ export function createApiClient({
         body:
           options.body === undefined
             ? undefined
-            : JSON.stringify(options.body),
+            : isFormData
+              ? (options.body as FormData)
+              : JSON.stringify(options.body),
       })
     } catch {
       throw new ApiError(
-        'Could not reach the backend. Check your connection and try again.',
+        'Could not reach the backend server. Check your connection and try again.',
         'network',
       )
     }
@@ -519,7 +825,6 @@ export function createApiClient({
           unauthorizedHandler?.()
         }
       }
-
       throw new ApiError(
         getErrorMessage(body, response.status),
         'http',
@@ -542,6 +847,7 @@ export function createApiClient({
       }
     },
 
+    // Auth
     async login(credentials: LoginCredentials): Promise<LoginResponse> {
       const response = await request<LoginResponse>('auth/login', {
         method: 'POST',
@@ -560,12 +866,36 @@ export function createApiClient({
         typeof response.expiresIn !== 'number' ||
         !isAuthenticatedUser(response.user)
       ) {
-        throw new ApiError(
-          'The server returned an invalid login response.',
-          'invalid-response',
-        )
+        throw new ApiError('Invalid login response from server.', 'invalid-response')
       }
 
+      tokenStorage.setToken(response.accessToken)
+      return response
+    },
+
+    async activateAccount(payload: {
+      organizationSlug: string
+      email: string
+      temporaryPassword: string
+      newPassword: string
+    }): Promise<LoginResponse> {
+      const response = await request<LoginResponse>('auth/activate', {
+        method: 'POST',
+        authenticated: false,
+        body: {
+          organizationSlug: payload.organizationSlug.trim().toLowerCase(),
+          email: payload.email.trim().toLowerCase(),
+          temporaryPassword: payload.temporaryPassword,
+          newPassword: payload.newPassword,
+        },
+      })
+      if (
+        !isRecord(response) ||
+        typeof response.accessToken !== 'string' ||
+        !isAuthenticatedUser(response.user)
+      ) {
+        throw new ApiError('Invalid activation response from server.', 'invalid-response')
+      }
       tokenStorage.setToken(response.accessToken)
       return response
     },
@@ -573,93 +903,9 @@ export function createApiClient({
     async me(): Promise<AuthenticatedUser> {
       const user = await request<unknown>('auth/me')
       if (!isAuthenticatedUser(user)) {
-        throw new ApiError(
-          'The server returned an invalid user profile.',
-          'invalid-response',
-        )
+        throw new ApiError('Invalid user profile from server.', 'invalid-response')
       }
       return user
-    },
-
-    async getDashboardSummary(): Promise<DashboardSummary> {
-      const summary = await request<unknown>('dashboard/summary')
-      if (!isDashboardSummary(summary)) {
-        throw new ApiError(
-          'The server returned an invalid dashboard summary.',
-          'invalid-response',
-        )
-      }
-      return summary
-    },
-
-    async listStudents(query: StudentListQuery): Promise<StudentListResponse> {
-      const params = new URLSearchParams({
-        page: String(query.page),
-        pageSize: String(query.pageSize),
-        sortBy: query.sortBy,
-        sortOrder: query.sortOrder,
-      })
-      if (query.search) params.set('search', query.search)
-      if (query.status) params.set('status', query.status)
-      if (query.intendedDestination) {
-        params.set('intendedDestination', query.intendedDestination)
-      }
-
-      const response = await request<unknown>(`students?${params.toString()}`)
-      if (!isStudentListResponse(response)) {
-        throw new ApiError(
-          'The server returned an invalid student list.',
-          'invalid-response',
-        )
-      }
-      return response
-    },
-
-    async listEmployees(): Promise<EmployeeApiRecord[]> {
-      const response = await request<unknown>('employees')
-      if (
-        !Array.isArray(response) ||
-        !response.every(isEmployeeApiRecord)
-      ) {
-        throw new ApiError(
-          'The server returned an invalid employee list.',
-          'invalid-response',
-        )
-      }
-      return response
-    },
-
-    async createStudent(
-      payload: StudentMutationPayload,
-    ): Promise<StudentApiRecord> {
-      const response = await request<unknown>('students', {
-        method: 'POST',
-        body: payload,
-      })
-      if (!isStudentApiRecord(response)) {
-        throw new ApiError(
-          'The server returned an invalid student record.',
-          'invalid-response',
-        )
-      }
-      return response
-    },
-
-    async updateStudent(
-      studentId: string,
-      payload: StudentMutationPayload,
-    ): Promise<StudentApiRecord> {
-      const response = await request<unknown>(
-        `students/${encodeURIComponent(studentId)}`,
-        { method: 'PATCH', body: payload },
-      )
-      if (!isStudentApiRecord(response)) {
-        throw new ApiError(
-          'The server returned an invalid student record.',
-          'invalid-response',
-        )
-      }
-      return response
     },
 
     async changePassword(
@@ -670,14 +916,8 @@ export function createApiClient({
         method: 'POST',
         body: { currentPassword, newPassword },
       })
-      if (
-        !isRecord(response) ||
-        response.success !== true
-      ) {
-        throw new ApiError(
-          'The server returned an invalid password response.',
-          'invalid-response',
-        )
+      if (!isRecord(response) || response.success !== true) {
+        throw new ApiError('Invalid password response from server.', 'invalid-response')
       }
       return { success: true }
     },
@@ -692,11 +932,420 @@ export function createApiClient({
       }
     },
 
+    // Dashboard
+    async getDashboardSummary(): Promise<DashboardSummary> {
+      const summary = await request<unknown>('dashboard/summary')
+      if (!isDashboardSummary(summary)) {
+        throw new ApiError('Invalid dashboard summary from server.', 'invalid-response')
+      }
+      return summary
+    },
+
+    // Students
+    async listStudents(query: StudentListQuery): Promise<StudentListResponse> {
+      const qs = toQueryString({
+        page: query.page,
+        pageSize: query.pageSize,
+        sortBy: query.sortBy,
+        sortOrder: query.sortOrder,
+        search: query.search,
+        status: query.status,
+        intendedDestination: query.intendedDestination,
+      })
+      const response = await request<unknown>(`students${qs}`)
+      if (!isStudentListResponse(response)) {
+        throw new ApiError('Invalid student list from server.', 'invalid-response')
+      }
+      return response
+    },
+
+    async getStudentDetail(studentId: string): Promise<StudentDetailApiRecord> {
+      return request<StudentDetailApiRecord>(`students/${encodeURIComponent(studentId)}`)
+    },
+
+    async createStudent(payload: StudentMutationPayload): Promise<StudentApiRecord> {
+      const response = await request<unknown>('students', { method: 'POST', body: payload })
+      if (!isStudentApiRecord(response)) {
+        throw new ApiError('Invalid student record from server.', 'invalid-response')
+      }
+      return response
+    },
+
+    async updateStudent(
+      studentId: string,
+      payload: Partial<StudentMutationPayload>,
+    ): Promise<StudentApiRecord> {
+      const response = await request<unknown>(
+        `students/${encodeURIComponent(studentId)}`,
+        { method: 'PATCH', body: payload },
+      )
+      if (!isStudentApiRecord(response)) {
+        throw new ApiError('Invalid student record from server.', 'invalid-response')
+      }
+      return response
+    },
+
+    // Leads / Enquiries
+    listLeads(query: {
+      page?: number
+      pageSize?: number
+      search?: string
+      status?: string
+      source?: string
+      intendedDestination?: string
+      assignedEmployeeId?: string
+      sortBy?: string
+      sortOrder?: 'asc' | 'desc'
+    } = {}) {
+      return request<PaginatedResponse<LeadApiRecord>>(`leads${toQueryString(query)}`)
+    },
+    getLead(leadId: string) {
+      return request<LeadApiRecord>(`leads/${encodeURIComponent(leadId)}`)
+    },
+    createLead(payload: Record<string, unknown>) {
+      return request<LeadApiRecord>('leads', { method: 'POST', body: payload })
+    },
+    updateLead(leadId: string, payload: Record<string, unknown>) {
+      return request<LeadApiRecord>(`leads/${encodeURIComponent(leadId)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    addLeadFollowUp(leadId: string, payload: { note: string; followUpDate?: string; status?: string }) {
+      return request<LeadApiRecord>(`leads/${encodeURIComponent(leadId)}/follow-ups`, {
+        method: 'POST',
+        body: payload,
+      })
+    },
+    convertLead(leadId: string, payload: { dateOfBirth: string; educationLevel?: string; previousQualification?: string }) {
+      return request<{ lead: LeadApiRecord; student: { id: string; reference: string; fullName: string } }>(
+        `leads/${encodeURIComponent(leadId)}/convert`,
+        { method: 'POST', body: payload },
+      )
+    },
+
+    // Applications
+    listApplications(query: {
+      page?: number
+      pageSize?: number
+      search?: string
+      status?: string
+      visaStatus?: string
+      country?: string
+      intake?: string
+      studentId?: string
+      assignedEmployeeId?: string
+      sortBy?: string
+      sortOrder?: 'asc' | 'desc'
+    } = {}) {
+      return request<PaginatedResponse<ApplicationApiRecord>>(
+        `applications${toQueryString(query)}`,
+      )
+    },
+    getApplication(id: string) {
+      return request<ApplicationApiRecord>(`applications/${encodeURIComponent(id)}`)
+    },
+    createApplication(payload: Record<string, unknown>) {
+      return request<ApplicationApiRecord>('applications', { method: 'POST', body: payload })
+    },
+    updateApplication(id: string, payload: Record<string, unknown>) {
+      return request<ApplicationApiRecord>(`applications/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    addApplicationUpdate(id: string, text: string) {
+      return request<ApplicationApiRecord>(
+        `applications/${encodeURIComponent(id)}/updates`,
+        { method: 'POST', body: { text } },
+      )
+    },
+
+    // Documents
+    listDocuments(query: {
+      studentId?: string
+      applicationId?: string
+      category?: string
+      status?: string
+      search?: string
+      page?: number
+      pageSize?: number
+    } = {}) {
+      return request<PaginatedResponse<DocumentApiRecord>>(
+        `documents${toQueryString(query)}`,
+      )
+    },
+    getDocument(id: string) {
+      return request<DocumentApiRecord>(`documents/${encodeURIComponent(id)}`)
+    },
+    uploadDocument(formData: FormData) {
+      return request<DocumentApiRecord>('documents', { method: 'POST', body: formData })
+    },
+    async downloadDocument(documentId: string): Promise<{ blob: Blob; filename: string }> {
+      const token = tokenStorage.getToken()
+      const headers = new Headers()
+      if (token) headers.set('Authorization', `Bearer ${token}`)
+      const response = await fetcher(
+        getRequestUrl(`documents/${encodeURIComponent(documentId)}/download`),
+        { method: 'GET', headers },
+      )
+      if (!response.ok) {
+        throw new ApiError(
+          getErrorMessage(undefined, response.status),
+          'http',
+          response.status,
+        )
+      }
+      const disposition = response.headers.get('Content-Disposition') ?? ''
+      const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+      const basicMatch = /filename="([^"]+)"/i.exec(disposition)
+      const filename = utf8Match
+        ? decodeURIComponent(utf8Match[1])
+        : basicMatch
+          ? basicMatch[1]
+          : 'document'
+      return { blob: await response.blob(), filename }
+    },
+    updateDocument(id: string, payload: Record<string, unknown>) {
+      return request<DocumentApiRecord>(`documents/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    addDocumentNote(id: string, note: string) {
+      return request<DocumentApiRecord>(`documents/${encodeURIComponent(id)}/notes`, {
+        method: 'POST',
+        body: { note },
+      })
+    },
+    deleteDocument(id: string) {
+      return request<{ deleted: true; id: string; fileCleanupWarning?: boolean }>(
+        `documents/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      )
+    },
+
+    // Tasks & Follow-ups
+    listTasks(query: {
+      view?: string
+      status?: string
+      priority?: string
+      category?: string
+      studentId?: string
+      leadId?: string
+      applicationId?: string
+      assignedEmployeeId?: string
+      search?: string
+      page?: number
+      pageSize?: number
+      sortOrder?: 'asc' | 'desc'
+    } = {}) {
+      return request<PaginatedResponse<TaskApiRecord>>(`tasks${toQueryString(query)}`)
+    },
+    getTask(id: string) {
+      return request<TaskApiRecord>(`tasks/${encodeURIComponent(id)}`)
+    },
+    createTask(payload: Record<string, unknown>) {
+      return request<TaskApiRecord>('tasks', { method: 'POST', body: payload })
+    },
+    updateTask(id: string, payload: Record<string, unknown>) {
+      return request<TaskApiRecord>(`tasks/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    completeTask(id: string, note?: string) {
+      return request<TaskApiRecord>(`tasks/${encodeURIComponent(id)}/complete`, {
+        method: 'POST',
+        body: note ? { note } : {},
+      })
+    },
+    listFollowUps(query: {
+      studentId?: string
+      leadId?: string
+      taskId?: string
+      page?: number
+      pageSize?: number
+    } = {}) {
+      return request<
+        PaginatedResponse<{
+          id: string
+          taskId: string | null
+          studentId: string | null
+          leadId: string | null
+          interactionType: string
+          notes: string
+          occurredAt: string
+          nextFollowUpAt: string | null
+          nextFollowUpCompleted: boolean
+          author: { id: string; firstName: string; lastName: string } | null
+          student: { id: string; reference: string; fullName: string } | null
+          lead: { id: string; reference: string; fullName: string } | null
+          task: { id: string; title: string; status: string } | null
+        }>
+      >(`tasks/follow-ups${toQueryString(query)}`)
+    },
+    createFollowUp(payload: Record<string, unknown>) {
+      return request<unknown>('tasks/follow-ups', { method: 'POST', body: payload })
+    },
+
+    // Employees
+    async listEmployees(): Promise<EmployeeApiRecord[]> {
+      const response = await request<unknown>('employees')
+      if (!Array.isArray(response) || !response.every(isEmployeeApiRecord)) {
+        throw new ApiError('Invalid employee list from server.', 'invalid-response')
+      }
+      return response
+    },
+    createEmployee(payload: Record<string, unknown>) {
+      return request<EmployeeApiRecord>('employees', { method: 'POST', body: payload })
+    },
+    updateEmployeeProfile(id: string, payload: Record<string, unknown>) {
+      return request<EmployeeApiRecord>(`employees/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    updateEmployeeStatus(id: string, status: 'ACTIVE' | 'DEACTIVATED') {
+      return request<EmployeeApiRecord>(`employees/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: { status },
+      })
+    },
+    updateEmployeeRoles(id: string, roleIds: string[]) {
+      return request<EmployeeApiRecord>(`employees/${encodeURIComponent(id)}/roles`, {
+        method: 'PATCH',
+        body: { roleIds },
+      })
+    },
+    setEmployeeTemporaryPassword(id: string, temporaryPassword: string) {
+      return request<EmployeeApiRecord>(
+        `employees/${encodeURIComponent(id)}/temporary-password`,
+        { method: 'PATCH', body: { temporaryPassword } },
+      )
+    },
+
+    // Roles & Permissions
+    listRoles() {
+      return request<RoleApiRecord[]>('roles')
+    },
+    listPermissions() {
+      return request<PermissionApiRecord[]>('roles/permissions')
+    },
+    createRole(payload: { name: string; key: string; description?: string; permissionKeys?: string[] }) {
+      return request<RoleApiRecord>('roles', { method: 'POST', body: payload })
+    },
+    updateRole(id: string, payload: { name?: string; description?: string; deactivated?: boolean }) {
+      return request<RoleApiRecord>(`roles/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    updateRolePermissions(id: string, permissionKeys: string[]) {
+      return request<RoleApiRecord>(`roles/${encodeURIComponent(id)}/permissions`, {
+        method: 'PUT',
+        body: { permissionKeys },
+      })
+    },
+
+    // Settings
+    getSettings() {
+      return request<SettingsPayload>('settings')
+    },
+    updateOrganizationSettings(payload: { name?: string; settings?: Record<string, unknown> }) {
+      return request<SettingsPayload['organization']>('settings/organization', {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    updateUserPreferences(preferences: Record<string, unknown>) {
+      return request<Record<string, unknown>>('settings/preferences', {
+        method: 'PATCH',
+        body: { preferences },
+      })
+    },
+    createSystemOption(payload: { group: string; label: string; value?: string; sortOrder?: number }) {
+      return request<SystemOptionApiRecord>('settings/options', {
+        method: 'POST',
+        body: payload,
+      })
+    },
+    updateSystemOption(id: string, payload: { label?: string; sortOrder?: number; isActive?: boolean }) {
+      return request<SystemOptionApiRecord>(`settings/options/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: payload,
+      })
+    },
+    deleteSystemOption(id: string) {
+      return request<{ deleted: true; id: string }>(
+        `settings/options/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      )
+    },
+    createCustomField(payload: Record<string, unknown>) {
+      return request<CustomFieldApiRecord>('settings/custom-fields', {
+        method: 'POST',
+        body: payload,
+      })
+    },
+    updateCustomField(id: string, payload: Record<string, unknown>) {
+      return request<CustomFieldApiRecord>(
+        `settings/custom-fields/${encodeURIComponent(id)}`,
+        { method: 'PATCH', body: payload },
+      )
+    },
+    deleteCustomField(id: string) {
+      return request<{ deleted: true; id: string }>(
+        `settings/custom-fields/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      )
+    },
+
+    // Activity
+    listActivity(query: { entityType?: string; entityId?: string; page?: number; pageSize?: number } = {}) {
+      return request<
+        PaginatedResponse<{
+          id: string
+          action: string
+          entityType: string
+          entityId: string | null
+          metadata: unknown
+          createdAt: string
+          actor: { id: string; firstName: string; lastName: string; email: string } | null
+        }>
+      >(`activity${toQueryString(query)}`)
+    },
+
+    // Reports
+    getReportsSummary(dateFrom?: string, dateTo?: string) {
+      return request<ReportsSummaryApi>(
+        `reports/summary${toQueryString({ dateFrom, dateTo })}`,
+      )
+    },
+
+    // Global search
+    searchGlobal(q: string) {
+      return request<{ query: string; results: GlobalSearchResultApi[] }>(
+        `search${toQueryString({ q })}`,
+      )
+    },
+
+    // Assignable employees helper (returns empty array if forbidden)
+    async listAssignableEmployees(): Promise<EmployeeApiRecord[]> {
+      try {
+        const res = await request<unknown>('employees')
+        if (!Array.isArray(res) || !res.every(isEmployeeApiRecord)) return []
+        return res
+      } catch {
+        return []
+      }
+    },
+
     request,
   }
 }
 
-const configuredApiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
+const configuredApiBaseUrl = (import.meta.env?.VITE_API_BASE_URL ?? '').trim()
 
 export const apiClient = createApiClient({
   baseUrl: configuredApiBaseUrl,

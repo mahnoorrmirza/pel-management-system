@@ -1,32 +1,54 @@
 import { useState, type FormEvent } from 'react'
+import { apiClient, ApiError } from '../api/apiClient'
 import { useAuth } from './AuthContext'
 import { ThemeToggle } from '../components/ThemeToggle'
 import './LoginPage.css'
 
 export default function LoginPage() {
-  const { login, state } = useAuth()
+  const { login, retrySession, state } = useAuth()
+  const [mode, setMode] = useState<'login' | 'activate'>('login')
   const [organizationSlug, setOrganizationSlug] = useState('pak-euro-links')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isSubmitting) return
+    setLocalError(null)
     setIsSubmitting(true)
     try {
-      await login({
-        organizationSlug: organizationSlug.trim(),
-        email: email.trim(),
-        password,
-      })
+      if (mode === 'login') {
+        await login({
+          organizationSlug: organizationSlug.trim(),
+          email: email.trim(),
+          password,
+        })
+      } else {
+        await apiClient.activateAccount({
+          organizationSlug: organizationSlug.trim(),
+          email: email.trim(),
+          temporaryPassword: password,
+          newPassword,
+        })
+        await retrySession()
+      }
+    } catch (error) {
+      setLocalError(
+        error instanceof ApiError
+          ? error.message
+          : 'Could not activate your account. Check your details and try again.',
+      )
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  const error = state.status === 'unauthenticated' ? state.error : null
+  const error =
+    localError || (state.status === 'unauthenticated' ? state.error : null)
 
   return (
     <main className="pel-login-page">
@@ -60,10 +82,16 @@ export default function LoginPage() {
         <section className="pel-login-panel" aria-labelledby="pel-login-title">
           <div className="pel-login-card">
             <div className="pel-login-mobile-brand" aria-hidden="true">PEL</div>
-            <span className="pel-login-kicker">WELCOME BACK</span>
-            <h2 id="pel-login-title">Sign in to your workspace</h2>
+            <span className="pel-login-kicker">
+              {mode === 'login' ? 'WELCOME BACK' : 'FIRST-TIME SETUP'}
+            </span>
+            <h2 id="pel-login-title">
+              {mode === 'login' ? 'Sign in to your workspace' : 'Activate your account'}
+            </h2>
             <p className="pel-login-intro">
-              Use the organization account provided by your administrator.
+              {mode === 'login'
+                ? 'Use the organization account provided by your administrator.'
+                : 'Enter the temporary password you received and pick a strong new password.'}
             </p>
 
             {error && (
@@ -100,12 +128,16 @@ export default function LoginPage() {
               </label>
 
               <label className="pel-login-field">
-                <span>Password</span>
+                <span>{mode === 'login' ? 'Password' : 'Temporary password'}</span>
                 <span className="pel-login-password-wrap">
                   <input
                     autoComplete="current-password"
                     maxLength={128}
-                    placeholder="Enter your password"
+                    placeholder={
+                      mode === 'login'
+                        ? 'Enter your password'
+                        : 'Enter your temporary password'
+                    }
                     required
                     type={showPassword ? 'text' : 'password'}
                     value={password}
@@ -122,14 +154,49 @@ export default function LoginPage() {
                 </span>
               </label>
 
+              {mode === 'activate' && (
+                <label className="pel-login-field">
+                  <span>New password</span>
+                  <input
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    placeholder="At least 12 characters"
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                  />
+                </label>
+              )}
+
               <button className="pel-login-submit" disabled={isSubmitting} type="submit">
                 {isSubmitting ? (
-                  <><span className="pel-login-spinner" aria-hidden="true" /> Signing in…</>
+                  <>
+                    <span className="pel-login-spinner" aria-hidden="true" />{' '}
+                    {mode === 'login' ? 'Signing in…' : 'Activating…'}
+                  </>
                 ) : (
-                  <>Sign in <span aria-hidden="true">→</span></>
+                  <>
+                    {mode === 'login' ? 'Sign in' : 'Activate & sign in'}{' '}
+                    <span aria-hidden="true">→</span>
+                  </>
                 )}
               </button>
             </form>
+
+            <button
+              className="pel-login-mode-toggle"
+              onClick={() => {
+                setLocalError(null)
+                setMode(mode === 'login' ? 'activate' : 'login')
+              }}
+              type="button"
+            >
+              {mode === 'login'
+                ? 'First time here? Activate with a temporary password'
+                : 'Back to sign in'}
+            </button>
 
             <div className="pel-login-secure-note">
               <span className="pel-login-lock" aria-hidden="true">▣</span>

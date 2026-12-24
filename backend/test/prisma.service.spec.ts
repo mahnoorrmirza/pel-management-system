@@ -6,7 +6,7 @@ import {
   PrismaService,
 } from "../src/prisma/prisma.service";
 import { PrismaModule } from "../src/prisma/prisma.module";
-import { validateEnvironment } from "../src/app.module";
+import { validateEnvironment } from "../src/config/environment";
 
 const TEST_DATABASE_URL = "mysql://test:test@localhost:3306/test";
 

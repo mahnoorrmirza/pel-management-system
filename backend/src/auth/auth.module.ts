@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { ThrottlerModule } from "@nestjs/throttler";
+import { ReferenceSequenceService } from "../common/reference-sequence.service";
+import { AccessScopeService } from "./access-scope.service";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthenticationGuard } from "./guards/authentication.guard";
@@ -26,7 +28,19 @@ import { PermissionsGuard } from "./guards/permissions.guard";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthenticationGuard, PermissionsGuard],
-  exports: [AuthenticationGuard, PermissionsGuard, JwtModule],
+  providers: [
+    AuthService,
+    AccessScopeService,
+    ReferenceSequenceService,
+    AuthenticationGuard,
+    PermissionsGuard,
+  ],
+  exports: [
+    AccessScopeService,
+    ReferenceSequenceService,
+    AuthenticationGuard,
+    PermissionsGuard,
+    JwtModule,
+  ],
 })
 export class AuthModule {}

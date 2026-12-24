@@ -1,5 +1,7 @@
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.development', override: true });
+if (process.env.NODE_ENV !== 'production') {
+  dotenv.config({ path: '.env.development', override: false });
+}
 import { defineConfig } from 'prisma/config';
 
 export default defineConfig({

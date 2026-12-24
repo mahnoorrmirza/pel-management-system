@@ -1,180 +1,145 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiClient, ApiError } from '../../api/apiClient'
 import Icon from '../../components/Icon'
-import { formatSystemDateTime } from '../settings/systemSettingsData'
-import {
-  notificationDataEvents,
-  refreshNotifications,
-  saveNotifications,
-  type AppNotification,
-} from './notificationsData'
-import type { SearchPage } from './globalSearchData'
+import type { SearchPage } from './types'
+
+type ActivityItem = {
+  id: string
+  action: string
+  entityType: string
+  entityId: string | null
+  createdAt: string
+  actor: { id: string; firstName: string; lastName: string; email: string } | null
+}
 
 type NotificationCenterProps = {
   onOpenRecord: (page: SearchPage, id: string) => void
 }
 
+const ENTITY_PAGE_MAP: Record<string, SearchPage> = {
+  Student: 'Students',
+  Lead: 'Leads & Enquiries',
+  Application: 'Applications',
+  Document: 'Documents',
+  Task: 'Tasks & Follow-ups',
+  User: 'Employees',
+}
+
 function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const [items, setItems] = useState<ActivityItem[]>([])
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const refresh = () => {
-      const loaded = refreshNotifications()
-      setNotifications(loaded.store.notifications)
-      setError(loaded.error ?? '')
-    }
-    refresh()
-    const events = notificationDataEvents()
-    events.forEach((event) => window.addEventListener(event, refresh))
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false)
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false)
-    }
-    window.addEventListener('pointerdown', closeOnOutsideClick)
-    window.addEventListener('keydown', closeOnEscape)
-    const timer = window.setInterval(refresh, 60_000)
-    return () => {
-      events.forEach((event) => window.removeEventListener(event, refresh))
-      window.removeEventListener('pointerdown', closeOnOutsideClick)
-      window.removeEventListener('keydown', closeOnEscape)
-      window.clearInterval(timer)
+  const loadActivity = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await apiClient.listActivity({ page: 1, pageSize: 15 })
+      setItems(response.data)
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 403) {
+        setItems([])
+      } else {
+        setError('Couldn’t load recent activity right now.')
+      }
+    } finally {
+      setLoading(false)
     }
   }, [])
 
-  const unreadCount = notifications.filter((notification) => !notification.read).length
+  useEffect(() => {
+    if (!isOpen) return
+    const timer = window.setTimeout(() => {
+      void loadActivity()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [isOpen, loadActivity])
 
-  function persist(updated: AppNotification[]) {
-    try {
-      const store = saveNotifications(updated)
-      setNotifications(store.notifications)
-      setError('')
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? `Notification changes could not be saved: ${caught.message}`
-          : 'Notification changes could not be saved to browser storage.',
-      )
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false)
     }
-  }
-
-  function markRead(notification: AppNotification) {
-    if (notification.read) return
-    persist(
-      notifications.map((item) =>
-        item.id === notification.id ? { ...item, read: true } : item,
-      ),
-    )
-  }
+    const closeEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+    window.addEventListener('pointerdown', closeOutside)
+    window.addEventListener('keydown', closeEscape)
+    return () => {
+      window.removeEventListener('pointerdown', closeOutside)
+      window.removeEventListener('keydown', closeEscape)
+    }
+  }, [])
 
   return (
     <div className="notification-center" ref={containerRef}>
       <button
         aria-expanded={isOpen}
-        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+        aria-label="Recent activity"
         className="notification-button"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
         <Icon name="bell" size={20} />
-        {unreadCount > 0 && (
-          <span className="notification-count">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
       </button>
       {isOpen && (
-        <section
-          aria-label="Notification center"
-          className="notification-panel"
-        >
+        <section aria-label="Recent activity" className="notification-panel">
           <header className="notification-panel-heading">
             <div>
-              <h2>Notifications</h2>
-              <span>{unreadCount} unread</span>
+              <h2>Activity feed</h2>
+              <span>Live updates from the database</span>
             </div>
             <button
               className="notification-mark-all"
-              disabled={unreadCount === 0}
-              onClick={() =>
-                persist(notifications.map((item) => ({ ...item, read: true })))
-              }
+              onClick={() => void loadActivity()}
               type="button"
             >
-              Mark all read
+              Refresh
             </button>
           </header>
           {error && <div className="notification-error" role="alert">{error}</div>}
-          {notifications.length === 0 ? (
+          {loading ? (
             <div className="notification-empty">
-              <strong>You&apos;re all caught up</strong>
-              <span>New assignments and reminders will appear here.</span>
+              <strong>Loading…</strong>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="notification-empty">
+              <strong>You’re all caught up.</strong>
+              <span>No recent activity to show yet.</span>
             </div>
           ) : (
             <div className="notification-list">
-              {notifications.map((item) => (
-                <article
-                  className={`notification-item${item.read ? '' : ' notification-unread'}`}
-                  key={item.id}
-                >
-                  <button
-                    className="notification-item-open"
-                    onClick={() => {
-                      markRead(item)
-                      setIsOpen(false)
-                      onOpenRecord(item.page, item.recordId)
-                    }}
-                    type="button"
-                  >
-                    <span className="notification-item-type">
-                      {item.kind.replaceAll('-', ' ')}
-                    </span>
-                    <strong>{item.title}</strong>
-                    <span className="notification-description">{item.description}</span>
-                    <time dateTime={item.createdAt}>
-                      {formatSystemDateTime(item.createdAt)}
-                    </time>
-                  </button>
-                  <div className="notification-item-actions">
-                    {!item.read && (
-                      <button
-                        aria-label={`Mark as read: ${item.title}`}
-                        onClick={() => markRead(item)}
-                        title="Mark as read"
-                        type="button"
-                      >
-                        ✓
-                      </button>
-                    )}
+              {items.map((item) => {
+                const page = ENTITY_PAGE_MAP[item.entityType]
+                const actorName = item.actor
+                  ? `${item.actor.firstName} ${item.actor.lastName}`
+                  : 'System'
+                return (
+                  <article className="notification-item" key={item.id}>
                     <button
-                      aria-label={`Delete notification: ${item.title}`}
-                      onClick={() =>
-                        persist(notifications.filter((record) => record.id !== item.id))
-                      }
-                      title="Delete notification"
+                      className="notification-item-open"
+                      disabled={!page || !item.entityId}
+                      onClick={() => {
+                        if (page && item.entityId) {
+                          setIsOpen(false)
+                          onOpenRecord(page, item.entityId)
+                        }
+                      }}
                       type="button"
                     >
-                      ×
+                      <span className="notification-item-type">{item.entityType}</span>
+                      <strong>{item.action.replaceAll('.', ' ').replaceAll('_', ' ')}</strong>
+                      <span className="notification-description">By {actorName}</span>
+                      <time dateTime={item.createdAt}>
+                        {new Date(item.createdAt).toLocaleString()}
+                      </time>
                     </button>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           )}
-          <footer className="notification-panel-footer">
-            <span>In-app demo notifications · Saved in this browser</span>
-            {notifications.length > 0 && (
-              <button
-                onClick={() => persist([])}
-                type="button"
-              >
-                Clear all
-              </button>
-            )}
-          </footer>
         </section>
       )}
     </div>

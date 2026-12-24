@@ -1,41 +1,9 @@
 
 import Icon from './Icon'
 
-type EmployeeRole = 'Admin' | 'Manager' | 'Employee'
-
-const navigationByRole: Record<
-  EmployeeRole,
-  { label: string; icon: React.ComponentProps<typeof Icon>['name'] }[]
-> = {
-  Admin: [
-    { label: 'Dashboard', icon: 'dashboard' },
-    { label: 'Students', icon: 'students' },
-    { label: 'Leads & Enquiries', icon: 'leads' },
-    { label: 'Applications', icon: 'applications' },
-    { label: 'Documents', icon: 'documents' },
-    { label: 'Tasks & Follow-ups', icon: 'tasks' },
-    { label: 'Employees', icon: 'employees' },
-    { label: 'Reports', icon: 'reports' },
-    { label: 'Settings', icon: 'settings' },
-  ],
-  Manager: [
-    { label: 'Dashboard', icon: 'dashboard' },
-    { label: 'Students', icon: 'students' },
-    { label: 'Leads & Enquiries', icon: 'leads' },
-    { label: 'Applications', icon: 'applications' },
-    { label: 'Documents', icon: 'documents' },
-    { label: 'Tasks & Follow-ups', icon: 'tasks' },
-    { label: 'Employees', icon: 'employees' },
-    { label: 'Reports', icon: 'reports' },
-  ],
-  Employee: [
-    { label: 'Dashboard', icon: 'dashboard' },
-    { label: 'Students', icon: 'students' },
-    { label: 'Leads & Enquiries', icon: 'leads' },
-    { label: 'Applications', icon: 'applications' },
-    { label: 'Documents', icon: 'documents' },
-    { label: 'Tasks & Follow-ups', icon: 'tasks' },
-  ],
+export type NavItem = {
+  label: string
+  icon: React.ComponentProps<typeof Icon>['name']
 }
 
 type SidebarProps = {
@@ -44,7 +12,8 @@ type SidebarProps = {
   companyName: string
   companyLogoDataUrl: string | null
   isCollapsed: boolean
-  currentRole: EmployeeRole
+  navigation: NavItem[]
+  canManageSettings: boolean
   onClose: () => void
   onNavigate: (page: string) => void
   onToggleCollapse: () => void
@@ -56,13 +25,12 @@ function Sidebar({
   companyName,
   companyLogoDataUrl,
   isCollapsed,
-  currentRole,
+  navigation,
+  canManageSettings,
   onClose,
   onNavigate,
   onToggleCollapse,
 }: SidebarProps) {
-  const navigation = navigationByRole[currentRole]
-
   return (
     <aside
       aria-label="Main navigation"
@@ -111,14 +79,16 @@ function Sidebar({
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="support-card">
-          <div className="support-orbit" aria-hidden="true">✦</div>
-          <p>Need a hand?</p>
-          <span>Visit the team knowledge hub</span>
-          <button onClick={() => onNavigate('Settings')} type="button">
-            Open system settings <Icon name="arrow" size={14} />
-          </button>
-        </div>
+        {canManageSettings && (
+          <div className="support-card">
+            <div className="support-orbit" aria-hidden="true">✦</div>
+            <p>Workspace setup</p>
+            <span>Manage dropdowns &amp; custom fields</span>
+            <button onClick={() => onNavigate('Settings')} type="button">
+              Open system settings <Icon name="arrow" size={14} />
+            </button>
+          </div>
+        )}
         <button
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-pressed={isCollapsed}
@@ -130,9 +100,7 @@ function Sidebar({
           <span>{isCollapsed ? 'Expand' : 'Collapse'}</span>
         </button>
         <div className="sidebar-version">
-          <span className="online-indicator" />
           <span>Internal workspace</span>
-          <span className="version-number">v1.0</span>
         </div>
       </div>
     </aside>

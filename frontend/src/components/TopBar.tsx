@@ -3,7 +3,7 @@ import Icon from './Icon'
 import GlobalSearch from '../features/global-search/GlobalSearch'
 import NotificationCenter from '../features/global-search/NotificationCenter'
 import { ThemeToggle } from './ThemeToggle'
-import type { SearchPage } from '../features/global-search/globalSearchData'
+import type { SearchPage } from '../features/global-search/types'
 import '../features/global-search/Module10.css'
 
 type TopBarProps = {

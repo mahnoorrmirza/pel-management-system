@@ -1,715 +1,773 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  APPLICATION_STORAGE_KEY,
-  isApplicationRecord,
-  sampleApplications,
-} from '../applications/applicationData'
-import type { ApplicationRecord } from '../applications/types'
-import {
-  DOCUMENT_STORAGE_KEY,
-  isDocumentRecord,
-  sampleDocuments,
-} from '../documents/documentData'
-import type { StudentDocument } from '../documents/types'
-import {
-  isLeadRecord,
-  LEAD_STORAGE_KEY,
-  sampleLeads,
-} from '../leads/leadData'
-import type { Lead } from '../leads/types'
-import {
-  isStudentRecord,
-  sampleStudents,
-  STUDENT_STORAGE_KEY,
-} from '../students/studentData'
-import type { Student } from '../students/types'
-import {
-  isTaskStore,
-  sampleTaskStore,
-  TASK_STORAGE_KEY,
-} from '../tasks/taskData'
-import type { FollowUpRecord, TaskRecord } from '../tasks/types'
-import EmployeeForm from './EmployeeForm'
-import EmployeeProfile from './EmployeeProfile'
-import EmployeeTable from './EmployeeTable'
-import {
-  EMPLOYEE_STORAGE_KEY,
-  employeeDepartments,
-  employeeRoles,
-  loadEmployeeStore,
-  persistEmployeeStore,
-} from './employeeData'
-import RolePermissionsPanel from './RolePermissionsPanel'
-import { dispatchDemoDataUpdated } from '../settings/systemSettingsData'
-import type {
-  Employee,
-  EmployeeAccountStatus,
-  EmployeeFormValues,
-  EmployeeRole,
-  EmployeeStore,
-  PermissionKey,
-} from './types'
+  apiClient,
+  type EmployeeApiRecord,
+  type PermissionApiRecord,
+  type RoleApiRecord,
+} from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
 import './Employees.css'
 
 type EmployeeManagementProps = {
-  searchQuery: string
-  onSearchQueryChange: (value: string) => void
-  recordToOpen?: { id: string; token: number } | null
+  searchQuery?: string
+  onSearchQueryChange?: (value: string) => void
+  recordToOpen?: { page: string; id: string; token: number } | null
 }
 
-type EmployeeView = 'directory' | 'permissions'
-
-type RelatedRecords = {
-  students: Student[]
-  leads: Lead[]
-  applications: ApplicationRecord[]
-  documents: StudentDocument[]
-  tasks: TaskRecord[]
-  followUps: FollowUpRecord[]
-  errors: string[]
-}
-
-type ArrayLoadResult<T> = {
-  records: T[]
-  error: string | null
-}
-
-function readArray<T>(
-  storageKey: string,
-  fallback: T[],
-  isRecord: (value: unknown) => value is T,
-  label: string,
-): ArrayLoadResult<T> {
-  try {
-    const stored = window.localStorage.getItem(storageKey)
-    if (stored === null) return { records: fallback, error: null }
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isRecord)) {
-      return {
-        records: fallback,
-        error: `Saved ${label} are invalid. Included fictional sample records are used for this profile.`,
-      }
-    }
-    return { records: parsed, error: null }
-  } catch {
-    return {
-      records: fallback,
-      error: `Saved ${label} could not be read. Included fictional sample records are used for this profile.`,
-    }
-  }
-}
-
-function loadRelatedRecords(): RelatedRecords {
-  const students = readArray(
-    STUDENT_STORAGE_KEY,
-    sampleStudents,
-    isStudentRecord,
-    'student records',
-  )
-  const leads = readArray(LEAD_STORAGE_KEY, sampleLeads, isLeadRecord, 'lead records')
-  const applications = readArray(
-    APPLICATION_STORAGE_KEY,
-    sampleApplications,
-    isApplicationRecord,
-    'application records',
-  )
-  const documents = readArray(
-    DOCUMENT_STORAGE_KEY,
-    sampleDocuments,
-    isDocumentRecord,
-    'document records',
-  )
-  let tasks = sampleTaskStore.tasks
-  let followUps = sampleTaskStore.followUps
-  let taskError: string | null = null
-  try {
-    const stored = window.localStorage.getItem(TASK_STORAGE_KEY)
-    if (stored !== null) {
-      const parsed: unknown = JSON.parse(stored)
-      if (isTaskStore(parsed)) {
-        tasks = parsed.tasks
-        followUps = parsed.followUps
-      } else {
-        taskError = 'Saved task records are invalid. Included fictional task records are used for this profile.'
-      }
-    }
-  } catch {
-    taskError = 'Saved task records could not be read. Included fictional task records are used for this profile.'
-  }
-
-  return {
-    students: students.records,
-    leads: leads.records,
-    applications: applications.records,
-    documents: documents.records,
-    tasks,
-    followUps,
-    errors: [
-      students.error,
-      leads.error,
-      applications.error,
-      documents.error,
-      taskError,
-    ].filter((error): error is string => Boolean(error)),
-  }
-}
-
-function createEmployeeId(employees: Employee[]) {
-  const prefix = 'PEL-EMP-2026-'
-  const maxSequence = employees.reduce((max, employee) => {
-    if (!employee.id.startsWith(prefix)) return max
-    const sequence = Number(employee.id.slice(prefix.length))
-    return Number.isFinite(sequence) ? Math.max(max, sequence) : max
-  }, 0)
-  return `${prefix}${String(maxSequence + 1).padStart(4, '0')}`
-}
-
-function toFormValues(employee: Employee): EmployeeFormValues {
-  return {
-    fullName: employee.fullName,
-    email: employee.email,
-    phone: employee.phone,
-    jobTitle: employee.jobTitle,
-    department: employee.department,
-    joiningDate: employee.joiningDate,
-    role: employee.role,
-    status: employee.status,
-  }
-}
-
-function EmployeeManagement({
-  searchQuery,
-  onSearchQueryChange,
+export default function EmployeeManagement({
+  searchQuery = '',
   recordToOpen,
 }: EmployeeManagementProps) {
-  const [loaded] = useState(loadEmployeeStore)
-  const [related, setRelated] = useState(loadRelatedRecords)
-  const [store, setStore] = useState(loaded.store)
-  const [storageError, setStorageError] = useState(loaded.error)
-  const [activeView, setActiveView] = useState<EmployeeView>('directory')
-  const [departmentFilter, setDepartmentFilter] = useState('')
-  const [roleFilter, setRoleFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(
-    recordToOpen?.id ?? null,
-  )
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null)
-  const [confirmation, setConfirmation] = useState('')
+  const { state } = useAuth()
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canManage = isAdmin || perms.includes('employees.manage')
+  const canViewRoles = isAdmin || perms.includes('roles.view') || perms.includes('roles.manage')
+  const canManageRoles = isAdmin || perms.includes('roles.manage')
 
-  const filteredEmployees = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return store.employees
-      .filter((employee) => {
-        const matchesSearch =
-          !query ||
-          employee.fullName.toLowerCase().includes(query) ||
-          employee.id.toLowerCase().includes(query) ||
-          employee.email.toLowerCase().includes(query)
-        const matchesDepartment =
-          !departmentFilter || employee.department === departmentFilter
-        const matchesRole = !roleFilter || employee.role === roleFilter
-        const matchesStatus = !statusFilter || employee.status === statusFilter
-        return matchesSearch && matchesDepartment && matchesRole && matchesStatus
-      })
-      .sort((first, second) => first.fullName.localeCompare(second.fullName))
-  }, [departmentFilter, roleFilter, searchQuery, statusFilter, store.employees])
+  const [tab, setTab] = useState<'team' | 'roles'>('team')
+  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [roles, setRoles] = useState<RoleApiRecord[]>([])
+  const [permissions, setPermissions] = useState<PermissionApiRecord[]>([])
+  const [localSearch, setLocalSearch] = useState(searchQuery)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const selectedEmployee = store.employees.find(
-    (employee) => employee.id === selectedEmployeeId,
-  )
-  const editingEmployee = editingEmployeeId
-    ? store.employees.find((employee) => employee.id === editingEmployeeId)
-    : undefined
-  const activeCount = store.employees.filter((employee) => employee.status === 'Active').length
-  const adminCount = store.employees.filter(
-    (employee) => employee.status === 'Active' && employee.role === 'Admin',
-  ).length
-  const managerCount = store.employees.filter((employee) => employee.role === 'Manager').length
-  const combinedStorageError = [
-    storageError,
-    ...related.errors,
-  ].filter(Boolean).join(' ')
+  const [showAdd, setShowAdd] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    password: '',
+    jobTitle: '',
+    department: '',
+    managerId: '',
+    roleIds: [] as string[],
+  })
 
-  function persistStore(updatedStore: EmployeeStore) {
-    setStore(updatedStore)
-    const error = persistEmployeeStore(updatedStore)
-    if (!error) dispatchDemoDataUpdated()
-    setStorageError(error)
-    return !error
+  const [tempPwTarget, setTempPwTarget] = useState<EmployeeApiRecord | null>(null)
+  const [tempPassword, setTempPassword] = useState('')
+
+  const [editingEmployee, setEditingEmployee] = useState<EmployeeApiRecord | null>(null)
+  const [editForm, setEditForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    jobTitle: '',
+    department: '',
+    joiningDate: '',
+    managerId: '',
+    roleIds: [] as string[],
+  })
+
+  const [showCreateRole, setShowCreateRole] = useState(false)
+  const [roleForm, setRoleForm] = useState({
+    name: '',
+    key: '',
+    description: '',
+    permissionKeys: [] as string[],
+  })
+  const [editingRole, setEditingRole] = useState<RoleApiRecord | null>(null)
+  const [editRoleForm, setEditRoleForm] = useState({
+    name: '',
+    description: '',
+    deactivated: false,
+  })
+
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery)
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery)
+    setLocalSearch(searchQuery)
   }
 
-  function persistEmployeeRename(
-    updatedStore: EmployeeStore,
-    oldName: string,
-    newName: string,
-  ) {
-    if (combinedStorageError) {
-      const message =
-        'The employee name was not changed because one or more related demo records could not be validated. Resolve the storage warning and try again.'
-      setStorageError(message)
-      return false
-    }
-
-    const updatedRelated: RelatedRecords = {
-      ...related,
-      students: related.students.map((student) => ({
-        ...student,
-        assignedEmployee:
-          student.assignedEmployee === oldName ? newName : student.assignedEmployee,
-        activity: student.activity.map((entry) => ({
-          ...entry,
-          actor: entry.actor === oldName ? newName : entry.actor,
-        })),
-      })),
-      leads: related.leads.map((lead) => ({
-        ...lead,
-        assignedEmployee:
-          lead.assignedEmployee === oldName ? newName : lead.assignedEmployee,
-        contactHistory: lead.contactHistory.map((entry) => ({
-          ...entry,
-          employee: entry.employee === oldName ? newName : entry.employee,
-        })),
-        conversion: lead.conversion
-          ? {
-              ...lead.conversion,
-              convertedBy:
-                lead.conversion.convertedBy === oldName
-                  ? newName
-                  : lead.conversion.convertedBy,
-            }
-          : undefined,
-      })),
-      applications: related.applications.map((application) => ({
-        ...application,
-        assignedEmployee:
-          application.assignedEmployee === oldName
-            ? newName
-            : application.assignedEmployee,
-        statusHistory: application.statusHistory.map((entry) => ({
-          ...entry,
-          changedBy: entry.changedBy === oldName ? newName : entry.changedBy,
-        })),
-        updates: application.updates.map((entry) => ({
-          ...entry,
-          createdBy: entry.createdBy === oldName ? newName : entry.createdBy,
-        })),
-      })),
-      documents: related.documents.map((document) => ({
-        ...document,
-        uploadedBy:
-          document.uploadedBy === oldName ? newName : document.uploadedBy,
-        statusHistory: document.statusHistory.map((entry) => ({
-          ...entry,
-          changedBy: entry.changedBy === oldName ? newName : entry.changedBy,
-        })),
-        reviewNotes: document.reviewNotes.map((entry) => ({
-          ...entry,
-          createdBy: entry.createdBy === oldName ? newName : entry.createdBy,
-        })),
-      })),
-      tasks: related.tasks.map((task) => ({
-        ...task,
-        assignedEmployee:
-          task.assignedEmployee === oldName ? newName : task.assignedEmployee,
-        statusHistory: task.statusHistory.map((entry) => ({
-          ...entry,
-          changedBy: entry.changedBy === oldName ? newName : entry.changedBy,
-        })),
-      })),
-      followUps: related.followUps.map((followUp) => ({
-        ...followUp,
-        employee: followUp.employee === oldName ? newName : followUp.employee,
-      })),
-    }
-
-    const writes: Array<[string, string]> = [
-      [STUDENT_STORAGE_KEY, JSON.stringify(updatedRelated.students)],
-      [LEAD_STORAGE_KEY, JSON.stringify(updatedRelated.leads)],
-      [APPLICATION_STORAGE_KEY, JSON.stringify(updatedRelated.applications)],
-      [DOCUMENT_STORAGE_KEY, JSON.stringify(updatedRelated.documents)],
-      [
-        TASK_STORAGE_KEY,
-        JSON.stringify({
-          tasks: updatedRelated.tasks,
-          followUps: updatedRelated.followUps,
-        }),
-      ],
-      [EMPLOYEE_STORAGE_KEY, JSON.stringify(updatedStore)],
-    ]
-    const previousValues = new Map<string, string | null>()
-
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
     try {
-      for (const [key] of writes) {
-        previousValues.set(key, window.localStorage.getItem(key))
+      const [empList, roleList, permList] = await Promise.all([
+        apiClient.listEmployees(),
+        canViewRoles ? apiClient.listRoles() : Promise.resolve([]),
+        canViewRoles ? apiClient.listPermissions() : Promise.resolve([]),
+      ])
+      setEmployees(empList)
+      setRoles(roleList)
+      setPermissions(permList)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
+    } finally {
+      setLoading(false)
+    }
+  }, [canViewRoles])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
+
+  const openEditEmployee = useCallback((emp: EmployeeApiRecord) => {
+    setEditingEmployee(emp)
+    setEditForm({
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      email: emp.email,
+      phone: emp.phone ?? '',
+      jobTitle: emp.jobTitle ?? '',
+      department: emp.department ?? '',
+      joiningDate: emp.joiningDate ? emp.joiningDate.slice(0, 10) : '',
+      managerId: emp.managerId ?? '',
+      roleIds: emp.roles.map((r) => r.id),
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!recordToOpen?.id || employees.length === 0) return
+    const target = employees.find((e) => e.id === recordToOpen.id)
+    if (!target) return
+    const timer = window.setTimeout(() => {
+      setTab('team')
+      if (canManage) {
+        openEditEmployee(target)
+      } else {
+        setLocalSearch(target.email)
       }
-      for (const [key, value] of writes) {
-        window.localStorage.setItem(key, value)
-      }
-      dispatchDemoDataUpdated()
-    } catch (error) {
-      const rollbackErrors: string[] = []
-      for (const [key, previousValue] of previousValues) {
-        try {
-          if (previousValue === null) window.localStorage.removeItem(key)
-          else window.localStorage.setItem(key, previousValue)
-        } catch {
-          rollbackErrors.push(key)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [recordToOpen?.id, recordToOpen?.token, employees, canManage, openEditEmployee])
+
+  const groupedPermissions = useMemo(() => {
+    const map = new Map<string, PermissionApiRecord[]>()
+    for (const perm of permissions) {
+      const cat = perm.category || perm.key.split('.')[0] || 'General'
+      const list = map.get(cat) ?? []
+      list.push(perm)
+      map.set(cat, list)
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
+  }, [permissions])
+
+  const filtered = employees.filter((e) => {
+    const q = localSearch.trim().toLowerCase()
+    if (!q) return true
+    return `${e.firstName} ${e.lastName} ${e.email} ${e.jobTitle ?? ''} ${e.department ?? ''}`
+      .toLowerCase()
+      .includes(q)
+  })
+
+  const activeRoles = roles.filter((r) => !r.deactivatedAt)
+
+  async function handleCreateEmployee(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.createEmployee({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || undefined,
+        password: form.password,
+        jobTitle: form.jobTitle.trim() || undefined,
+        department: form.department.trim() || undefined,
+        managerId: form.managerId || undefined,
+        roleIds: form.roleIds,
+      })
+      setShowAdd(false)
+      setForm({
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        password: '',
+        jobTitle: '',
+        department: '',
+        managerId: '',
+        roleIds: [],
+      })
+      setNotice('Team member invited.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add team member.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleToggleStatus(emp: EmployeeApiRecord) {
+    setError('')
+    setNotice('')
+    const next = emp.status === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE'
+    try {
+      await apiClient.updateEmployeeStatus(emp.id, next)
+      setNotice(next === 'ACTIVE' ? 'Account activated.' : 'Account deactivated.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update status.')
+    }
+  }
+
+  async function handleSaveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editingEmployee) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.updateEmployeeProfile(editingEmployee.id, {
+        firstName: editForm.firstName.trim(),
+        lastName: editForm.lastName.trim(),
+        email: editForm.email.trim(),
+        phone: editForm.phone.trim() || null,
+        jobTitle: editForm.jobTitle.trim() || null,
+        department: editForm.department.trim() || null,
+        joiningDate: editForm.joiningDate || null,
+        managerId: editForm.managerId || null,
+      })
+      if (canManageRoles) {
+        const currentRoleIds = editingEmployee.roles.map((r) => r.id).sort().join(',')
+        const nextRoleIds = editForm.roleIds.slice().sort().join(',')
+        if (currentRoleIds !== nextRoleIds) {
+          await apiClient.updateEmployeeRoles(editingEmployee.id, editForm.roleIds)
         }
       }
-      setStorageError(
-        rollbackErrors.length
-          ? `Employee name change could not be saved, and some related browser records could not be restored (${rollbackErrors.join(', ')}). Reload and review those demo records.`
-          : `Employee name change was not saved; related demo records were restored. ${error instanceof Error ? error.message : 'Browser storage error.'}`,
-      )
-      return false
+      setEditingEmployee(null)
+      setNotice('Employee details saved.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update team member.')
+    } finally {
+      setSaving(false)
     }
-
-    setRelated(updatedRelated)
-    setStore(updatedStore)
-    setStorageError(null)
-    return true
   }
 
-  function handleSaveEmployee(values: EmployeeFormValues): string | null {
-    const currentEmployee = editingEmployeeId
-      ? store.employees.find((employee) => employee.id === editingEmployeeId)
-      : undefined
-    if (editingEmployeeId && !currentEmployee) {
-      setStorageError('This employee record no longer exists. Reload the page before editing.')
-      return 'This employee record no longer exists. Reload the page before editing.'
+  async function handleSetTempPassword(event: FormEvent) {
+    event.preventDefault()
+    if (!tempPwTarget) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.setEmployeeTemporaryPassword(tempPwTarget.id, tempPassword)
+      setTempPwTarget(null)
+      setTempPassword('')
+      setNotice('Temporary password set. Active sessions for that user were revoked.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not set temporary password.')
+    } finally {
+      setSaving(false)
     }
-
-    const nameKey = values.fullName.trim().toLocaleLowerCase()
-    const duplicateName = store.employees.some(
-      (employee) =>
-        employee.id !== currentEmployee?.id &&
-        employee.fullName.trim().toLocaleLowerCase() === nameKey,
-    )
-    if (duplicateName) {
-      setStorageError(
-        'Employee names must be unique because existing demo assignments refer to employees by name.',
-      )
-      return 'Employee names must be unique because existing demo assignments refer to employees by name.'
-    }
-
-    const emailKey = values.email.trim().toLocaleLowerCase()
-    const duplicateEmail = store.employees.some(
-      (employee) =>
-        employee.id !== currentEmployee?.id &&
-        employee.email.trim().toLocaleLowerCase() === emailKey,
-    )
-    if (duplicateEmail) {
-      setStorageError('An employee already uses this email address.')
-      return 'An employee already uses this email address.'
-    }
-
-    const removesLastAdmin =
-      currentEmployee?.status === 'Active' &&
-      currentEmployee.role === 'Admin' &&
-      (values.status !== 'Active' || values.role !== 'Admin') &&
-      adminCount <= 1
-    if (removesLastAdmin) {
-      setStorageError('At least one active Admin must remain in the demo directory.')
-      return 'At least one active Admin must remain in the demo directory.'
-    }
-
-    const employee: Employee = {
-      ...values,
-      id: currentEmployee?.id ?? createEmployeeId(store.employees),
-    }
-    const updatedEmployees = currentEmployee
-      ? store.employees.map((record) =>
-          record.id === currentEmployee.id ? employee : record,
-        )
-      : [employee, ...store.employees]
-    const updatedStore = { ...store, employees: updatedEmployees }
-    const saved =
-      currentEmployee && currentEmployee.fullName !== employee.fullName
-        ? persistEmployeeRename(
-            updatedStore,
-            currentEmployee.fullName,
-            employee.fullName,
-          )
-        : persistStore(updatedStore)
-    if (!saved) return 'Employee changes could not be saved to localStorage.'
-    setIsFormOpen(false)
-    setEditingEmployeeId(null)
-    setConfirmation(
-      saved
-        ? `${employee.fullName} was ${currentEmployee ? 'updated' : 'added'}.`
-        : `${employee.fullName} was updated for this page session only; localStorage could not save the change.`,
-    )
-    return null
   }
 
-  function handleToggleStatus(employee: Employee) {
-    const nextStatus: EmployeeAccountStatus =
-      employee.status === 'Active' ? 'Inactive' : 'Active'
-    if (nextStatus === 'Inactive') {
-      if (employee.role === 'Admin' && adminCount <= 1) {
-        setStorageError('At least one active Admin must remain in the demo directory.')
-        return
-      }
-      if (
-        !window.confirm(
-          `Deactivate ${employee.fullName}? Existing assignments remain attached to this demo employee.`,
-        )
-      ) {
-        return
-      }
+  async function togglePermission(role: RoleApiRecord, key: string) {
+    if (!canManageRoles || role.key === 'admin') return
+    setError('')
+    const currentKeys = role.permissions
+    const nextKeys = currentKeys.includes(key)
+      ? currentKeys.filter((k) => k !== key)
+      : [...currentKeys, key]
+    try {
+      const updated = await apiClient.updateRolePermissions(role.id, nextKeys)
+      setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      setNotice(`Updated permissions for ${role.name}.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update permissions.')
     }
-    const updatedEmployees = store.employees.map((record) =>
-      record.id === employee.id ? { ...record, status: nextStatus } : record,
-    )
-    const saved = persistStore({ ...store, employees: updatedEmployees })
-    setConfirmation(
-      saved
-        ? `${employee.fullName} is now ${nextStatus.toLowerCase()}.`
-        : `Status changed for this page session only; localStorage could not save the change.`,
-    )
   }
 
-  function handlePermissionChange(
-    role: EmployeeRole,
-    permission: PermissionKey,
-    enabled: boolean,
-  ) {
-    const updatedStore: EmployeeStore = {
-      ...store,
-      rolePermissions: {
-        ...store.rolePermissions,
-        [role]: {
-          ...store.rolePermissions[role],
-          [permission]: enabled,
-        },
-      },
+  async function handleCreateRole(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.createRole({
+        name: roleForm.name.trim(),
+        key: roleForm.key.trim().toLowerCase(),
+        description: roleForm.description.trim() || undefined,
+        permissionKeys: roleForm.permissionKeys,
+      })
+      setShowCreateRole(false)
+      setRoleForm({ name: '', key: '', description: '', permissionKeys: [] })
+      setNotice('Custom role created.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create role.')
+    } finally {
+      setSaving(false)
     }
-    const saved = persistStore(updatedStore)
-    setConfirmation(
-      saved
-        ? `${role} demo permissions were updated.`
-        : `Permission change is temporary for this page session; localStorage could not save it.`,
-    )
   }
 
-  function clearFilters() {
-    setDepartmentFilter('')
-    setRoleFilter('')
-    setStatusFilter('')
-    onSearchQueryChange('')
+  async function handleUpdateRole(event: FormEvent) {
+    event.preventDefault()
+    if (!editingRole) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.updateRole(editingRole.id, {
+        name: editRoleForm.name.trim(),
+        description: editRoleForm.description.trim() || undefined,
+        deactivated: editRoleForm.deactivated,
+      })
+      setEditingRole(null)
+      setNotice('Role updated.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update role.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className="student-page employee-page">
-      <div className="student-demo-notice">
-        <span className="student-demo-dot" />
-        <span>
-          <strong>Employee demo directory</strong>
-          <span className="student-notice-divider">·</span>
-          Fictional records and browser-only settings; no authentication is implemented.
-        </span>
-      </div>
-
-      {combinedStorageError && (
-        <div className="student-storage-message" role="alert">
-          {combinedStorageError}
+    <div className="pel-module-shell">
+      <header className="leads-header">
+        <div>
+          <p className="pel-panel-eyebrow">ORGANIZATION</p>
+          <h1>Team &amp; Permissions</h1>
+          <p>Manage employees, reporting relationships, custom roles, and access rules.</p>
         </div>
-      )}
-      {confirmation && (
-        <div className="student-confirmation" role="status">
-          <span>{confirmation}</span>
+        <div className="leads-header-actions">
+          <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
+          {canManage && tab === 'team' && (
+            <button className="pel-primary-action" onClick={() => setShowAdd(true)} type="button">
+              + Add employee
+            </button>
+          )}
+          {canManageRoles && tab === 'roles' && (
+            <button className="pel-primary-action" onClick={() => setShowCreateRole(true)} type="button">
+              + New role
+            </button>
+          )}
+        </div>
+      </header>
+
+      {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
+      {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
+
+      <div className="pel-tab-row" role="tablist">
+        <button
+          aria-selected={tab === 'team'}
+          className={`pel-tab-btn${tab === 'team' ? ' is-active' : ''}`}
+          onClick={() => setTab('team')}
+          role="tab"
+          type="button"
+        >
+          Team directory ({employees.length})
+        </button>
+        {canViewRoles && (
           <button
-            aria-label="Dismiss confirmation"
-            onClick={() => setConfirmation('')}
+            aria-selected={tab === 'roles'}
+            className={`pel-tab-btn${tab === 'roles' ? ' is-active' : ''}`}
+            onClick={() => setTab('roles')}
+            role="tab"
             type="button"
           >
-            ×
+            Roles &amp; permissions ({roles.length})
           </button>
+        )}
+      </div>
+
+      {tab === 'team' ? (
+        <>
+          <section className="pel-filter-bar">
+            <input
+              aria-label="Search employees"
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Search name, email, role, department..."
+              type="search"
+              value={localSearch}
+            />
+          </section>
+          <section className="pel-table-card">
+            {loading ? (
+              <div className="pel-empty-state"><strong>Loading team…</strong></div>
+            ) : filtered.length === 0 ? (
+              <div className="pel-empty-state"><strong>No results found.</strong></div>
+            ) : (
+              <div className="pel-table-wrap">
+                <table className="pel-data-table">
+                  <thead>
+                    <tr>
+                      <th>Employee</th>
+                      <th>Role(s)</th>
+                      <th>Department</th>
+                      <th>Manager</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((emp) => {
+                      const manager = employees.find((m) => m.id === emp.managerId)
+                      return (
+                        <tr key={emp.id}>
+                          <td>
+                            <strong>{emp.firstName} {emp.lastName}</strong>
+                            <small>{emp.email}{emp.phone ? ` · ${emp.phone}` : ''}</small>
+                          </td>
+                          <td>{emp.roles.map((r) => r.name).join(', ') || 'No role'}</td>
+                          <td>{emp.department || emp.jobTitle || '—'}</td>
+                          <td>{manager ? `${manager.firstName} ${manager.lastName}` : '—'}</td>
+                          <td><span className="pel-status-badge">{emp.status}</span></td>
+                          <td>
+                            {canManage && (
+                              <>
+                                <button
+                                  className="pel-link-btn"
+                                  onClick={() => openEditEmployee(emp)}
+                                  type="button"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  className="pel-link-btn"
+                                  onClick={() => setTempPwTarget(emp)}
+                                  type="button"
+                                >
+                                  Reset PW
+                                </button>
+                                {emp.id !== state.user?.id && (
+                                  <button
+                                    className="pel-link-btn"
+                                    onClick={() => void handleToggleStatus(emp)}
+                                    type="button"
+                                  >
+                                    {emp.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="pel-roles-grid">
+          {roles.map((role) => (
+            <div className="pel-table-card" key={role.id} style={{ padding: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                <div>
+                  <h2 style={{ margin: '0 0 4px' }}>
+                    {role.name}{' '}
+                    {role.deactivatedAt && <span className="pel-status-badge subtle">Inactive</span>}
+                  </h2>
+                  <p className="pel-muted-note" style={{ marginBottom: 14 }}>
+                    {role.description || role.key}
+                    {role.memberCount !== undefined ? ` · ${role.memberCount} member${role.memberCount === 1 ? '' : 's'}` : ''}
+                    {role.key === 'admin' ? ' · Full access (protected)' : ''}
+                  </p>
+                </div>
+                {canManageRoles && !role.isSystem && (
+                  <button
+                    className="pel-link-btn"
+                    onClick={() => {
+                      setEditingRole(role)
+                      setEditRoleForm({
+                        name: role.name,
+                        description: role.description ?? '',
+                        deactivated: Boolean(role.deactivatedAt),
+                      })
+                    }}
+                    type="button"
+                  >
+                    Edit role
+                  </button>
+                )}
+              </div>
+              <div className="pel-permission-list">
+                {groupedPermissions.map(([category, groupPerms]) => (
+                  <div key={category} style={{ marginBottom: 12 }}>
+                    <p className="pel-panel-eyebrow" style={{ margin: '8px 0 6px' }}>
+                      {category.replaceAll('_', ' ').toUpperCase()}
+                    </p>
+                    {groupPerms.map((perm) => {
+                      const checked = role.permissions.includes(perm.key)
+                      return (
+                        <label className="pel-perm-row" key={perm.key}>
+                          <input
+                            checked={checked}
+                            disabled={!canManageRoles || role.key === 'admin'}
+                            onChange={() => void togglePermission(role, perm.key)}
+                            type="checkbox"
+                          />
+                          <span>
+                            <strong>{perm.name}</strong>
+                            <small>{perm.key}</small>
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {showAdd && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Add employee">
+          <form className="pel-modal-panel pel-modal-lg" onSubmit={handleCreateEmployee}>
+            <div className="pel-modal-header">
+              <h2>Invite team member</h2>
+              <button className="pel-icon-button" onClick={() => setShowAdd(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field"><span>First name *</span><input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} /></label>
+              <label className="pel-field"><span>Last name *</span><input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></label>
+              <label className="pel-field"><span>Work email *</span><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+              <label className="pel-field"><span>Phone</span><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+              <label className="pel-field pel-field-full"><span>Temporary password * (min 12 chars)</span><input required minLength={12} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+              <label className="pel-field"><span>Job title</span><input value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} /></label>
+              <label className="pel-field"><span>Department</span><input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></label>
+              <label className="pel-field pel-field-full">
+                <span>Reporting manager</span>
+                <select value={form.managerId} onChange={(e) => setForm({ ...form, managerId: e.target.value })}>
+                  <option value="">None</option>
+                  {employees.filter((e) => e.status === 'ACTIVE').map((e) => (
+                    <option key={e.id} value={e.id}>{e.firstName} {e.lastName}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="pel-field pel-field-full">
+                <span>Assigned roles</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
+                  {activeRoles.map((r) => {
+                    const checked = form.roleIds.includes(r.id)
+                    return (
+                      <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px' }}>
+                        <input
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...form.roleIds, r.id]
+                              : form.roleIds.filter((id) => id !== r.id)
+                            setForm({ ...form, roleIds: next })
+                          }}
+                          type="checkbox"
+                        />
+                        <span><strong>{r.name}</strong></span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowAdd(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">{saving ? 'Creating…' : 'Create account'}</button>
+            </div>
+          </form>
         </div>
       )}
 
-      {selectedEmployee ? (
-        <EmployeeProfile
-          applications={related.applications}
-          documents={related.documents}
-          employee={selectedEmployee}
-          followUps={related.followUps}
-          leads={related.leads}
-          onBack={() => setSelectedEmployeeId(null)}
-          onEdit={() => {
-            setEditingEmployeeId(selectedEmployee.id)
-            setIsFormOpen(true)
-          }}
-          onToggleStatus={() => handleToggleStatus(selectedEmployee)}
-          students={related.students}
-          tasks={related.tasks}
-        />
-      ) : (
-        <>
-          <header className="student-page-heading">
-            <div>
-              <p className="student-eyebrow">TEAM &amp; ACCESS</p>
-              <h1>Employee Management</h1>
-              <p>Manage fictional employee records, assignments and demo role settings.</p>
+      {editingEmployee && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Edit employee">
+          <form className="pel-modal-panel pel-modal-lg" onSubmit={handleSaveEdit}>
+            <div className="pel-modal-header">
+              <h2>Edit {editingEmployee.firstName} {editingEmployee.lastName}</h2>
+              <button className="pel-icon-button" onClick={() => setEditingEmployee(null)} type="button">×</button>
             </div>
-            {activeView === 'directory' && (
-              <button
-                className="student-primary-button"
-                onClick={() => {
-                  setStorageError(null)
-                  setEditingEmployeeId(null)
-                  setIsFormOpen(true)
-                }}
-                type="button"
-              >
-                <span aria-hidden="true">+</span>
-                Add employee
-              </button>
-            )}
-          </header>
-
-          <div className="employee-view-tabs" role="tablist" aria-label="Employee management views">
-            <button
-              aria-selected={activeView === 'directory'}
-              className={activeView === 'directory' ? 'employee-view-tab employee-view-tab-active' : 'employee-view-tab'}
-              onClick={() => setActiveView('directory')}
-              role="tab"
-              type="button"
-            >
-              Employee directory
-            </button>
-            <button
-              aria-selected={activeView === 'permissions'}
-              className={activeView === 'permissions' ? 'employee-view-tab employee-view-tab-active' : 'employee-view-tab'}
-              onClick={() => setActiveView('permissions')}
-              role="tab"
-              type="button"
-            >
-              Role permissions
-            </button>
-          </div>
-
-          {activeView === 'directory' ? (
-            <>
-              <div className="student-summary-row employee-summary-row">
-                <div className="student-summary-card">
-                  <span className="summary-label">Total employees</span>
-                  <strong>{store.employees.length}</strong>
-                  <span className="summary-caption">Fictional demo directory</span>
-                </div>
-                <div className="student-summary-card">
-                  <span className="summary-label">Active accounts</span>
-                  <strong>{activeCount}</strong>
-                  <span className="summary-caption">Available for new assignments</span>
-                </div>
-                <div className="student-summary-card">
-                  <span className="summary-label">Managers</span>
-                  <strong>{managerCount}</strong>
-                  <span className="summary-caption">All account statuses</span>
-                </div>
-                <div className="student-summary-card">
-                  <span className="summary-label">Active admins</span>
-                  <strong>{adminCount}</strong>
-                  <span className="summary-caption">At least one must remain active</span>
-                </div>
-              </div>
-
-              <section aria-label="Employee records" className="student-list-panel">
-                <div className="student-list-heading">
-                  <div>
-                    <h2>Employee directory</h2>
-                    <p>
-                      {filteredEmployees.length === store.employees.length
-                        ? `${store.employees.length} employee records`
-                        : `${filteredEmployees.length} of ${store.employees.length} employee records`}
-                    </p>
+            <div className="pel-form-grid">
+              <label className="pel-field"><span>First name *</span><input required value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} /></label>
+              <label className="pel-field"><span>Last name *</span><input required value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} /></label>
+              <label className="pel-field"><span>Work email *</span><input required type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} /></label>
+              <label className="pel-field"><span>Phone</span><input type="tel" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} /></label>
+              <label className="pel-field"><span>Job title</span><input value={editForm.jobTitle} onChange={(e) => setEditForm({ ...editForm, jobTitle: e.target.value })} /></label>
+              <label className="pel-field"><span>Department</span><input value={editForm.department} onChange={(e) => setEditForm({ ...editForm, department: e.target.value })} /></label>
+              <label className="pel-field"><span>Joining date</span><input type="date" value={editForm.joiningDate} onChange={(e) => setEditForm({ ...editForm, joiningDate: e.target.value })} /></label>
+              <label className="pel-field">
+                <span>Reporting manager</span>
+                <select value={editForm.managerId} onChange={(e) => setEditForm({ ...editForm, managerId: e.target.value })}>
+                  <option value="">None</option>
+                  {employees.filter((e) => e.status === 'ACTIVE' && e.id !== editingEmployee.id).map((e) => (
+                    <option key={e.id} value={e.id}>{e.firstName} {e.lastName}</option>
+                  ))}
+                </select>
+              </label>
+              {canManageRoles && (
+                <div className="pel-field pel-field-full">
+                  <span>Assigned roles</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
+                    {roles.filter((r) => !r.deactivatedAt || editForm.roleIds.includes(r.id)).map((r) => {
+                      const checked = editForm.roleIds.includes(r.id)
+                      return (
+                        <label className="pel-perm-row" key={r.id} style={{ padding: '6px 10px' }}>
+                          <input
+                            checked={checked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? [...editForm.roleIds, r.id]
+                                : editForm.roleIds.filter((id) => id !== r.id)
+                              setEditForm({ ...editForm, roleIds: next })
+                            }}
+                            type="checkbox"
+                          />
+                          <span><strong>{r.name}</strong></span>
+                        </label>
+                      )
+                    })}
                   </div>
-                  <span className="student-list-caption">
-                    Select an employee to view their profile and workload
-                  </span>
                 </div>
-
-                <div className="student-filter-row employee-filter-row">
-                  <label>
-                    <span>Department</span>
-                    <select
-                      aria-label="Filter employees by department"
-                      onChange={(event) => setDepartmentFilter(event.target.value)}
-                      value={departmentFilter}
-                    >
-                      <option value="">All departments</option>
-                      {[...new Set([
-                        ...employeeDepartments,
-                        ...store.employees.map((employee) => employee.department),
-                      ])]
-                        .sort()
-                        .map((department) => <option key={department}>{department}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Role</span>
-                    <select
-                      aria-label="Filter employees by role"
-                      onChange={(event) => setRoleFilter(event.target.value)}
-                      value={roleFilter}
-                    >
-                      <option value="">All roles</option>
-                      {employeeRoles.map((role) => <option key={role}>{role}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Account status</span>
-                    <select
-                      aria-label="Filter employees by account status"
-                      onChange={(event) => setStatusFilter(event.target.value)}
-                      value={statusFilter}
-                    >
-                      <option value="">All statuses</option>
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </select>
-                  </label>
-                  {(departmentFilter || roleFilter || statusFilter || searchQuery) && (
-                    <button className="student-clear-filters" onClick={clearFilters} type="button">
-                      Clear filters
-                    </button>
-                  )}
-                </div>
-
-                <EmployeeTable
-                  employees={filteredEmployees}
-                  onSelectEmployee={setSelectedEmployeeId}
-                />
-                <div className="student-table-footnote">
-                  Employee assignments in this prototype use employee names
-                  <span> · </span>
-                  Active accounts appear in new assignment forms
-                </div>
-              </section>
-            </>
-          ) : (
-            <RolePermissionsPanel
-              onChange={handlePermissionChange}
-              rolePermissions={store.rolePermissions}
-            />
-          )}
-        </>
+              )}
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setEditingEmployee(null)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save changes'}</button>
+            </div>
+          </form>
+        </div>
       )}
 
-      {isFormOpen && (
-        <EmployeeForm
-          initialValues={editingEmployee ? toFormValues(editingEmployee) : undefined}
-          isEditing={Boolean(editingEmployee)}
-          onCancel={() => {
-            setIsFormOpen(false)
-            setEditingEmployeeId(null)
-          }}
-          onSave={handleSaveEmployee}
-        />
+      {showCreateRole && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Create custom role">
+          <form className="pel-modal-panel pel-modal-lg" onSubmit={handleCreateRole}>
+            <div className="pel-modal-header">
+              <h2>Create custom role</h2>
+              <button className="pel-icon-button" onClick={() => setShowCreateRole(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field">
+                <span>Role name *</span>
+                <input
+                  required
+                  value={roleForm.name}
+                  onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
+                  placeholder="Senior Counsellor"
+                />
+              </label>
+              <label className="pel-field">
+                <span>Role key * (lowercase)</span>
+                <input
+                  required
+                  pattern="^[a-z0-9][a-z0-9_-]*$"
+                  value={roleForm.key}
+                  onChange={(e) => setRoleForm({ ...roleForm, key: e.target.value })}
+                  placeholder="senior_counsellor"
+                />
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Description</span>
+                <input
+                  value={roleForm.description}
+                  onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
+                  placeholder="Handles escalated applications and visa prep"
+                />
+              </label>
+              <div className="pel-field pel-field-full">
+                <span>Initial permissions</span>
+                <div style={{ maxHeight: 260, overflowY: 'auto', marginTop: 8 }}>
+                  {groupedPermissions.map(([category, groupPerms]) => (
+                    <div key={category} style={{ marginBottom: 10 }}>
+                      <p className="pel-panel-eyebrow" style={{ margin: '6px 0 4px' }}>
+                        {category.replaceAll('_', ' ').toUpperCase()}
+                      </p>
+                      {groupPerms.map((perm) => {
+                        const checked = roleForm.permissionKeys.includes(perm.key)
+                        return (
+                          <label className="pel-perm-row" key={perm.key}>
+                            <input
+                              checked={checked}
+                              onChange={(e) => {
+                                const next = e.target.checked
+                                  ? [...roleForm.permissionKeys, perm.key]
+                                  : roleForm.permissionKeys.filter((k) => k !== perm.key)
+                                setRoleForm({ ...roleForm, permissionKeys: next })
+                              }}
+                              type="checkbox"
+                            />
+                            <span>
+                              <strong>{perm.name}</strong>
+                              <small>{perm.key}</small>
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowCreateRole(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">{saving ? 'Creating…' : 'Create role'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editingRole && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${editingRole.name}`}>
+          <form className="pel-modal-panel" onSubmit={handleUpdateRole}>
+            <div className="pel-modal-header">
+              <h2>Edit role</h2>
+              <button className="pel-icon-button" onClick={() => setEditingRole(null)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field pel-field-full">
+                <span>Role name *</span>
+                <input
+                  required
+                  value={editRoleForm.name}
+                  onChange={(e) => setEditRoleForm({ ...editRoleForm, name: e.target.value })}
+                />
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Description</span>
+                <input
+                  value={editRoleForm.description}
+                  onChange={(e) => setEditRoleForm({ ...editRoleForm, description: e.target.value })}
+                />
+              </label>
+              <label className="pel-perm-row pel-field-full">
+                <input
+                  checked={editRoleForm.deactivated}
+                  onChange={(e) => setEditRoleForm({ ...editRoleForm, deactivated: e.target.checked })}
+                  type="checkbox"
+                />
+                <span>Deactivate role</span>
+              </label>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setEditingRole(null)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save role'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {tempPwTarget && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Set temporary password">
+          <form className="pel-modal-panel" onSubmit={handleSetTempPassword}>
+            <div className="pel-modal-header">
+              <h2>Reset password for {tempPwTarget.firstName}</h2>
+              <button className="pel-icon-button" onClick={() => setTempPwTarget(null)} type="button">×</button>
+            </div>
+            <label className="pel-field">
+              <span>New temporary password * (min 12 chars)</span>
+              <input required minLength={12} type="password" value={tempPassword} onChange={(e) => setTempPassword(e.target.value)} />
+            </label>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setTempPwTarget(null)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving} type="submit">Set password</button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   )
 }
-
-export default EmployeeManagement

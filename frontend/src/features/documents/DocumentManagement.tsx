@@ -1,635 +1,514 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
-  APPLICATION_STORAGE_KEY,
-  isApplicationRecord,
-  sampleApplications,
-} from '../applications/applicationData'
-import type { ApplicationRecord } from '../applications/types'
-import {
-  isStudentRecord,
-  sampleStudents,
-  STUDENT_STORAGE_KEY,
-} from '../students/studentData'
-import type { Student } from '../students/types'
-import DocumentDetails from './DocumentDetails'
-import DocumentTable from './DocumentTable'
-import DocumentUploadForm from './DocumentUploadForm'
-import StudentDocumentProfile from './StudentDocumentProfile'
-import {
-  createDocumentId,
-  getDocumentCategories,
-  documentStatuses,
-  DOCUMENT_STORAGE_KEY,
-  getDocumentDate,
-  isDocumentRecord,
-  sampleDocuments,
-} from './documentData'
-import type {
-  DocumentFormValues,
-  DocumentStatus,
-  StudentDocument,
-} from './types'
-import { dispatchDemoDataUpdated, getSystemSettings } from '../settings/systemSettingsData'
+  apiClient,
+  type ApplicationApiRecord,
+  type DocumentApiRecord,
+  type StudentApiRecord,
+} from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
+import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Documents.css'
 
 type DocumentManagementProps = {
-  searchQuery: string
-  onSearchQueryChange: (value: string) => void
-  recordToOpen?: { id: string; token: number } | null
+  searchQuery?: string
+  onSearchQueryChange?: (value: string) => void
+  recordToOpen?: { page: string; id: string; token: number } | null
 }
 
-type LoadResult = {
-  students: Student[]
-  applications: ApplicationRecord[]
-  documents: StudentDocument[]
-  error: string | null
+const DEFAULT_CATEGORIES = [
+  'Passport',
+  'Academic Transcripts',
+  'Degree / Certificate',
+  'IELTS / English Test',
+  'CV / Resume',
+  'Statement of Purpose',
+  'Reference Letter',
+  'Financial Documents',
+  'Offer Letter',
+  'Visa Documents',
+  'Other',
+]
+
+const DOC_STATUSES = [
+  { value: 'UPLOADED', label: 'Uploaded' },
+  { value: 'UNDER_REVIEW', label: 'Under Review' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'EXPIRED', label: 'Expired' },
+]
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-const demoEmployee = 'Amina Rahman'
-
-function readRecords<T>(
-  storageKey: string,
-  fallback: T[],
-  isRecord: (value: unknown) => value is T,
-  label: string,
-  seedWhenMissing = false,
-) {
-  try {
-    const stored = window.localStorage.getItem(storageKey)
-    if (stored === null) {
-      if (seedWhenMissing) {
-        window.localStorage.setItem(storageKey, JSON.stringify(fallback))
-      }
-      return { records: fallback, error: null }
-    }
-
-    const parsed: unknown = JSON.parse(stored)
-    if (!Array.isArray(parsed) || !parsed.every(isRecord)) {
-      return {
-        records: fallback,
-        error: `Saved ${label} are invalid. Included fictional sample records are shown instead.`,
-      }
-    }
-    return { records: parsed, error: null }
-  } catch (error) {
-    const reason =
-      error instanceof SyntaxError
-        ? `Saved ${label} contain invalid JSON.`
-        : `Browser storage could not read ${label}.`
-    return {
-      records: fallback,
-      error: `${reason} Included fictional sample records are shown instead.`,
-    }
-  }
-}
-
-function loadDemoData(): LoadResult {
-  const students = readRecords(
-    STUDENT_STORAGE_KEY,
-    sampleStudents,
-    isStudentRecord,
-    'student records',
-  )
-  const applications = readRecords(
-    APPLICATION_STORAGE_KEY,
-    sampleApplications,
-    isApplicationRecord,
-    'application records',
-  )
-  const documents = readRecords(
-    DOCUMENT_STORAGE_KEY,
-    sampleDocuments,
-    isDocumentRecord,
-    'document records',
-    true,
-  )
-  const errors = [students.error, applications.error, documents.error].filter(Boolean)
-
-  return {
-    students: students.records,
-    applications: applications.records,
-    documents: documents.records,
-    error: errors.length ? errors.join(' ') : null,
-  }
-}
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown browser storage error.'
-}
-
-function DocumentManagement({
-  searchQuery,
-  onSearchQueryChange,
+export default function DocumentManagement({
+  searchQuery = '',
   recordToOpen,
 }: DocumentManagementProps) {
-  const [loaded] = useState(loadDemoData)
-  const [students] = useState(loaded.students)
-  const [applications] = useState(loaded.applications)
-  const [documents, setDocuments] = useState(loaded.documents)
-  const [storageError, setStorageError] = useState(loaded.error)
-  const [studentFilter, setStudentFilter] = useState('')
+  const { state } = useAuth()
+  const { getActiveOptions, formatDateTime } = useWorkspaceSettings()
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canUpload = isAdmin || perms.includes('documents.upload')
+  const canReview = isAdmin || perms.includes('documents.review')
+  const canDelete = isAdmin || perms.includes('documents.delete')
+
+  const configuredCategories = getActiveOptions('DOCUMENT_CATEGORIES')
+  const categories = configuredCategories.length > 0 ? configuredCategories : DEFAULT_CATEGORIES
+
+  const [documents, setDocuments] = useState<DocumentApiRecord[]>([])
+  const [students, setStudents] = useState<StudentApiRecord[]>([])
+  const [studentApps, setStudentApps] = useState<ApplicationApiRecord[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [localSearch, setLocalSearch] = useState(searchQuery)
   const [categoryFilter, setCategoryFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [countryFilter, setCountryFilter] = useState('')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
-    recordToOpen?.id ?? null,
-  )
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
-  const [isUploadOpen, setIsUploadOpen] = useState(false)
-  const [uploadStudentId, setUploadStudentId] = useState<string | undefined>()
-  const [confirmation, setConfirmation] = useState('')
-  const documentCategories = getDocumentCategories()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const studentsById = useMemo(
-    () => new Map(students.map((student) => [student.id, student])),
-    [students],
-  )
-  const applicationsById = useMemo(
-    () => new Map(applications.map((application) => [application.id, application])),
-    [applications],
-  )
-  const countries = useMemo(
-    () =>
-      [...new Set([
-        ...getSystemSettings().configuration.countries,
-        ...students.map((student) => student.intendedDestination),
-      ])].sort(),
-    [students],
-  )
+  const [showUpload, setShowUpload] = useState(false)
+  const [uploadStudentId, setUploadStudentId] = useState('')
+  const [uploadAppId, setUploadAppId] = useState('')
+  const [uploadCategory, setUploadCategory] = useState('Passport')
+  const [uploadDescription, setUploadDescription] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
 
-  const filteredDocuments = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return documents
-      .filter((document) => {
-        const student = studentsById.get(document.studentId)
-        const matchesSearch =
-          !query ||
-          [
-            document.id,
-            document.fileName,
-            document.category,
-            document.studentName,
-            document.studentId,
-            document.description,
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(query)
-        const matchesStudent = !studentFilter || document.studentId === studentFilter
-        const matchesCategory = !categoryFilter || document.category === categoryFilter
-        const matchesStatus = !statusFilter || document.status === statusFilter
-        const matchesCountry =
-          !countryFilter || student?.intendedDestination === countryFilter
-        const uploadDate = document.uploadedAt.slice(0, 10)
-        const matchesDateFrom = !dateFrom || uploadDate >= dateFrom
-        const matchesDateTo = !dateTo || uploadDate <= dateTo
+  const [selected, setSelected] = useState<DocumentApiRecord | null>(null)
+  const [reviewStatus, setReviewStatus] = useState('UNDER_REVIEW')
+  const [reviewNote, setReviewNote] = useState('')
 
-        return (
-          matchesSearch &&
-          matchesStudent &&
-          matchesCategory &&
-          matchesStatus &&
-          matchesCountry &&
-          matchesDateFrom &&
-          matchesDateTo
-        )
-      })
-      .sort((first, second) => second.uploadedAt.localeCompare(first.uploadedAt))
-  }, [
-    categoryFilter,
-    countryFilter,
-    dateFrom,
-    dateTo,
-    documents,
-    searchQuery,
-    statusFilter,
-    studentFilter,
-    studentsById,
-  ])
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery)
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery)
+    setLocalSearch(searchQuery)
+  }
 
-  const selectedDocument = documents.find(
-    (document) => document.id === selectedDocumentId,
-  )
-  const selectedStudent = students.find((student) => student.id === selectedStudentId)
-  const studentDocuments = selectedStudent
-    ? documents
-        .filter((document) => document.studentId === selectedStudent.id)
-        .sort((first, second) => second.uploadedAt.localeCompare(first.uploadedAt))
-    : []
-  const hasActiveFilters = Boolean(
-    searchQuery || studentFilter || categoryFilter || statusFilter ||
-    countryFilter || dateFrom || dateTo,
-  )
-
-  function persistDocuments(updatedDocuments: StudentDocument[]) {
-    setDocuments(updatedDocuments)
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
     try {
-      window.localStorage.setItem(
-        DOCUMENT_STORAGE_KEY,
-        JSON.stringify(updatedDocuments),
-      )
-      dispatchDemoDataUpdated()
-      setStorageError(null)
-      return true
-    } catch (error) {
-      setStorageError(
-        `Changes are active for this page, but browser storage could not save them: ${getErrorMessage(error)}`,
-      )
-      return false
+      const res = await apiClient.listDocuments({
+        page,
+        pageSize: 20,
+        search: localSearch.trim() || undefined,
+        category: categoryFilter || undefined,
+        status: statusFilter || undefined,
+      })
+      setDocuments(res.data)
+      setTotal(res.pagination.total)
+      setTotalPages(Math.max(1, res.pagination.totalPages))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
+    } finally {
+      setLoading(false)
+    }
+  }, [page, localSearch, categoryFilter, statusFilter])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
+
+  useEffect(() => {
+    if (!recordToOpen?.id) return
+    void apiClient
+      .getDocument(recordToOpen.id)
+      .then((doc) => {
+        setSelected(doc)
+        setReviewStatus(doc.status)
+      })
+      .catch(() => undefined)
+  }, [recordToOpen?.id, recordToOpen?.token])
+
+  async function openUploadModal() {
+    setShowUpload(true)
+    if (!categories.includes(uploadCategory) && categories.length > 0) {
+      setUploadCategory(categories[0])
+    }
+    if (students.length === 0) {
+      try {
+        const res = await apiClient.listStudents({
+          page: 1,
+          pageSize: 100,
+          sortBy: 'fullName',
+          sortOrder: 'asc',
+        })
+        setStudents(res.data)
+      } catch {
+        // leave picker empty
+      }
     }
   }
 
-  function updateDocument(
-    documentId: string,
-    update: (document: StudentDocument) => StudentDocument,
-  ) {
-    let found = false
-    const updatedDocuments = documents.map((document) => {
-      if (document.id !== documentId) return document
-      found = true
-      return update(document)
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(async () => {
+      if (!uploadStudentId) {
+        if (!active) return
+        setStudentApps([])
+        setUploadAppId('')
+        return
+      }
+      try {
+        const res = await apiClient.listApplications({ studentId: uploadStudentId, page: 1, pageSize: 50 })
+        if (active) setStudentApps(res.data)
+      } catch {
+        if (active) setStudentApps([])
+      }
     })
-    if (!found) return false
-    return persistDocuments(updatedDocuments)
-  }
-
-  function handleCreateDocument(values: DocumentFormValues) {
-    const student = studentsById.get(values.studentId)
-    const application = values.applicationId
-      ? applicationsById.get(values.applicationId)
-      : undefined
-    if (!student || (values.applicationId && application?.studentId !== student.id)) {
-      setStorageError('Select a valid student and an application belonging to that student.')
-      return
+    return () => {
+      active = false
     }
+  }, [uploadStudentId])
 
-    const now = new Date().toISOString()
-    const documentId = createDocumentId(documents)
-    const record: StudentDocument = {
-      id: documentId,
-      fileName: values.fileName,
-      fileType: values.fileType,
-      fileSizeBytes: values.fileSizeBytes,
-      fileDataUrl: values.fileDataUrl,
-      category: values.category,
-      studentId: student.id,
-      studentName: student.fullName,
-      applicationId: application?.id ?? '',
-      uploadedAt: now,
-      uploadedBy: values.uploadedBy,
-      status: 'Uploaded',
-      description: values.description,
-      statusHistory: [
-        {
-          id: `${documentId}-status-1`,
-          status: 'Uploaded',
-          changedAt: now,
-          changedBy: values.uploadedBy,
-          note: 'File added to the local demonstration record.',
-        },
-      ],
-      reviewNotes: [],
+  async function handleUpload(event: FormEvent) {
+    event.preventDefault()
+    if (!uploadFile || !uploadStudentId) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const formData = new FormData()
+      formData.append('studentId', uploadStudentId)
+      if (uploadAppId) formData.append('applicationId', uploadAppId)
+      formData.append('category', uploadCategory)
+      if (uploadDescription.trim()) formData.append('description', uploadDescription.trim())
+      formData.append('file', uploadFile)
+      await apiClient.uploadDocument(formData)
+      setShowUpload(false)
+      setUploadFile(null)
+      setUploadDescription('')
+      setNotice('Document uploaded securely.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not upload document.')
+    } finally {
+      setSaving(false)
     }
-    const saved = persistDocuments([record, ...documents])
-    setIsUploadOpen(false)
-    setUploadStudentId(undefined)
-    setSelectedStudentId(null)
-    setSelectedDocumentId(record.id)
-    setConfirmation(
-      saved
-        ? `${record.fileName} was saved to local demo storage.`
-        : `${record.fileName} was added for this page session only.`,
-    )
   }
 
-  function handleStatusChange(documentId: string, status: DocumentStatus) {
-    const document = documents.find((record) => record.id === documentId)
-    if (!document || document.status === status) return
-
-    const now = new Date().toISOString()
-    const saved = updateDocument(documentId, (current) => ({
-      ...current,
-      status,
-      statusHistory: [
-        {
-          id: `${documentId}-${Date.now()}-status`,
-          status,
-          changedAt: now,
-          changedBy: demoEmployee,
-          note: `Status changed from ${current.status} to ${status}.`,
-        },
-        ...current.statusHistory,
-      ],
-    }))
-    setConfirmation(
-      saved
-        ? `${documentId} status updated to ${status}.`
-        : `${documentId} status updated for this page session only.`,
-    )
-  }
-
-  function handleAddReviewNote(documentId: string, note: string) {
-    const now = new Date().toISOString()
-    const saved = updateDocument(documentId, (current) => ({
-      ...current,
-      reviewNotes: [
-        {
-          id: `${documentId}-${Date.now()}-review`,
-          note,
-          createdAt: now,
-          createdBy: demoEmployee,
-        },
-        ...current.reviewNotes,
-      ],
-    }))
-    setConfirmation(
-      saved
-        ? `Review note added to ${documentId}.`
-        : `Review note added for this page session only.`,
-    )
-  }
-
-  function handleDeleteDocument(document: StudentDocument) {
-    if (
-      !window.confirm(
-        `Delete ${document.fileName} (${document.id}) from this local demo? This cannot be undone.`,
-      )
-    ) {
-      return
+  async function handleDownload(doc: DocumentApiRecord) {
+    setError('')
+    try {
+      const { blob, filename } = await apiClient.downloadDocument(doc.id)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download file.')
     }
-
-    const saved = persistDocuments(
-      documents.filter((record) => record.id !== document.id),
-    )
-    setSelectedDocumentId(null)
-    setConfirmation(
-      saved
-        ? `${document.id} was deleted from local demo storage.`
-        : `${document.id} was removed for this page session only.`,
-    )
   }
 
-  function openUpload(studentId?: string) {
-    setConfirmation('')
-    setUploadStudentId(studentId)
-    setIsUploadOpen(true)
+  async function handleReview(event: FormEvent) {
+    event.preventDefault()
+    if (!selected) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await apiClient.updateDocument(selected.id, {
+        ...(canReview ? { status: reviewStatus } : {}),
+        ...(reviewNote.trim() ? { note: reviewNote.trim() } : {}),
+      })
+      setSelected(updated)
+      setReviewNote('')
+      setNotice('Changes saved.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update document.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function clearFilters() {
-    setStudentFilter('')
-    setCategoryFilter('')
-    setStatusFilter('')
-    setCountryFilter('')
-    setDateFrom('')
-    setDateTo('')
-    onSearchQueryChange('')
+  async function handleDelete(doc: DocumentApiRecord) {
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiClient.deleteDocument(doc.id)
+      setSelected(null)
+      if (result.fileCleanupWarning) {
+        setNotice('Document record removed, but the stored file could not be deleted automatically. Please ask your administrator to check server storage logs.')
+      } else {
+        setNotice('Document removed.')
+      }
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete document.')
+    }
   }
 
   return (
-    <div className="student-page document-page">
-      <div className="student-demo-notice">
-        <span className="student-demo-dot" />
-        <span>
-          <strong>Frontend demo data</strong>
-          <span className="student-notice-divider">·</span>
-          Fictional records and small demo files are stored only in this browser.
-        </span>
-      </div>
+    <div className="pel-module-shell">
+      <header className="leads-header">
+        <div>
+          <p className="pel-panel-eyebrow">STUDENT FILES</p>
+          <h1>Documents</h1>
+          <p>Upload, review, and download real files linked to student and application records.</p>
+        </div>
+        <div className="leads-header-actions">
+          <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
+          {canUpload && (
+            <button className="pel-primary-action" onClick={() => void openUploadModal()} type="button">
+              + Upload file
+            </button>
+          )}
+        </div>
+      </header>
 
-      <div className="document-security-warning document-page-warning" role="note">
-        Browser localStorage is not secure document storage. Do not upload genuine or sensitive
-        student documents; real use requires secure server-side file storage and access controls.
-      </div>
+      {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
+      {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
 
-      {storageError && (
-        <div className="student-storage-message" role="alert">{storageError}</div>
-      )}
-      {confirmation && (
-        <div className="student-confirmation" role="status">
-          {confirmation}
-          <button
-            aria-label="Dismiss confirmation"
-            onClick={() => setConfirmation('')}
-            type="button"
-          >
-            ×
-          </button>
+      <section className="pel-filter-bar">
+        <input
+          aria-label="Search documents"
+          onChange={(e) => {
+            setPage(1)
+            setLocalSearch(e.target.value)
+          }}
+          placeholder="Search filename, category, student..."
+          type="search"
+          value={localSearch}
+        />
+        <select
+          aria-label="Filter by category"
+          onChange={(e) => {
+            setPage(1)
+            setCategoryFilter(e.target.value)
+          }}
+          value={categoryFilter}
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select
+          aria-label="Filter by status"
+          onChange={(e) => {
+            setPage(1)
+            setStatusFilter(e.target.value)
+          }}
+          value={statusFilter}
+        >
+          <option value="">All statuses</option>
+          {DOC_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+      </section>
+
+      <section className="pel-table-card">
+        {loading ? (
+          <div className="pel-empty-state"><strong>Loading documents…</strong></div>
+        ) : documents.length === 0 ? (
+          <div className="pel-empty-state">
+            <strong>Nothing here yet.</strong>
+            <p>Upload a student document (PDF, image, Word, Excel, or text up to 10 MB).</p>
+          </div>
+        ) : (
+          <>
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Student</th>
+                    <th>Category</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {documents.map((doc) => (
+                    <tr key={doc.id}>
+                      <td>
+                        <strong>{doc.originalName}</strong>
+                        <small>{doc.application ? doc.application.reference : 'General student file'}</small>
+                      </td>
+                      <td>
+                        <strong>{doc.student.fullName}</strong>
+                        <small>{doc.student.reference}</small>
+                      </td>
+                      <td>{doc.category}</td>
+                      <td>{formatBytes(doc.sizeBytes)}</td>
+                      <td><span className="pel-status-badge">{doc.status.replace('_', ' ')}</span></td>
+                      <td>
+                        <button className="pel-link-btn" onClick={() => void handleDownload(doc)} type="button">Download</button>
+                        <button
+                          className="pel-link-btn"
+                          onClick={() => {
+                            setSelected(doc)
+                            setReviewStatus(doc.status)
+                          }}
+                          type="button"
+                        >
+                          Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <footer className="pel-pagination">
+              <span>{total} document{total === 1 ? '' : 's'}</span>
+              <div>
+                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">Previous</button>
+                <span>Page {page} of {totalPages}</span>
+                <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} type="button">Next</button>
+              </div>
+            </footer>
+          </>
+        )}
+      </section>
+
+      {showUpload && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Upload document">
+          <form className="pel-modal-panel" onSubmit={handleUpload}>
+            <div className="pel-modal-header">
+              <h2>Upload document</h2>
+              <button className="pel-icon-button" onClick={() => setShowUpload(false)} type="button">×</button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field pel-field-full">
+                <span>Student *</span>
+                <select required value={uploadStudentId} onChange={(e) => setUploadStudentId(e.target.value)}>
+                  <option value="">Select a student…</option>
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>{s.fullName} ({s.reference})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Application (optional)</span>
+                <select value={uploadAppId} onChange={(e) => setUploadAppId(e.target.value)}>
+                  <option value="">General student document</option>
+                  {studentApps.map((app) => (
+                    <option key={app.id} value={app.id}>{app.reference} — {app.university}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Category *</span>
+                <select value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)}>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Choose file *</span>
+                <input
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                  required
+                  type="file"
+                />
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Notes</span>
+                <textarea rows={2} value={uploadDescription} onChange={(e) => setUploadDescription(e.target.value)} />
+              </label>
+            </div>
+            <div className="pel-modal-actions">
+              <button className="pel-secondary-action" onClick={() => setShowUpload(false)} type="button">Cancel</button>
+              <button className="pel-primary-action" disabled={saving || !uploadFile} type="submit">
+                {saving ? 'Uploading…' : 'Upload file'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {selectedDocument ? (
-        <DocumentDetails
-          application={applicationsById.get(selectedDocument.applicationId)}
-          document={selectedDocument}
-          onAddReviewNote={(note) => handleAddReviewNote(selectedDocument.id, note)}
-          onBack={() => setSelectedDocumentId(null)}
-          onChangeStatus={(status) => handleStatusChange(selectedDocument.id, status)}
-          onDelete={() => handleDeleteDocument(selectedDocument)}
-          onOpenStudentProfile={() => {
-            setSelectedDocumentId(null)
-            setSelectedStudentId(selectedDocument.studentId)
-          }}
-          student={studentsById.get(selectedDocument.studentId)}
-        />
-      ) : selectedStudent ? (
-        <StudentDocumentProfile
-          applicationsById={applicationsById}
-          documents={studentDocuments}
-          onBack={() => setSelectedStudentId(null)}
-          onChangeStatus={handleStatusChange}
-          onSelectDocument={setSelectedDocumentId}
-          onUpload={() => openUpload(selectedStudent.id)}
-          student={selectedStudent}
-        />
-      ) : (
-        <>
-          <header className="student-page-heading">
-            <div>
-              <p className="student-eyebrow">PEOPLE &amp; RECORDS</p>
-              <h1>Documents</h1>
-              <p>Organize and review fictional student document records.</p>
-            </div>
-            <button
-              className="student-primary-button"
-              disabled={students.length === 0}
-              onClick={() => openUpload()}
-              type="button"
-            >
-              <span aria-hidden="true">+</span>
-              Upload document
-            </button>
-          </header>
-
-          <div className="student-summary-row document-summary-row">
-            <div className="student-summary-card">
-              <span className="summary-label">Document records</span>
-              <strong>{documents.length}</strong>
-              <span className="summary-caption">Fictional demo data</span>
-            </div>
-            <div className="student-summary-card">
-              <span className="summary-label">Pending review</span>
-              <strong>{documents.filter((document) => document.status === 'Pending' || document.status === 'Under Review').length}</strong>
-              <span className="summary-caption">Awaiting employee review</span>
-            </div>
-            <div className="student-summary-card">
-              <span className="summary-label">Approved</span>
-              <strong>{documents.filter((document) => document.status === 'Approved').length}</strong>
-              <span className="summary-caption">Sample document records</span>
-            </div>
-            <div className="student-summary-card">
-              <span className="summary-label">Needs attention</span>
-              <strong>{documents.filter((document) => document.status === 'Rejected' || document.status === 'Expired').length}</strong>
-              <span className="summary-caption">Rejected or expired records</span>
-            </div>
-          </div>
-
-          <section aria-label="Document records" className="student-list-panel">
-            <div className="student-list-heading">
+      {selected && (
+        <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={selected.originalName}>
+          <div className="pel-modal-panel pel-modal-lg">
+            <div className="pel-modal-header">
               <div>
-                <h2>Document register</h2>
-                <p>
-                  {filteredDocuments.length === documents.length
-                    ? `${documents.length} document records`
-                    : `${filteredDocuments.length} of ${documents.length} document records`}
-                </p>
+                <p className="pel-panel-eyebrow">{selected.category}</p>
+                <h2>{selected.originalName}</h2>
+                <p>{selected.student.fullName} · {formatBytes(selected.sizeBytes)} · {selected.mimeType}</p>
               </div>
-              <span className="student-list-caption">
-                Open a record to review file details and history
-              </span>
+              <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
             </div>
-
-            <div className="student-filter-row document-filter-row">
-              <label>
-                <span>Student</span>
-                <select
-                  aria-label="Filter documents by student"
-                  onChange={(event) => setStudentFilter(event.target.value)}
-                  value={studentFilter}
-                >
-                  <option value="">All students</option>
-                  {students.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.fullName} · {student.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Category</span>
-                <select
-                  aria-label="Filter documents by category"
-                  onChange={(event) => setCategoryFilter(event.target.value)}
-                  value={categoryFilter}
-                >
-                  <option value="">All categories</option>
-                  {documentCategories.map((category) => (
-                    <option key={category}>{category}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Status</span>
-                <select
-                  aria-label="Filter documents by status"
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                  value={statusFilter}
-                >
-                  <option value="">All statuses</option>
-                  {documentStatuses.map((status) => (
-                    <option key={status}>{status}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Country</span>
-                <select
-                  aria-label="Filter documents by country"
-                  onChange={(event) => setCountryFilter(event.target.value)}
-                  value={countryFilter}
-                >
-                  <option value="">All countries</option>
-                  {countries.map((country) => (
-                    <option key={country}>{country}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Uploaded from</span>
-                <input
-                  aria-label="Filter documents uploaded from"
-                  onChange={(event) => setDateFrom(event.target.value)}
-                  type="date"
-                  value={dateFrom}
-                />
-              </label>
-              <label>
-                <span>Uploaded to</span>
-                <input
-                  aria-label="Filter documents uploaded to"
-                  onChange={(event) => setDateTo(event.target.value)}
-                  type="date"
-                  value={dateTo}
-                />
-              </label>
-              {hasActiveFilters && (
-                <button
-                  className="student-clear-filters"
-                  onClick={clearFilters}
-                  type="button"
-                >
-                  Clear filters
+            {selected.description && <p className="pel-note-box">{selected.description}</p>}
+            <div className="pel-modal-actions">
+              <button className="pel-primary-action" onClick={() => void handleDownload(selected)} type="button">
+                Download file
+              </button>
+              {canDelete && (
+                <button className="pel-danger-action" onClick={() => void handleDelete(selected)} type="button">
+                  Delete file
                 </button>
               )}
             </div>
-
-            <DocumentTable
-              applicationsById={applicationsById}
-              documents={filteredDocuments}
-              onChangeStatus={handleStatusChange}
-              onSelectDocument={(id) => {
-                setSelectedStudentId(null)
-                setSelectedDocumentId(id)
-              }}
-              onSelectStudent={(id) => {
-                setSelectedDocumentId(null)
-                setSelectedStudentId(id)
-              }}
-            />
-            <div className="student-table-footnote">
-              Synthetic sample records <span>·</span> Dates shown in local time
-              {documents.length > 0 && (
-                <span className="document-latest-date">
-                  Latest upload: {getDocumentDate(documents.reduce((latest, item) =>
-                    item.uploadedAt > latest ? item.uploadedAt : latest, documents[0].uploadedAt,
+            {(canReview || canUpload) && (
+              <form className="pel-inline-form" onSubmit={handleReview}>
+                <h3>Review &amp; notes</h3>
+                {canReview && (
+                  <label className="pel-field">
+                    <span>Status</span>
+                    <select value={reviewStatus} onChange={(e) => setReviewStatus(e.target.value)}>
+                      {DOC_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                <textarea
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="Add review note..."
+                  rows={2}
+                  value={reviewNote}
+                />
+                <button className="pel-secondary-action" disabled={saving} type="submit">Save review</button>
+              </form>
+            )}
+            <div className="pel-history-list">
+              <h3>Review notes</h3>
+              {selected.reviewNotes.length === 0 ? (
+                <p className="pel-muted-note">No review notes yet.</p>
+              ) : (
+                <ul>
+                  {selected.reviewNotes.map((n) => (
+                    <li key={n.id}>
+                      <strong>{n.createdBy ? `${n.createdBy.firstName} ${n.createdBy.lastName}` : 'System'}</strong>
+                      <p>{n.note}</p>
+                      <small>{formatDateTime(n.createdAt)}</small>
+                    </li>
                   ))}
-                </span>
+                </ul>
               )}
             </div>
-          </section>
-        </>
-      )}
-
-      <footer className="student-page-footer">
-        <span>Pak Euro Links Management System</span>
-        <span>Internal use only <span>·</span> Demo environment</span>
-      </footer>
-
-      {isUploadOpen && (
-        <DocumentUploadForm
-          applications={applications}
-          initialStudentId={uploadStudentId}
-          onCancel={() => {
-            setIsUploadOpen(false)
-            setUploadStudentId(undefined)
-          }}
-          onSave={handleCreateDocument}
-          students={students}
-        />
+            <div className="pel-history-list">
+              <h3>Status history</h3>
+              {selected.statusHistory.length === 0 ? (
+                <p className="pel-muted-note">No status changes recorded yet.</p>
+              ) : (
+                <ul>
+                  {selected.statusHistory.map((h) => (
+                    <li key={h.id}>
+                      <strong>{h.status.replaceAll('_', ' ')}</strong>
+                      {h.note && <p>{h.note}</p>}
+                      <small>
+                        {h.changedBy ? `${h.changedBy.firstName} ${h.changedBy.lastName} · ` : ''}
+                        {formatDateTime(h.changedAt)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
 }
-
-export default DocumentManagement

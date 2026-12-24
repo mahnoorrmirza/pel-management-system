@@ -10,17 +10,27 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  const frontendOrigin = config.getOrThrow<string>("FRONTEND_ORIGIN");
+  const isProduction = config.get<string>("NODE_ENV") === "production";
+  const allowedOrigins = Array.from(
+    new Set(
+      isProduction
+        ? [frontendOrigin]
+        : [
+            frontendOrigin,
+            "http://localhost:5173",
+            "http://localhost:3000",
+          ],
+    ),
+  );
+
   app.setGlobalPrefix("api/v1");
-  
-app.enableCors({
-  origin: [
-    "http://localhost:5173",
-    "https://portal.pakeurolinks.com",
-    config.getOrThrow<string>("FRONTEND_ORIGIN"),
-  ],
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
-});
+  app.enableCors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Content-Disposition"],
+  });
   app.use(helmet());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -32,16 +42,16 @@ app.enableCors({
   );
   app.useGlobalFilters(new ApiExceptionFilter());
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("Pak Euro Links API")
-    .setDescription(
-      "Pak Euro Links employee authentication and management API.",
-    )
-    .setVersion("0.1.0")
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/v1/docs", app, document);
+  if (!isProduction) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle("Pak Euro Links API")
+      .setDescription("Pak Euro Links Student Management System API.")
+      .setVersion("1.0.0")
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup("api/v1/docs", app, document);
+  }
 
   app.enableShutdownHooks();
   await app.listen(config.getOrThrow<number>("PORT"), "0.0.0.0");

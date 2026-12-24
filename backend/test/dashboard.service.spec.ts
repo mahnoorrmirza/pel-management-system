@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GUARDS_METADATA } from "@nestjs/common/constants";
-import { Prisma, StudentStatus } from "../src/generated/prisma/client";
+import { StudentStatus } from "../src/generated/prisma/client";
+import { AccessScopeService } from "../src/auth/access-scope.service";
 import { AuthenticationGuard } from "../src/auth/guards/authentication.guard";
 import { AuthenticatedUser } from "../src/auth/interfaces/authenticated-user.interface";
 import { DashboardController } from "../src/dashboard/dashboard.controller";
@@ -10,8 +11,9 @@ import { PrismaService } from "../src/prisma/prisma.service";
 
 const organizationId = "5a941e88-9a02-430a-b257-84af84b5257f";
 const actorId = "143ca303-67a4-4f4f-91e8-47d1e4d8793c";
+const reportId = "243ca303-67a4-4f4f-91e8-47d1e4d8793c";
 
-const studentViewer: AuthenticatedUser = {
+const managerUser: AuthenticatedUser = {
   id: actorId,
   organizationId,
   email: "viewer@example.test",
@@ -22,14 +24,20 @@ const studentViewer: AuthenticatedUser = {
   permissions: [
     "students.view",
     "students.view.team",
-    "employees.view",
-    "employees.view.team",
+    "leads.view",
+    "leads.view.team",
+    "applications.view",
+    "applications.view.team",
+    "tasks.view",
+    "tasks.view.team",
+    "activity.view.team",
   ],
   sessionId: "c26840bd-c296-4b19-8061-d5c64c995007",
 };
 
 function createService(prisma: Partial<PrismaService>): DashboardService {
-  return new DashboardService(prisma as PrismaService);
+  const client = prisma as PrismaService;
+  return new DashboardService(client, new AccessScopeService(client));
 }
 
 test("dashboard summary controller requires authentication", () => {
@@ -37,10 +45,17 @@ test("dashboard summary controller requires authentication", () => {
   assert.ok(guards.includes(AuthenticationGuard));
 });
 
-test("dashboard summary scopes metrics and activity to the authenticated organization", async () => {
+test("dashboard summary scopes metrics, breakdown, deadlines, tasks, and activity to team subtree", async () => {
   let studentQuery: unknown;
   let activityQuery: unknown;
+  let leadQuery: unknown;
   const service = createService({
+    user: {
+      findMany: async () => [
+        { id: actorId, managerId: null },
+        { id: reportId, managerId: actorId },
+      ],
+    } as never,
     student: {
       groupBy: async (query: unknown) => {
         studentQuery = query;
@@ -50,10 +65,52 @@ test("dashboard summary scopes metrics and activity to the authenticated organiz
           { status: StudentStatus.IN_PROGRESS, _count: { _all: 3 } },
         ];
       },
-      findMany: async () => [{ id: "student-id" }],
     } as never,
-    user: {
-      findMany: async () => [{ id: actorId }],
+    lead: {
+      count: async (query: unknown) => {
+        leadQuery = query;
+        return 4;
+      },
+    } as never,
+    application: {
+      groupBy: async () => [
+        { status: "Draft", _count: { _all: 2 } },
+        { status: "Submitted", _count: { _all: 3 } },
+      ],
+      count: async () => 5,
+    } as never,
+    applicationDeadline: {
+      findMany: async () => [
+        {
+          id: "dl-1",
+          label: "Submission",
+          dueDate: new Date("2026-12-30T00:00:00.000Z"),
+          application: {
+            id: "app-1",
+            reference: "APP-2026-0001",
+            university: "University of Leeds",
+            program: "MSc Finance",
+            status: "Draft",
+            student: { fullName: "Ayesha Khan" },
+          },
+        },
+      ],
+    } as never,
+    task: {
+      count: async () => 1,
+      findMany: async () => [
+        {
+          id: "task-1",
+          title: "Follow up on transcript",
+          category: "Follow-up",
+          priority: "High",
+          status: "Pending",
+          dueAt: new Date("2026-12-20T00:00:00.000Z"),
+          student: { fullName: "Ayesha Khan" },
+          lead: null,
+          application: null,
+        },
+      ],
     } as never,
     auditLog: {
       findMany: async (query: unknown) => {
@@ -70,94 +127,72 @@ test("dashboard summary scopes metrics and activity to the authenticated organiz
     } as never,
   });
 
-  const summary = await service.getSummary(studentViewer);
+  const summary = await service.getSummary(managerUser);
 
   assert.deepEqual(studentQuery, {
     by: ["status"],
     where: {
       organizationId,
       OR: [
-        { assignedEmployeeId: actorId },
-        {
-          assignedEmployee: {
-            is: { managerId: actorId },
-          },
-        },
+        { assignedEmployeeId: { in: [actorId, reportId] } },
+        { createdByUserId: { in: [actorId, reportId] } },
       ],
     },
     _count: { _all: true },
   });
   assert.equal(
-    (activityQuery as { where: { organizationId: string } }).where
-      .organizationId,
+    (leadQuery as { where: { organizationId: string } }).where.organizationId,
     organizationId,
+  );
+  assert.deepEqual(
+    (activityQuery as { where: { actorUserId: { in: string[] } } }).where
+      .actorUserId,
+    { in: [actorId, reportId] },
   );
   assert.deepEqual(summary.metrics, {
     totalStudents: { status: "available", value: 6 },
-    activeApplications: { status: "not_connected", value: null },
-    newEnquiries: { status: "available", value: 2 },
-    visaApproved: { status: "available", value: 1 },
+    activeApplications: { status: "available", value: 5 },
+    newEnquiries: { status: "available", value: 4 },
+    visaApproved: { status: "available", value: 5 },
   });
-  assert.deepEqual(summary.applicationOverview, { status: "not_connected" });
+  assert.deepEqual(summary.applicationOverview, {
+    status: "available",
+    total: 5,
+    breakdown: [
+      { status: "Submitted", count: 3 },
+      { status: "Draft", count: 2 },
+    ],
+  });
+  assert.equal(summary.upcomingDeadlines.status, "available");
+  assert.equal(summary.upcomingDeadlines.items.length, 1);
+  assert.equal(summary.tasksDue.status, "available");
+  assert.equal(summary.tasksDue.items.length, 1);
   assert.deepEqual(summary.recentActivity.activities, [
     {
       id: "activity-id",
       person: "Example Viewer",
-      action: "created a student record",
-      subject: "Student record",
+      action: "registered a student",
+      subject: "Student",
       occurredAt: "2026-12-01T10:00:00.000Z",
       tone: "green",
     },
   ]);
 });
 
-test("student metrics are marked not connected when the student table is absent", async () => {
-  const missingTableError = new Prisma.PrismaClientKnownRequestError(
-    "The table does not exist",
-    { code: "P2021", clientVersion: "test" },
-  );
-  const service = createService({
-    student: {
-      groupBy: async () => {
-        throw missingTableError;
-      },
-      findMany: async () => [],
-    } as never,
-    user: {
-      findMany: async () => [{ id: actorId }],
-    } as never,
-    auditLog: { findMany: async () => [] } as never,
-  });
-
-  const summary = await service.getSummary(studentViewer);
-
-  assert.deepEqual(summary.metrics.totalStudents, {
-    status: "not_connected",
-    value: null,
-  });
-  assert.deepEqual(summary.metrics.newEnquiries, {
-    status: "not_connected",
-    value: null,
-  });
-  assert.deepEqual(summary.metrics.visaApproved, {
-    status: "not_connected",
-    value: null,
-  });
-});
-
-test("student counts are not queried without students.view permission", async () => {
-  let studentQueryCount = 0;
+test("employee dashboard metrics and activity are restricted to assigned records and self activity", async () => {
+  let studentQuery: unknown;
   let activityQuery: unknown;
+  const employee: AuthenticatedUser = {
+    ...managerUser,
+    roles: [{ id: "role-id", key: "employee", name: "Employee" }],
+    permissions: ["students.view", "students.view.assigned", "activity.view.self"],
+  };
   const service = createService({
     student: {
-      groupBy: async () => {
-        studentQueryCount += 1;
+      groupBy: async (query: unknown) => {
+        studentQuery = query;
         return [];
       },
-      findMany: async () => [],
-    } as never,
-    user: {
-      findMany: async () => [{ id: actorId }],
     } as never,
     auditLog: {
       findMany: async (query: unknown) => {
@@ -167,98 +202,45 @@ test("student counts are not queried without students.view permission", async ()
     } as never,
   });
 
-  test("employee dashboard metrics and activity are restricted to assigned students", async () => {
-    let studentQuery: unknown;
-    let activityQuery: unknown;
-    const employee = {
-      ...studentViewer,
-      roles: [{ id: "role-id", key: "employee", name: "Employee" }],
-      permissions: ["students.view", "students.view.assigned"],
-    };
-    const service = createService({
-      student: {
-        groupBy: async (query: unknown) => {
-          studentQuery = query;
-          return [];
-        },
-        findMany: async () => [{ id: "assigned-student-id" }],
-      } as never,
-      auditLog: {
-        findMany: async (query: unknown) => {
-          activityQuery = query;
-          return [];
-        },
-      } as never,
-    });
+  const summary = await service.getSummary(employee);
 
-    await service.getSummary(employee);
-
-    assert.deepEqual(studentQuery, {
-      by: ["status"],
-      where: {
-        organizationId,
-        assignedEmployeeId: actorId,
-      },
-      _count: { _all: true },
-    });
-    assert.deepEqual(
-      (activityQuery as { where: { OR: unknown[] } }).where.OR,
-      [
-        {
-          entityType: "Student",
-          action: { in: ["student.created", "student.updated"] },
-          entityId: { in: ["assigned-student-id"] },
-        },
-      ],
-    );
+  assert.deepEqual(studentQuery, {
+    by: ["status"],
+    where: { organizationId, assignedEmployeeId: actorId },
+    _count: { _all: true },
   });
-  const employeeViewer = {
-    ...studentViewer,
-    permissions: ["employees.view", "employees.view.team"],
-  };
-
-  const summary = await service.getSummary(employeeViewer);
-
-  assert.equal(studentQueryCount, 0);
-  assert.deepEqual(summary.metrics.totalStudents, {
-    status: "not_authorized",
-    value: null,
-  });
-  const where = (activityQuery as { where: { OR: unknown[] } }).where;
-  assert.deepEqual(where.OR, [
-    {
-      entityType: "User",
-      action: {
-        in: [
-          "employee.created",
-          "employee.profile_updated",
-          "employee.activated",
-          "employee.deactivated",
-        ],
-      },
-      entityId: { in: [actorId] },
-    },
-  ]);
-  assert.equal(summary.recentActivity.status, "available");
-  assert.deepEqual(summary.recentActivity.activities, []);
+  assert.equal(
+    (activityQuery as { where: { actorUserId: string } }).where.actorUserId,
+    actorId,
+  );
+  assert.equal(summary.metrics.activeApplications.status, "not_authorized");
+  assert.equal(summary.applicationOverview.status, "not_authorized");
+  assert.equal(summary.upcomingDeadlines.status, "not_authorized");
+  assert.equal(summary.tasksDue.status, "not_authorized");
 });
 
-test("dashboard does not query audit events without a supported view permission", async () => {
-  let auditQueryCount = 0;
+test("dashboard does not query modules without permissions", async () => {
+  let queryCount = 0;
   const service = createService({
-    student: { groupBy: async () => [] } as never,
+    student: {
+      groupBy: async () => {
+        queryCount += 1;
+        return [];
+      },
+    } as never,
     auditLog: {
       findMany: async () => {
-        auditQueryCount += 1;
+        queryCount += 1;
         return [];
       },
     } as never,
   });
-  const noPermissions = { ...studentViewer, permissions: [] };
+  const noPermissions: AuthenticatedUser = { ...managerUser, permissions: [] };
 
   const summary = await service.getSummary(noPermissions);
 
-  assert.equal(auditQueryCount, 0);
+  assert.equal(queryCount, 0);
+  assert.equal(summary.metrics.totalStudents.status, "not_authorized");
   assert.equal(summary.recentActivity.status, "not_authorized");
   assert.deepEqual(summary.recentActivity.activities, []);
 });
@@ -266,17 +248,20 @@ test("dashboard does not query audit events without a supported view permission"
 test("unexpected database errors remain visible", async () => {
   const databaseError = new Error("database unavailable");
   const service = createService({
+    user: {
+      findMany: async () => [{ id: actorId, managerId: null }],
+    } as never,
     student: {
       groupBy: async () => {
         throw databaseError;
       },
-      findMany: async () => [],
     } as never,
-    user: {
-      findMany: async () => [{ id: actorId }],
-    } as never,
+    lead: { count: async () => 0 } as never,
+    application: { groupBy: async () => [], count: async () => 0 } as never,
+    applicationDeadline: { findMany: async () => [] } as never,
+    task: { count: async () => 0, findMany: async () => [] } as never,
     auditLog: { findMany: async () => [] } as never,
   });
 
-  await assert.rejects(service.getSummary(studentViewer), databaseError);
+  await assert.rejects(service.getSummary(managerUser), databaseError);
 });
