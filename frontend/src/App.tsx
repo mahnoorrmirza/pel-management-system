@@ -124,16 +124,28 @@ function toStatistic(
 function DashboardHome({
   summary,
   allowedPages,
+  user,
   onNavigate,
   onRefresh,
 }: {
   summary: DashboardSummary
   allowedPages: Set<string>
+  user: AuthenticatedUser
   onNavigate: (page: string) => void
   onRefresh: () => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const isAdmin = user.roles.some((r) => r.key === 'admin')
+  const isManager = user.roles.some((r) => r.key === 'manager')
+  const isEmployeeOnly =
+    user.roles.length > 0 && user.roles.every((r) => r.key === 'employee')
+  const scopeSubtitle = isAdmin
+    ? 'Showing the whole organisation.'
+    : isManager
+      ? 'Showing your team’s records.'
+      : 'Showing the records assigned to you.'
+
   const statistics = [
     {
       page: 'Students',
@@ -155,16 +167,20 @@ function DashboardHome({
         'Application data is unavailable.',
       ),
     },
-    {
-      page: 'Leads & Enquiries',
-      statistic: toStatistic(
-        'New Enquiries',
-        'enquiries',
-        summary.metrics.newEnquiries,
-        'New enquiries in your scope',
-        'Enquiry data is unavailable.',
-      ),
-    },
+    ...(!isEmployeeOnly
+      ? [
+          {
+            page: 'Leads & Enquiries',
+            statistic: toStatistic(
+              'New Enquiries',
+              'enquiries',
+              summary.metrics.newEnquiries,
+              'New enquiries in your scope',
+              'Enquiry data is unavailable.',
+            ),
+          },
+        ]
+      : []),
     {
       page: 'Applications',
       statistic: toStatistic(
@@ -202,7 +218,7 @@ function DashboardHome({
         <div>
           <p className="pel-dashboard-eyebrow">ORGANIZATION OVERVIEW</p>
           <h1 id="page-title">{greeting}</h1>
-          <p>Showing your team's records</p>
+          <p>{scopeSubtitle}</p>
         </div>
         <div className="pel-dashboard-header-actions">
           {workspaceOptions.length > 0 && (
@@ -651,6 +667,7 @@ function DashboardApp({
                   onNavigate={navigate}
                   onRefresh={() => void refreshDashboardData(true)}
                   summary={dashboardState.summary}
+                  user={user}
                 />
               )}
             </>

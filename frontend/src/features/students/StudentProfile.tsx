@@ -11,6 +11,51 @@ type StudentProfileProps = {
   onEdit?: () => void
 }
 
+type ProfileTab =
+  | 'personal'
+  | 'academic'
+  | 'prefs'
+  | 'docs'
+  | 'apps'
+  | 'tasks'
+  | 'activity'
+  | 'mgmt'
+
+function statusTone(status: string): string {
+  const normalized = status.toLowerCase()
+  if (
+    normalized.includes('approved') ||
+    normalized.includes('enrolled') ||
+    normalized.includes('completed') ||
+    normalized.includes('unconditional')
+  ) {
+    return 'tone-ok'
+  }
+  if (
+    normalized.includes('reject') ||
+    normalized.includes('refus') ||
+    normalized.includes('withdraw') ||
+    normalized.includes('expired') ||
+    normalized.includes('overdue') ||
+    normalized.includes('high') ||
+    normalized.includes('urgent')
+  ) {
+    return 'tone-bad'
+  }
+  if (
+    normalized.includes('pending') ||
+    normalized.includes('hold') ||
+    normalized.includes('review') ||
+    normalized.includes('medium')
+  ) {
+    return 'tone-warn'
+  }
+  if (normalized.includes('offer') || normalized.includes('conditional')) {
+    return 'tone-gold'
+  }
+  return 'tone-info'
+}
+
 function StudentProfile({
   student,
   isLoadingDetail = false,
@@ -18,6 +63,7 @@ function StudentProfile({
   onEdit,
 }: StudentProfileProps) {
   const { formatDate, formatDateTime, getActiveStudentFields } = useWorkspaceSettings()
+  const [activeTab, setActiveTab] = useState<ProfileTab>('personal')
   const [downloadError, setDownloadError] = useState('')
   const customFieldDefs = getActiveStudentFields()
   const customEntries = customFieldDefs
@@ -44,10 +90,21 @@ function StudentProfile({
     }
   }
 
+  const tabs: { id: ProfileTab; label: string }[] = [
+    { id: 'personal', label: 'Personal' },
+    { id: 'academic', label: 'Academic' },
+    { id: 'prefs', label: 'Study preferences' },
+    { id: 'docs', label: `Documents (${student.documents.length})` },
+    { id: 'apps', label: `Applications (${student.applications.length})` },
+    { id: 'tasks', label: `Tasks (${student.tasks.length})` },
+    { id: 'activity', label: 'Activity' },
+    { id: 'mgmt', label: 'Management' },
+  ]
+
   return (
     <section aria-labelledby="student-profile-title" className="student-profile">
       <button className="student-back-button" onClick={onBack} type="button">
-        <span aria-hidden="true">←</span> Back to students
+        <span aria-hidden="true">←</span> All students
       </button>
 
       <header className="student-profile-heading">
@@ -56,7 +113,9 @@ function StudentProfile({
           <div>
             <p className="student-eyebrow">STUDENT PROFILE</p>
             <h1 id="student-profile-title">{student.fullName}</h1>
-            <span className="student-profile-id">{student.id}</span>
+            <span className="student-profile-id">
+              {student.id} · Registered {formatDate(student.registrationDate)}
+            </span>
           </div>
         </div>
         <div className="student-profile-actions">
@@ -65,12 +124,23 @@ function StudentProfile({
               Edit profile
             </button>
           )}
-          <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
-            <span />
+          <span className={`pel-tone-badge ${statusTone(student.status)}`}>
             {student.status}
           </span>
         </div>
       </header>
+
+      <div className="pel-profile-summary-bar">
+        <span>Assigned to <strong>{student.assignedEmployee || 'Unassigned'}</strong></span>
+        <span>
+          {student.applications.length} application
+          {student.applications.length === 1 ? '' : 's'}
+        </span>
+        <span>
+          {student.documents.length} document
+          {student.documents.length === 1 ? '' : 's'}
+        </span>
+      </div>
 
       {downloadError && (
         <div className="student-storage-message" role="alert">
@@ -84,103 +154,169 @@ function StudentProfile({
         </div>
       )}
 
-      <div className="student-profile-grid">
-        <section className="student-profile-card">
-          <div className="student-card-heading">
-            <h2>Personal information</h2>
-            <span>CONTACT &amp; DETAILS</span>
-          </div>
-          <dl className="student-detail-grid">
-            <div><dt>Email address</dt><dd>{student.email}</dd></div>
-            <div><dt>Phone number</dt><dd>{student.phone}</dd></div>
-            <div><dt>Date of birth</dt><dd>{formatDate(student.dateOfBirth)}</dd></div>
-            <div><dt>City</dt><dd>{student.city}</dd></div>
-          </dl>
-        </section>
+      <div className="pel-profile-tabs" role="tablist" aria-label="Student profile sections">
+        {tabs.map((tab) => (
+          <button
+            aria-selected={activeTab === tab.id}
+            className={activeTab === tab.id ? 'is-active' : ''}
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            role="tab"
+            type="button"
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
+      {activeTab === 'personal' && (
+        <div className="student-profile-grid">
+          <section className="student-profile-card">
+            <div className="student-card-heading">
+              <h2>Personal information</h2>
+              <span>CONTACT &amp; DETAILS</span>
+            </div>
+            <dl className="student-detail-grid">
+              <div><dt>Email address</dt><dd>{student.email}</dd></div>
+              <div><dt>Phone number</dt><dd>{student.phone}</dd></div>
+              <div><dt>Date of birth</dt><dd>{formatDate(student.dateOfBirth)}</dd></div>
+              <div><dt>City</dt><dd>{student.city}</dd></div>
+            </dl>
+          </section>
+
+          <section className="student-profile-card">
+            <div className="student-card-heading">
+              <h2>Notes</h2>
+              <span>ADVISOR CONTEXT</span>
+            </div>
+            <p className={`student-profile-note${student.notes ? '' : ' student-profile-note-empty'}`}>
+              {student.notes || 'No notes have been added to this student profile.'}
+            </p>
+          </section>
+
+          {customFieldDefs.length > 0 && (
+            <section className="student-profile-card student-profile-applications">
+              <div className="student-card-heading">
+                <h2>Additional information</h2>
+                <span>{customEntries.length} FILLED</span>
+              </div>
+              {customEntries.length === 0 ? (
+                <div className="student-profile-empty">
+                  No custom field values have been recorded for this student yet.
+                </div>
+              ) : (
+                <dl className="student-detail-grid">
+                  {customEntries.map(({ field, value }) => (
+                    <div key={field.key}>
+                      <dt>{field.label}</dt>
+                      <dd>
+                        {Array.isArray(value)
+                          ? value.join(', ')
+                          : typeof value === 'boolean'
+                            ? value
+                              ? 'Yes'
+                              : 'No'
+                            : field.fieldType === 'DATE' && typeof value === 'string'
+                              ? formatDate(value)
+                              : String(value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'academic' && (
         <section className="student-profile-card">
           <div className="student-card-heading">
             <h2>Academic background</h2>
             <span>EDUCATION</span>
           </div>
           <dl className="student-detail-grid">
-            <div><dt>Education level</dt><dd>{student.educationLevel}</dd></div>
-            <div><dt>Academic result</dt><dd>{student.academicScore}</dd></div>
+            <div><dt>Education level</dt><dd>{student.educationLevel || '—'}</dd></div>
+            <div><dt>Academic result</dt><dd>{student.academicScore || '—'}</dd></div>
             <div className="student-detail-wide">
               <dt>Previous qualification</dt>
-              <dd>{student.previousQualification}</dd>
+              <dd>{student.previousQualification || '—'}</dd>
             </div>
           </dl>
         </section>
+      )}
 
+      {activeTab === 'prefs' && (
         <section className="student-profile-card">
           <div className="student-card-heading">
             <h2>Study preferences</h2>
             <span>INTENDED STUDY</span>
           </div>
           <dl className="student-detail-grid">
-            <div><dt>Destination</dt><dd>{student.intendedDestination}</dd></div>
-            <div><dt>Intended degree</dt><dd>{student.intendedDegree}</dd></div>
+            <div><dt>Destination</dt><dd>{student.intendedDestination || '—'}</dd></div>
+            <div><dt>Intended degree</dt><dd>{student.intendedDegree || '—'}</dd></div>
             <div className="student-detail-wide">
-              <dt>Preferred subject</dt><dd>{student.preferredSubject}</dd>
+              <dt>Preferred subject</dt><dd>{student.preferredSubject || '—'}</dd>
             </div>
           </dl>
         </section>
+      )}
 
+      {activeTab === 'docs' && (
         <section className="student-profile-card">
           <div className="student-card-heading">
-            <h2>Assigned employee</h2>
-            <span>OWNERSHIP</span>
+            <h2>Documents</h2>
+            <span>{student.documents.length} FILES</span>
           </div>
-          <div className="student-assignee">
-            <span className="student-assignee-avatar">
-              {student.assignedEmployee ? getInitials(student.assignedEmployee) : '—'}
-            </span>
-            <div>
-              <strong>{student.assignedEmployee || 'Unassigned'}</strong>
-              <small>Student advisor</small>
+          {student.documents.length === 0 ? (
+            <div className="student-profile-empty">
+              No documents have been uploaded for this student yet.
             </div>
-          </div>
-          <div className="student-registration-line">
-            <span>Registration date</span>
-            <strong>{formatDate(student.registrationDate)}</strong>
-          </div>
+          ) : (
+            <div className="pel-table-wrap">
+              <table className="pel-data-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Category</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                    <th>Uploaded</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.documents.map((doc) => (
+                    <tr key={doc.id}>
+                      <td><strong>{doc.originalName}</strong></td>
+                      <td>{doc.category}</td>
+                      <td>{formatFileSize(doc.sizeBytes)}</td>
+                      <td>
+                        <span className={`pel-tone-badge ${statusTone(doc.status)}`}>
+                          {doc.status.replaceAll('_', ' ')}
+                        </span>
+                      </td>
+                      <td>{formatDate(doc.createdAt)}</td>
+                      <td>
+                        <button
+                          className="pel-link-btn"
+                          onClick={() => void handleDownloadDocument(doc.id)}
+                          type="button"
+                        >
+                          Download
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
+      )}
 
-        {customFieldDefs.length > 0 && (
-          <section className="student-profile-card student-profile-applications">
-            <div className="student-card-heading">
-              <h2>Custom student fields</h2>
-              <span>{customEntries.length} FILLED</span>
-            </div>
-            {customEntries.length === 0 ? (
-              <div className="student-profile-empty">
-                No custom field values have been recorded for this student yet.
-              </div>
-            ) : (
-              <dl className="student-detail-grid">
-                {customEntries.map(({ field, value }) => (
-                  <div key={field.key}>
-                    <dt>{field.label}</dt>
-                    <dd>
-                      {Array.isArray(value)
-                        ? value.join(', ')
-                        : typeof value === 'boolean'
-                          ? value
-                            ? 'Yes'
-                            : 'No'
-                          : field.fieldType === 'DATE' && typeof value === 'string'
-                            ? formatDate(value)
-                            : String(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-        )}
-
-        <section className="student-profile-card student-profile-applications">
+      {activeTab === 'apps' && (
+        <section className="student-profile-card">
           <div className="student-card-heading">
             <h2>Applications</h2>
             <span>{student.applications.length} RECORDS</span>
@@ -211,8 +347,18 @@ function StudentProfile({
                         <small>{app.program}{app.country ? ` · ${app.country}` : ''}</small>
                       </td>
                       <td>{app.intake || '—'}</td>
-                      <td><span className="pel-status-badge">{app.status}</span></td>
-                      <td>{app.visaStatus ? app.visaStatus.replaceAll('_', ' ') : '—'}</td>
+                      <td>
+                        <span className={`pel-tone-badge ${statusTone(app.status)}`}>
+                          {app.status}
+                        </span>
+                      </td>
+                      <td>
+                        {app.visaStatus ? (
+                          <span className={`pel-tone-badge ${statusTone(app.visaStatus)}`}>
+                            {app.visaStatus.replaceAll('_', ' ')}
+                          </span>
+                        ) : '—'}
+                      </td>
                       <td>{formatDate(app.updatedAt)}</td>
                     </tr>
                   ))}
@@ -221,65 +367,10 @@ function StudentProfile({
             </div>
           )}
         </section>
+      )}
 
+      {activeTab === 'tasks' && (
         <section className="student-profile-card">
-          <div className="student-card-heading">
-            <h2>Notes</h2>
-            <span>ADVISOR CONTEXT</span>
-          </div>
-          <p className={`student-profile-note${student.notes ? '' : ' student-profile-note-empty'}`}>
-            {student.notes || 'No notes have been added to this student profile.'}
-          </p>
-        </section>
-
-        <section className="student-profile-card student-profile-applications">
-          <div className="student-card-heading">
-            <h2>Documents</h2>
-            <span>{student.documents.length} FILES</span>
-          </div>
-          {student.documents.length === 0 ? (
-            <div className="student-profile-empty">
-              No documents have been uploaded for this student yet.
-            </div>
-          ) : (
-            <div className="pel-table-wrap">
-              <table className="pel-data-table">
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Category</th>
-                    <th>Size</th>
-                    <th>Status</th>
-                    <th>Uploaded</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {student.documents.map((doc) => (
-                    <tr key={doc.id}>
-                      <td><strong>{doc.originalName}</strong></td>
-                      <td>{doc.category}</td>
-                      <td>{formatFileSize(doc.sizeBytes)}</td>
-                      <td>{doc.status.replaceAll('_', ' ')}</td>
-                      <td>{formatDate(doc.createdAt)}</td>
-                      <td>
-                        <button
-                          className="pel-link-btn"
-                          onClick={() => void handleDownloadDocument(doc.id)}
-                          type="button"
-                        >
-                          Download
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="student-profile-card student-profile-applications">
           <div className="student-card-heading">
             <h2>Tasks &amp; follow-ups</h2>
             <span>{student.tasks.length} TASKS</span>
@@ -306,9 +397,17 @@ function StudentProfile({
                         <strong>{task.title}</strong>
                         <small>{task.category}</small>
                       </td>
-                      <td>{task.priority}</td>
+                      <td>
+                        <span className={`pel-tone-badge ${statusTone(task.priority)}`}>
+                          {task.priority}
+                        </span>
+                      </td>
                       <td>{formatDate(task.dueAt)}</td>
-                      <td>{task.status.replaceAll('_', ' ')}</td>
+                      <td>
+                        <span className={`pel-tone-badge ${statusTone(task.status)}`}>
+                          {task.status.replaceAll('_', ' ')}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -316,7 +415,9 @@ function StudentProfile({
             </div>
           )}
         </section>
+      )}
 
+      {activeTab === 'activity' && (
         <section className="student-profile-card">
           <div className="student-card-heading">
             <h2>Activity history</h2>
@@ -340,7 +441,39 @@ function StudentProfile({
             </p>
           )}
         </section>
-      </div>
+      )}
+
+      {activeTab === 'mgmt' && (
+        <section className="student-profile-card">
+          <div className="student-card-heading">
+            <h2>Management</h2>
+            <span>OWNERSHIP &amp; STATUS</span>
+          </div>
+          <div className="student-assignee">
+            <span className="student-assignee-avatar">
+              {student.assignedEmployee ? getInitials(student.assignedEmployee) : '—'}
+            </span>
+            <div>
+              <strong>{student.assignedEmployee || 'Unassigned'}</strong>
+              <small>Assigned employee</small>
+            </div>
+          </div>
+          <dl className="student-detail-grid">
+            <div>
+              <dt>Student status</dt>
+              <dd>
+                <span className={`pel-tone-badge ${statusTone(student.status)}`}>
+                  {student.status}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Registration date</dt>
+              <dd>{formatDate(student.registrationDate)}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
     </section>
   )
 }

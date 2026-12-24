@@ -163,7 +163,7 @@
 .pel-dashboard .card h2,
 .pel-dashboard-side-stack h2 {
   color: var(--text);
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-display, Georgia, serif);
   font-size: 19px;
   font-weight: 600;
   margin: 0 0 16px;
@@ -310,7 +310,7 @@
   gap: 16px;
 }
 .pel-module-shell h1 {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-display, Georgia, serif);
   font-size: clamp(24px, 2.8vw, 32px);
   margin: 0;
   color: var(--text);
@@ -560,3 +560,98 @@
 @media (max-width: 640px) {
   .pel-form-grid { grid-template-columns: 1fr; }
 }
+
+/* Prototype 2.0 visual language: segmented status bar, semantic tone badges, and profile tabs */
+.pel-seg-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface2);
+  margin: 8px 0 14px;
+}
+.pel-seg-bar > span {
+  display: block;
+  height: 100%;
+  transition: width 220ms ease;
+}
+.pel-seg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--text);
+}
+.pel-seg-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pel-seg-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: 0 0 10px;
+}
+
+.pel-tone-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--info-bg);
+  color: var(--info);
+}
+.pel-tone-badge.tone-ok { background: var(--ok-bg); color: var(--ok); }
+.pel-tone-badge.tone-warn { background: var(--warn-bg); color: var(--warn); }
+.pel-tone-badge.tone-bad { background: var(--bad-bg); color: var(--bad); }
+.pel-tone-badge.tone-gold { background: var(--accent-soft); color: var(--accent-ink); }
+.pel-tone-badge.tone-info { background: var(--info-bg); color: var(--info); }
+
+.pel-profile-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.pel-profile-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pel-profile-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 14px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.pel-profile-tabs button:hover {
+  color: var(--text);
+}
+.pel-profile-tabs button.is-active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.pel-profile-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
