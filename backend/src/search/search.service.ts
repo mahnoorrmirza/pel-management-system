@@ -37,6 +37,7 @@ export class SearchService {
           const items = await this.prisma.student.findMany({
             where: {
               organizationId: actor.organizationId,
+              archivedAt: null,
               ...(scope as Prisma.StudentWhereInput),
               OR: [
                 { fullName: { contains: q } },
@@ -69,6 +70,7 @@ export class SearchService {
           const items = await this.prisma.lead.findMany({
             where: {
               organizationId: actor.organizationId,
+              archivedAt: null,
               ...(scope as Prisma.LeadWhereInput),
               OR: [
                 { fullName: { contains: q } },
@@ -101,6 +103,7 @@ export class SearchService {
           const items = await this.prisma.application.findMany({
             where: {
               organizationId: actor.organizationId,
+              archivedAt: null,
               ...(scope as Prisma.ApplicationWhereInput),
               OR: [
                 { reference: { contains: q } },
@@ -140,7 +143,10 @@ export class SearchService {
           const items = await this.prisma.document.findMany({
             where: {
               organizationId: actor.organizationId,
-              student: studentScope as Prisma.StudentWhereInput,
+              student: {
+                archivedAt: null,
+                ...(studentScope as Prisma.StudentWhereInput),
+              },
               OR: [
                 { originalName: { contains: q } },
                 { category: { contains: q } },
@@ -176,6 +182,7 @@ export class SearchService {
           const items = await this.prisma.task.findMany({
             where: {
               organizationId: actor.organizationId,
+              archivedAt: null,
               ...(scope as Prisma.TaskWhereInput),
               OR: [
                 { title: { contains: q } },

@@ -93,7 +93,7 @@ export class ApplicationsService {
     )) as Prisma.ApplicationWhereInput;
 
     const conditions: Prisma.ApplicationWhereInput[] = [
-      { organizationId: actor.organizationId },
+      { organizationId: actor.organizationId, archivedAt: null },
       scopeWhere,
     ];
     if (query.status) conditions.push({ status: query.status });
@@ -160,6 +160,7 @@ export class ApplicationsService {
       where: {
         id: applicationId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...scopeWhere,
       },
       select: applicationSelect,
@@ -181,6 +182,7 @@ export class ApplicationsService {
       where: {
         id: dto.studentId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...studentScope,
       },
       select: { id: true, assignedEmployeeId: true },
@@ -279,6 +281,7 @@ export class ApplicationsService {
       where: {
         id: applicationId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...scopeWhere,
       },
       select: { id: true, reference: true, status: true },
@@ -391,6 +394,7 @@ export class ApplicationsService {
       where: {
         id: applicationId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...scopeWhere,
       },
       select: { id: true, reference: true },

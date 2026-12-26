@@ -38,6 +38,7 @@ export class WorkspaceService {
         where: {
           id: entityId,
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.StudentWhereInput),
         },
         select: { fullName: true, reference: true },
@@ -52,6 +53,7 @@ export class WorkspaceService {
         where: {
           id: entityId,
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.LeadWhereInput),
         },
         select: { fullName: true, reference: true },
@@ -66,6 +68,7 @@ export class WorkspaceService {
         where: {
           id: entityId,
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.ApplicationWhereInput),
         },
         select: { university: true, reference: true },
@@ -80,6 +83,7 @@ export class WorkspaceService {
         where: {
           id: entityId,
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.TaskWhereInput),
         },
         select: { title: true },
@@ -94,7 +98,10 @@ export class WorkspaceService {
       where: {
         id: entityId,
         organizationId: actor.organizationId,
-        student: studentScope as Prisma.StudentWhereInput,
+        student: {
+          archivedAt: null,
+          ...(studentScope as Prisma.StudentWhereInput),
+        },
       },
       select: { originalName: true },
     });

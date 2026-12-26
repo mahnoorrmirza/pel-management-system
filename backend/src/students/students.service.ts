@@ -60,6 +60,7 @@ const studentSelect = {
 const studentDetailSelect = {
   ...studentSelect,
   applications: {
+    where: { archivedAt: null },
     select: {
       id: true,
       reference: true,
@@ -88,6 +89,7 @@ const studentDetailSelect = {
     orderBy: [{ createdAt: "desc" }],
   },
   tasks: {
+    where: { archivedAt: null },
     select: {
       id: true,
       title: true,
@@ -150,7 +152,7 @@ export class StudentsService {
           )) as Prisma.StudentWhereInput);
 
     const conditions: Prisma.StudentWhereInput[] = [
-      { organizationId },
+      { organizationId, archivedAt: null },
       scopeWhere,
     ];
     if (query.status) conditions.push({ status: query.status });
@@ -242,7 +244,12 @@ export class StudentsService {
           )) as Prisma.StudentWhereInput);
 
     const student = await this.prisma.student.findFirst({
-      where: { id: studentId, organizationId, ...scopeWhere },
+      where: {
+        id: studentId,
+        organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: studentDetailSelect,
     });
 
@@ -440,6 +447,7 @@ export class StudentsService {
           where: {
             id: studentId,
             organizationId: actor.organizationId,
+            archivedAt: null,
             ...scopeWhere,
           },
           select: { id: true },

@@ -63,27 +63,34 @@ export class ReportsService {
 
     const studentWhere: Prisma.StudentWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       ...assignedFilter,
       ...dateFilter,
     };
     const leadWhere: Prisma.LeadWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       ...assignedFilter,
       ...dateFilter,
     };
     const appWhere: Prisma.ApplicationWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       ...assignedFilter,
       ...dateFilter,
     };
     const taskWhere: Prisma.TaskWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       ...assignedFilter,
       ...dateFilter,
     };
     const docWhere: Prisma.DocumentWhereInput = {
       organizationId: actor.organizationId,
-      student: teamIds ? { assignedEmployeeId: { in: teamIds } } : {},
+      student: {
+        archivedAt: null,
+        ...(teamIds ? { assignedEmployeeId: { in: teamIds } } : {}),
+      },
       ...dateFilter,
     };
 

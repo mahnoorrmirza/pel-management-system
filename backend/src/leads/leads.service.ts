@@ -82,7 +82,7 @@ export class LeadsService {
     )) as Prisma.LeadWhereInput;
 
     const conditions: Prisma.LeadWhereInput[] = [
-      { organizationId: actor.organizationId },
+      { organizationId: actor.organizationId, archivedAt: null },
       scopeWhere,
     ];
     if (query.status) conditions.push({ status: query.status });
@@ -149,6 +149,7 @@ export class LeadsService {
       where: {
         id: leadId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...scopeWhere,
       },
       select: leadSelect,
@@ -238,7 +239,12 @@ export class LeadsService {
     )) as Prisma.LeadWhereInput;
 
     const existing = await this.prisma.lead.findFirst({
-      where: { id: leadId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: leadId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: {
         id: true,
         reference: true,
@@ -387,7 +393,12 @@ export class LeadsService {
     )) as Prisma.LeadWhereInput;
 
     const existing = await this.prisma.lead.findFirst({
-      where: { id: leadId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: leadId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: {
         id: true,
         reference: true,
@@ -479,7 +490,12 @@ export class LeadsService {
     )) as Prisma.LeadWhereInput;
 
     const existing = await this.prisma.lead.findFirst({
-      where: { id: leadId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: leadId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: { id: true },
     });
     if (!existing) {
@@ -493,7 +509,7 @@ export class LeadsService {
       >`
         SELECT id, convertedStudentId
         FROM \`Lead\`
-        WHERE id = ${leadId} AND organizationId = ${actor.organizationId}
+        WHERE id = ${leadId} AND organizationId = ${actor.organizationId} AND archivedAt IS NULL
         FOR UPDATE
       `;
       if (locked.length === 0) {

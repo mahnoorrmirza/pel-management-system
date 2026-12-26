@@ -79,16 +79,18 @@ export default function SettingsManagement() {
 
   const homePageOptions = useMemo(() => {
     const canAny = (keys: string[]) => isAdmin || keys.some((k) => perms.includes(k))
+    const roles = state.user?.roles ?? []
+    const isEmployeeOnly = roles.length > 0 && roles.every((r) => r.key === 'employee')
     const items: string[] = ['Dashboard']
-    if (canAny(['students.view.all', 'students.view.team', 'students.view.assigned'])) items.push('Students')
-    if (canAny(['leads.view.all', 'leads.view.team', 'leads.view.assigned'])) items.push('Leads & Enquiries')
-    if (canAny(['applications.view.all', 'applications.view.team', 'applications.view.assigned'])) items.push('Applications')
-    if (canAny(['documents.view.all', 'documents.view.team', 'documents.view.assigned'])) items.push('Documents')
-    if (canAny(['tasks.view.all', 'tasks.view.team', 'tasks.view.assigned', 'tasks.view.created'])) items.push('Tasks & Follow-ups')
-    if (canAny(['reports.view.all', 'reports.view.team', 'reports.view.assigned'])) items.push('Reports & Analytics')
+    if (canAny(['students.view'])) items.push('Students')
+    if (!isEmployeeOnly && canAny(['leads.view'])) items.push('Leads & Enquiries')
+    if (canAny(['applications.view'])) items.push('Applications')
+    if (canAny(['documents.view'])) items.push('Documents')
+    if (canAny(['tasks.view'])) items.push('Tasks & Follow-ups')
+    if (canAny(['reports.view.all', 'reports.view.team'])) items.push('Reports')
     if (canAny(['employees.view'])) items.push('Employees')
     return items
-  }, [isAdmin, perms])
+  }, [isAdmin, perms, state.user?.roles])
 
   const [tab, setTab] = useState<'preferences' | 'organization' | 'lists' | 'fields' | 'archive'>(
     canOrg ? 'organization' : 'preferences',

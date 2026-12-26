@@ -89,7 +89,7 @@ export class DocumentsService {
 
     const where: Prisma.DocumentWhereInput = {
       organizationId: actor.organizationId,
-      student: studentScope,
+      student: { archivedAt: null, ...studentScope },
       ...(query.studentId ? { studentId: query.studentId } : {}),
       ...(query.applicationId ? { applicationId: query.applicationId } : {}),
       ...(query.category ? { category: query.category } : {}),
@@ -143,7 +143,7 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
-        student: studentScope,
+        student: { archivedAt: null, ...studentScope },
       },
       select: documentSelect,
     });
@@ -171,7 +171,11 @@ export class DocumentsService {
     const student = await this.prisma.student.findFirst({
       where: {
         AND: [
-          { id: dto.studentId, organizationId: actor.organizationId },
+          {
+            id: dto.studentId,
+            organizationId: actor.organizationId,
+            archivedAt: null,
+          },
           studentScope,
         ],
       },
@@ -187,6 +191,7 @@ export class DocumentsService {
           id: dto.applicationId,
           organizationId: actor.organizationId,
           studentId: student.id,
+          archivedAt: null,
         },
         select: { id: true },
       });

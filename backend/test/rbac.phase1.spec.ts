@@ -287,7 +287,7 @@ test("manager and employee student scopes restrict team and assigned records", a
 
   assert.deepEqual(managerWhere, {
     AND: [
-      { organizationId },
+      { organizationId, archivedAt: null },
       {
         OR: [
           { assignedEmployeeId: { in: [actorId, employeeId] } },
@@ -317,7 +317,10 @@ test("manager and employee student scopes restrict team and assigned records", a
   } as ListStudentsQueryDto);
 
   assert.deepEqual(employeeWhere, {
-    AND: [{ organizationId }, { assignedEmployeeId: actorId }],
+    AND: [
+      { organizationId, archivedAt: null },
+      { assignedEmployeeId: actorId },
+    ],
   });
 });
 

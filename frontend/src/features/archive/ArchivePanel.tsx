@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiClient, type ArchivedRecordApiRecord } from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 
+const RESTORE_PERMISSION_PREFIX: Record<ArchivedRecordApiRecord['entityType'], string> = {
+  student: 'students.update.',
+  lead: 'leads.update.',
+  application: 'applications.update.',
+  task: 'tasks.update.',
+}
+
 export default function ArchivePanel() {
+  const { state } = useAuth()
   const { formatDateTime } = useWorkspaceSettings()
   const [entityFilter, setEntityFilter] = useState('')
   const [rows, setRows] = useState<ArchivedRecordApiRecord[]>([])
@@ -10,6 +19,17 @@ export default function ArchivePanel() {
   const [restoringId, setRestoringId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const perms = useMemo(() => state.user?.permissions ?? [], [state.user?.permissions])
+  const canRestore = useCallback(
+    (entityType: ArchivedRecordApiRecord['entityType']) => {
+      if (isAdmin) return true
+      const prefix = RESTORE_PERMISSION_PREFIX[entityType]
+      return perms.some((key) => key.startsWith(prefix))
+    },
+    [isAdmin, perms],
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -47,7 +67,7 @@ export default function ArchivePanel() {
     try {
       await apiClient.restoreRecord(item.entityType, item.id)
       setRows((prev) => prev.filter((row) => !(row.entityType === item.entityType && row.id === item.id)))
-      setNotice(`Restored "${item.title}".`)
+      setNotice(`Restored "${item.title}". It is now visible in its active list again.`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not restore record.')
     } finally {
@@ -117,14 +137,18 @@ export default function ArchivePanel() {
                   </td>
                   <td>{formatDateTime(item.archivedAt)}</td>
                   <td>
-                    <button
-                      className="pel-link-btn"
-                      disabled={restoringId === item.id}
-                      onClick={() => void handleRestore(item)}
-                      type="button"
-                    >
-                      {restoringId === item.id ? 'Restoring…' : 'Restore'}
-                    </button>
+                    {canRestore(item.entityType) ? (
+                      <button
+                        className="pel-link-btn"
+                        disabled={restoringId === item.id}
+                        onClick={() => void handleRestore(item)}
+                        type="button"
+                      >
+                        {restoringId === item.id ? 'Restoring…' : 'Restore'}
+                      </button>
+                    ) : (
+                      <span className="pel-muted-note">Read only</span>
+                    )}
                   </td>
                 </tr>
               ))}

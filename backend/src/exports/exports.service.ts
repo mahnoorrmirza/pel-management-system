@@ -214,6 +214,7 @@ export class ExportsService {
       const records = await this.prisma.student.findMany({
         where: {
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.StudentWhereInput),
         },
         include: {
@@ -259,6 +260,7 @@ export class ExportsService {
       const records = await this.prisma.lead.findMany({
         where: {
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.LeadWhereInput),
         },
         include: {
@@ -308,6 +310,7 @@ export class ExportsService {
       const records = await this.prisma.application.findMany({
         where: {
           organizationId: actor.organizationId,
+          archivedAt: null,
           ...(scopeWhere as Prisma.ApplicationWhereInput),
         },
         include: {
@@ -354,6 +357,7 @@ export class ExportsService {
     const records = await this.prisma.task.findMany({
       where: {
         organizationId: actor.organizationId,
+        archivedAt: null,
         ...(scopeWhere as Prisma.TaskWhereInput),
       },
       include: {

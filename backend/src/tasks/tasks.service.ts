@@ -123,7 +123,7 @@ export class TasksService {
     )) as Prisma.TaskWhereInput;
 
     const conditions: Prisma.TaskWhereInput[] = [
-      { organizationId: actor.organizationId },
+      { organizationId: actor.organizationId, archivedAt: null },
       scopeWhere,
     ];
 
@@ -226,7 +226,12 @@ export class TasksService {
     )) as Prisma.TaskWhereInput;
 
     const task = await this.prisma.task.findFirst({
-      where: { id: taskId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: taskId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: taskSelect,
     });
     if (!task) {
@@ -298,7 +303,12 @@ export class TasksService {
     )) as Prisma.TaskWhereInput;
 
     const existing = await this.prisma.task.findFirst({
-      where: { id: taskId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: taskId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: { id: true, title: true, status: true },
     });
     if (!existing) {
@@ -388,7 +398,12 @@ export class TasksService {
     )) as Prisma.TaskWhereInput;
 
     const existing = await this.prisma.task.findFirst({
-      where: { id: taskId, organizationId: actor.organizationId, ...scopeWhere },
+      where: {
+        id: taskId,
+        organizationId: actor.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       select: { id: true, title: true },
     });
     if (!existing) {
@@ -525,7 +540,11 @@ export class TasksService {
       const task = await this.prisma.task.findFirst({
         where: {
           AND: [
-            { id: dto.taskId, organizationId: actor.organizationId },
+            {
+              id: dto.taskId,
+              organizationId: actor.organizationId,
+              archivedAt: null,
+            },
             taskScope,
           ],
         },
@@ -587,7 +606,11 @@ export class TasksService {
       const exists = await this.prisma.student.findFirst({
         where: {
           AND: [
-            { id: input.studentId, organizationId: actor.organizationId },
+            {
+              id: input.studentId,
+              organizationId: actor.organizationId,
+              archivedAt: null,
+            },
             studentScope,
           ],
         },
@@ -608,7 +631,11 @@ export class TasksService {
       const exists = await this.prisma.lead.findFirst({
         where: {
           AND: [
-            { id: input.leadId, organizationId: actor.organizationId },
+            {
+              id: input.leadId,
+              organizationId: actor.organizationId,
+              archivedAt: null,
+            },
             leadScope,
           ],
         },
@@ -629,7 +656,11 @@ export class TasksService {
       const exists = await this.prisma.application.findFirst({
         where: {
           AND: [
-            { id: input.applicationId, organizationId: actor.organizationId },
+            {
+              id: input.applicationId,
+              organizationId: actor.organizationId,
+              archivedAt: null,
+            },
             applicationScope,
           ],
         },

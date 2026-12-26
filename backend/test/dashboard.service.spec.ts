@@ -133,6 +133,7 @@ test("dashboard summary scopes metrics, breakdown, deadlines, tasks, and activit
     by: ["status"],
     where: {
       organizationId,
+      archivedAt: null,
       OR: [
         { assignedEmployeeId: { in: [actorId, reportId] } },
         { createdByUserId: { in: [actorId, reportId] } },
@@ -206,7 +207,7 @@ test("employee dashboard metrics and activity are restricted to assigned records
 
   assert.deepEqual(studentQuery, {
     by: ["status"],
-    where: { organizationId, assignedEmployeeId: actorId },
+    where: { organizationId, archivedAt: null, assignedEmployeeId: actorId },
     _count: { _all: true },
   });
   assert.equal(

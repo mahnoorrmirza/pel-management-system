@@ -339,7 +339,7 @@ test("student listing applies organization scope, filters, search, pagination, a
 
   const andConditions = (countQuery as { AND: Record<string, unknown>[] }).AND;
   assert.ok(Array.isArray(andConditions));
-  assert.deepEqual(andConditions[0], { organizationId });
+  assert.deepEqual(andConditions[0], { organizationId, archivedAt: null });
   assert.deepEqual(andConditions[2], { status: StudentStatus.IN_PROGRESS });
   assert.deepEqual(andConditions[3], { intendedDestination: "United Kingdom" });
   assert.deepEqual(andConditions[4], { assignedEmployeeId: employeeId });
@@ -398,6 +398,7 @@ test("student detail lookup is organization scoped", async () => {
   assert.deepEqual((query as { where: unknown }).where, {
     id: studentId,
     organizationId,
+    archivedAt: null,
   });
 });
 
@@ -465,7 +466,11 @@ test("student update scopes records, replaces academic history, and audits chang
     }),
   );
 
-  assert.deepEqual(calls.studentWhere, { id: studentId, organizationId });
+  assert.deepEqual(calls.studentWhere, {
+    id: studentId,
+    organizationId,
+    archivedAt: null,
+  });
   assert.deepEqual(calls.updateWhere, {
     id_organizationId: { id: studentId, organizationId },
   });

@@ -260,7 +260,11 @@ export class DashboardService {
 
     const counts = await this.prisma.student.groupBy({
       by: ["status"],
-      where: { organizationId: user.organizationId, ...scopeWhere },
+      where: {
+        organizationId: user.organizationId,
+        archivedAt: null,
+        ...scopeWhere,
+      },
       _count: { _all: true },
     });
 
@@ -301,6 +305,7 @@ export class DashboardService {
     const count = await this.prisma.lead.count({
       where: {
         organizationId: user.organizationId,
+        archivedAt: null,
         ...scopeWhere,
         convertedStudentId: null,
         status: { notIn: ["Lost", "Converted"] },
@@ -342,6 +347,7 @@ export class DashboardService {
 
     const baseWhere: Prisma.ApplicationWhereInput = {
       organizationId: user.organizationId,
+      archivedAt: null,
       ...scopeWhere,
     };
 
@@ -401,6 +407,7 @@ export class DashboardService {
         dueDate: { gte: startOfToday, lte: thirtyDaysOut },
         application: {
           ...appScope,
+          archivedAt: null,
           status: { in: ["Draft", "Documents Pending"] },
         },
       },
@@ -465,6 +472,7 @@ export class DashboardService {
 
     const openWhere: Prisma.TaskWhereInput = {
       organizationId: user.organizationId,
+      archivedAt: null,
       ...scopeWhere,
       status: { in: [TaskStatus.PENDING, TaskStatus.IN_PROGRESS] },
     };
