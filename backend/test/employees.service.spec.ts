@@ -15,6 +15,7 @@ import { REQUIRED_PERMISSIONS_KEY } from "../src/auth/decorators/require-permiss
 import { PrismaService } from "../src/prisma/prisma.service";
 import { CreateEmployeeDto } from "../src/employees/dto/create-employee.dto";
 import { UpdateEmployeeProfileDto } from "../src/employees/dto/update-employee-profile.dto";
+import { UpdateEmployeeRolesDto } from "../src/employees/dto/update-employee-roles.dto";
 import { EmployeesController } from "../src/employees/employees.controller";
 import { EmployeesService } from "../src/employees/employees.service";
 import { UpdateEmployeeStatusDto } from "../src/employees/dto/update-employee-status.dto";
@@ -405,3 +406,111 @@ test("employees.manage is required and non-admin actors cannot edit administrato
     ["employees.manage"],
   );
 });
+
+test("creating a Manager account accepts MySQL UUIDv1 roleIds, rejects non-UUIDs, and persists the assigned role", async () => {
+  const managerRoleUuidV1 = "d7b3a120-f214-11f0-9a3b-0242ac120002";
+  const employeeRoleUuidV4 = "6f16d62e-f98d-4f3b-b3e7-98b4478fb1d9";
+
+  const validCreateDto = plainToInstance(CreateEmployeeDto, {
+    firstName: "Amina",
+    lastName: "Tariq",
+    email: "amina.manager@example.com",
+    password: "StrongTempPassword!2026",
+    roleIds: [managerRoleUuidV1],
+  });
+  const validCreateErrors = await validate(validCreateDto, {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+  assert.equal(validCreateErrors.length, 0);
+
+  const validBothVersionsDto = plainToInstance(UpdateEmployeeRolesDto, {
+    roleIds: [managerRoleUuidV1, employeeRoleUuidV4],
+  });
+  assert.equal((await validate(validBothVersionsDto)).length, 0);
+
+  const invalidRoleNameDto = plainToInstance(CreateEmployeeDto, {
+    firstName: "Amina",
+    lastName: "Tariq",
+    email: "amina.manager@example.com",
+    password: "StrongTempPassword!2026",
+    roleIds: ["Manager"],
+  });
+  const invalidErrors = await validate(invalidRoleNameDto, {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+  assert.ok(invalidErrors.some(({ property }) => property === "roleIds"));
+
+  let persistedRoleRows: Array<{ organizationId: string; userId: string; roleId: string }> = [];
+  const createdUserId = "a4a12345-f214-11f0-9a3b-0242ac120099";
+  const transaction = {
+    user: {
+      create: async () => ({ id: createdUserId, organizationId: actor.organizationId }),
+      findUniqueOrThrow: async () => ({
+        id: createdUserId,
+        organizationId: actor.organizationId,
+        email: "amina.manager@example.com",
+        firstName: "Amina",
+        lastName: "Tariq",
+        phone: null,
+        jobTitle: null,
+        department: null,
+        joiningDate: null,
+        managerId: null,
+        mustChangePassword: true,
+        status: "INVITED",
+        deactivatedAt: null,
+        lastLoginAt: null,
+        createdAt: new Date("2026-12-26T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-26T00:00:00.000Z"),
+        userRoles: [
+          { role: { id: managerRoleUuidV1, key: "manager", name: "Manager" } },
+        ],
+      }),
+    },
+    userRole: {
+      createMany: async ({
+        data,
+      }: {
+        data: Array<{ organizationId: string; userId: string; roleId: string }>;
+      }) => {
+        persistedRoleRows = data;
+        return { count: data.length };
+      },
+    },
+    auditLog: { create: async () => ({}) },
+  };
+  const prisma = {
+    role: {
+      findMany: async () => [
+        {
+          id: managerRoleUuidV1,
+          key: "manager",
+          rolePermissions: [{ permission: { key: "students.view.team" } }],
+        },
+      ],
+    },
+    $transaction: async (callback: (tx: typeof transaction) => unknown) =>
+      callback(transaction),
+  } as unknown as PrismaService;
+
+  const adminActor: AuthenticatedUser = {
+    ...actor,
+    roles: [{ id: "admin-role-id", key: "admin", name: "Administrator" }],
+    permissions: ["employees.manage", "roles.manage", "students.view.team"],
+  };
+  const created = await new EmployeesService(prisma).create(adminActor, validCreateDto);
+
+  assert.deepEqual(persistedRoleRows, [
+    {
+      organizationId: actor.organizationId,
+      userId: createdUserId,
+      roleId: managerRoleUuidV1,
+    },
+  ]);
+  assert.deepEqual(created.roles, [
+    { id: managerRoleUuidV1, key: "manager", name: "Manager" },
+  ]);
+});
+

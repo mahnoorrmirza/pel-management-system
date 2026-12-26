@@ -562,13 +562,15 @@ export default function EmployeeManagement({
                         <input
                           checked={checked}
                           disabled={adminLimitReached}
+                          name="roleIds"
                           onChange={(e) => {
                             const next = e.target.checked
-                              ? [...form.roleIds, r.id]
+                              ? Array.from(new Set([...form.roleIds, r.id]))
                               : form.roleIds.filter((id) => id !== r.id)
                             setForm({ ...form, roleIds: next })
                           }}
                           type="checkbox"
+                          value={r.id}
                         />
                         <span>
                           <strong>{r.name}</strong>
@@ -631,13 +633,15 @@ export default function EmployeeManagement({
                           <input
                             checked={checked}
                             disabled={adminLimitReached}
+                            name="roleIds"
                             onChange={(e) => {
                               const next = e.target.checked
-                                ? [...editForm.roleIds, r.id]
+                                ? Array.from(new Set([...editForm.roleIds, r.id]))
                                 : editForm.roleIds.filter((id) => id !== r.id)
                               setEditForm({ ...editForm, roleIds: next })
                             }}
                             type="checkbox"
+                            value={r.id}
                           />
                           <span>
                             <strong>{r.name}</strong>

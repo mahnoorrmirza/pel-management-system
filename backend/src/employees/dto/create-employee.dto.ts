@@ -71,7 +71,7 @@ export class CreateEmployeeDto {
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID("all")
   managerId?: string | null;
 
   @ApiPropertyOptional({
@@ -83,6 +83,6 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsArray()
   @ArrayUnique()
-  @IsUUID("4", { each: true })
+  @IsUUID("all", { each: true })
   roleIds?: string[];
 }

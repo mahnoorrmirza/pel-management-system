@@ -44,6 +44,45 @@ test('updateEmployeeRoles uses PATCH with roleIds body', async () => {
   assert.deepEqual(capturedBody, { roleIds: ['role-a', 'role-b'] })
 })
 
+test('createEmployee posts exact database UUIDv1 role ID in roleIds', async () => {
+  const managerRoleUuid = 'd7b3a120-f214-11f0-9a3b-0242ac120002'
+  let capturedMethod = ''
+  let capturedUrl = ''
+  let capturedBody: unknown
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: createMemoryStorage(),
+    fetcher: async (input, init) => {
+      capturedUrl = String(input)
+      capturedMethod = init?.method ?? 'GET'
+      capturedBody = JSON.parse(String(init?.body ?? '{}'))
+      return jsonResponse({
+        id: 'emp-new',
+        roles: [{ id: managerRoleUuid, key: 'manager', name: 'Manager' }],
+      }, 201)
+    },
+  })
+
+  const created = await client.createEmployee({
+    firstName: 'Amina',
+    lastName: 'Tariq',
+    email: 'amina@pakeurolinks.com',
+    password: 'StrongTempPassword!2026',
+    roleIds: [managerRoleUuid],
+  })
+
+  assert.equal(capturedMethod, 'POST')
+  assert.equal(capturedUrl, 'https://api.example.test/api/v1/employees')
+  assert.deepEqual(capturedBody, {
+    firstName: 'Amina',
+    lastName: 'Tariq',
+    email: 'amina@pakeurolinks.com',
+    password: 'StrongTempPassword!2026',
+    roleIds: [managerRoleUuid],
+  })
+  assert.deepEqual(created.roles, [{ id: managerRoleUuid, key: 'manager', name: 'Manager' }])
+})
+
 test('listRoles preserves string[] permissions matching backend contract', async () => {
   const client = createApiClient({
     baseUrl: 'https://api.example.test/api/v1',

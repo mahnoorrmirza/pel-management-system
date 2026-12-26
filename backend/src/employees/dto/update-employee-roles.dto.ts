@@ -10,6 +10,6 @@ export class UpdateEmployeeRolesDto {
   })
   @IsArray()
   @ArrayUnique()
-  @IsUUID("4", { each: true })
+  @IsUUID("all", { each: true })
   roleIds!: string[];
 }

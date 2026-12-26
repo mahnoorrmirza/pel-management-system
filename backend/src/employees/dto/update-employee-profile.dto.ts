@@ -66,6 +66,6 @@ export class UpdateEmployeeProfileDto {
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID("all")
   managerId?: string | null;
 }
