@@ -4,8 +4,11 @@ import { useAuth } from '../../auth/AuthContext'
 import {
   ArchiveActionButton,
   FavoriteToggleButton,
-  SavedFiltersBar,
 } from '../../components/WorkspaceBar'
+import {
+  getDueDateToneClass,
+  getStatusBadgeClass,
+} from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './LeadsEnquiries.css'
 
@@ -271,8 +274,8 @@ export default function LeadsEnquiries({
       <header className="leads-header">
         <div>
           <p className="pel-panel-eyebrow">ENQUIRY PIPELINE</p>
-          <h1>Leads &amp; Enquiries</h1>
-          <p>Track incoming enquiries, schedule follow-ups, and convert ready leads into students.</p>
+          <h1>Enquiries</h1>
+          <p>Keep tabs on incoming enquiries, plan follow-ups, and turn ready leads into students.</p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void load()} type="button">
@@ -288,30 +291,6 @@ export default function LeadsEnquiries({
 
       {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
-
-      <SavedFiltersBar
-        currentFilters={{
-          search: localSearch,
-          status: statusFilter,
-          source: sourceFilter,
-          sort: `${sortBy}:${sortOrder}`,
-        }}
-        module="leads"
-        onApply={(filters) => {
-          setPage(1)
-          setLocalSearch(filters.search ?? '')
-          setStatusFilter(filters.status ?? '')
-          setSourceFilter(filters.source ?? '')
-          if (filters.sort?.includes(':')) {
-            const [col, dir] = filters.sort.split(':') as [
-              'createdAt' | 'followUpDate' | 'fullName',
-              'asc' | 'desc',
-            ]
-            setSortBy(col)
-            setSortOrder(dir)
-          }
-        }}
-      />
 
       <section className="pel-filter-bar">
         <input
@@ -374,8 +353,8 @@ export default function LeadsEnquiries({
           <div className="pel-empty-state"><strong>Loading enquiries…</strong></div>
         ) : leads.length === 0 ? (
           <div className="pel-empty-state">
-            <strong>Nothing here yet.</strong>
-            <p>Add an enquiry or adjust your filters to see matching records.</p>
+            <strong>No enquiries here yet</strong>
+            <p>Add a new enquiry or tweak your filters to see matching records.</p>
           </div>
         ) : (
           <>
@@ -405,9 +384,21 @@ export default function LeadsEnquiries({
                         <small>{lead.intendedDegree} · {lead.preferredSubject}</small>
                       </td>
                       <td>{lead.source}</td>
-                      <td>{lead.followUpDate ? formatDate(lead.followUpDate) : '—'}</td>
                       <td>
-                        <span className={`pel-status-badge status-${lead.status.toLowerCase().replace(/\s+/g, '-')}`}>
+                        {lead.followUpDate ? (() => {
+                          const dueTone = getDueDateToneClass(
+                            lead.followUpDate,
+                            lead.status.toLowerCase() === 'converted' || lead.status.toLowerCase() === 'lost',
+                          )
+                          return dueTone ? (
+                            <span className={dueTone}>{formatDate(lead.followUpDate)}</span>
+                          ) : (
+                            formatDate(lead.followUpDate)
+                          )
+                        })() : '—'}
+                      </td>
+                      <td>
+                        <span className={getStatusBadgeClass(lead.status)}>
                           {lead.status}
                         </span>
                       </td>
@@ -450,7 +441,12 @@ export default function LeadsEnquiries({
               <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
             </div>
             <div className="pel-detail-grid">
-              <div><span>Status</span><strong>{selected.status}</strong></div>
+              <div>
+                <span>Status</span>
+                <strong>
+                  <span className={getStatusBadgeClass(selected.status)}>{selected.status}</span>
+                </strong>
+              </div>
               <div><span>Source</span><strong>{selected.source}</strong></div>
               <div><span>Destination</span><strong>{selected.intendedDestination}</strong></div>
               <div><span>Degree</span><strong>{selected.intendedDegree}</strong></div>

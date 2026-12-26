@@ -1,9 +1,9 @@
-
+import type { ComponentProps } from 'react'
 import Icon from './Icon'
 
 export type NavItem = {
   label: string
-  icon: React.ComponentProps<typeof Icon>['name']
+  icon: ComponentProps<typeof Icon>['name']
 }
 
 type SidebarProps = {
@@ -13,7 +13,6 @@ type SidebarProps = {
   companyLogoDataUrl: string | null
   isCollapsed: boolean
   navigation: NavItem[]
-  canManageSettings: boolean
   onClose: () => void
   onNavigate: (page: string) => void
   onToggleCollapse: () => void
@@ -26,7 +25,6 @@ function Sidebar({
   companyLogoDataUrl,
   isCollapsed,
   navigation,
-  canManageSettings,
   onClose,
   onNavigate,
   onToggleCollapse,
@@ -41,15 +39,12 @@ function Sidebar({
           {companyLogoDataUrl ? (
             <img alt="" className="brand-mark-image" src={companyLogoDataUrl} />
           ) : (
-            <>
-              <span>PE</span>
-              <i />
-            </>
+            <span>P</span>
           )}
         </div>
         <div className="brand-copy">
-          <span className="brand-name">{companyName}</span>
-          <span className="brand-subtitle">STUDENT MANAGEMENT</span>
+          <b className="brand-name">{companyName}</b>
+          <small className="brand-subtitle">Management System</small>
         </div>
         <button
           aria-label="Close navigation menu"
@@ -61,8 +56,7 @@ function Sidebar({
         </button>
       </div>
 
-      <div className="nav-section-label">WORKSPACE</div>
-      <nav className="nav-list">
+      <nav aria-label="Workspace modules" className="nav-list">
         {navigation.map((item) => (
           <button
             aria-current={activePage === item.label ? 'page' : undefined}
@@ -71,7 +65,7 @@ function Sidebar({
             onClick={() => onNavigate(item.label)}
             type="button"
           >
-            <Icon name={item.icon} size={19} />
+            <Icon name={item.icon} size={18} />
             <span>{item.label}</span>
             <span aria-hidden="true" className="nav-tooltip">{item.label}</span>
           </button>
@@ -79,16 +73,6 @@ function Sidebar({
       </nav>
 
       <div className="sidebar-bottom">
-        {canManageSettings && (
-          <div className="support-card">
-            <div className="support-orbit" aria-hidden="true">✦</div>
-            <p>Workspace setup</p>
-            <span>Manage dropdowns &amp; custom fields</span>
-            <button onClick={() => onNavigate('Settings')} type="button">
-              Open system settings <Icon name="arrow" size={14} />
-            </button>
-          </div>
-        )}
         <button
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-pressed={isCollapsed}

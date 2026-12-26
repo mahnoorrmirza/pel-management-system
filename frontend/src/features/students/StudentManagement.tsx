@@ -7,7 +7,6 @@ import {
   type StudentMutationPayload,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
-import { SavedFiltersBar } from '../../components/WorkspaceBar'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import StudentProfile from './StudentProfile'
 import StudentRegistrationForm from './StudentRegistrationForm'
@@ -19,7 +18,7 @@ import './StudentManagement.css'
 type StudentManagementProps = {
   searchQuery: string
   onSearchQueryChange: (value: string) => void
-  recordToOpen?: { id: string; token: number } | null
+  recordToOpen?: { id: string; token: number; initialTab?: 'personal' | 'docs' } | null
   canCreate?: boolean
   canUpdate?: boolean
 }
@@ -382,10 +381,14 @@ function StudentManagement({
 
       {selectedStudentId && activeSelectedStudent ? (
         <StudentProfile
+          initialTab={recordToOpen?.id === selectedStudentId ? recordToOpen.initialTab : undefined}
           isLoadingDetail={isLoadingDetail}
           onBack={() => {
             setSelectedStudentId(null)
             setSelectedDetail(null)
+          }}
+          onDocumentsChanged={() => {
+            setRefreshKey((current) => current + 1)
           }}
           onEdit={
             canUpdate
@@ -415,7 +418,7 @@ function StudentManagement({
             <div>
               <p className="student-eyebrow">PEOPLE &amp; RECORDS</p>
               <h1>Students</h1>
-              <p>Manage student profiles, study plans and application progress.</p>
+              <p>Student profiles, study plans, and documents — all in one place.</p>
             </div>
             {canCreate && (
               <button
@@ -466,31 +469,6 @@ function StudentManagement({
               </div>
               <span className="student-list-caption">Select a student to open their profile</span>
             </div>
-
-            <SavedFiltersBar
-              currentFilters={{
-                search: searchQuery,
-                status: statusFilter,
-                destination: destinationFilter,
-                sort: sortOption,
-              }}
-              module="students"
-              onApply={(filters) => {
-                setPage(1)
-                onSearchQueryChange(filters.search ?? '')
-                setStatusFilter(filters.status ?? '')
-                setDestinationFilter(filters.destination ?? '')
-                const nextSort = filters.sort as SortOption | undefined
-                if (
-                  nextSort === 'newest' ||
-                  nextSort === 'oldest' ||
-                  nextSort === 'name-asc' ||
-                  nextSort === 'name-desc'
-                ) {
-                  setSortOption(nextSort)
-                }
-              }}
-            />
 
             <div className="student-filter-row">
               <label>

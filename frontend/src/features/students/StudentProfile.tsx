@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react'
-import { apiClient } from '../../api/apiClient'
+import { useEffect, useState, type FormEvent } from 'react'
+import { apiClient, type DocumentApiRecord } from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
 import { ArchiveActionButton, FavoriteToggleButton } from '../../components/WorkspaceBar'
+import {
+  formatBadgeLabel,
+  getStatusToneClass as statusTone,
+} from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { formatFileSize, getInitials } from './studentPresentation'
 import type { Student } from './types'
 
 type StudentProfileProps = {
   student: Student
+  initialTab?: ProfileTab
   isLoadingDetail?: boolean
   onBack: () => void
   onEdit?: () => void
   onArchived?: () => void
+  onDocumentsChanged?: () => void
 }
 
 type ProfileTab =
@@ -23,51 +30,75 @@ type ProfileTab =
   | 'activity'
   | 'mgmt'
 
-function statusTone(status: string): string {
-  const normalized = status.toLowerCase()
-  if (
-    normalized.includes('approved') ||
-    normalized.includes('enrolled') ||
-    normalized.includes('completed') ||
-    normalized.includes('unconditional')
-  ) {
-    return 'tone-ok'
-  }
-  if (
-    normalized.includes('reject') ||
-    normalized.includes('refus') ||
-    normalized.includes('withdraw') ||
-    normalized.includes('expired') ||
-    normalized.includes('overdue') ||
-    normalized.includes('high') ||
-    normalized.includes('urgent')
-  ) {
-    return 'tone-bad'
-  }
-  if (
-    normalized.includes('pending') ||
-    normalized.includes('hold') ||
-    normalized.includes('review') ||
-    normalized.includes('medium')
-  ) {
-    return 'tone-warn'
-  }
-  if (normalized.includes('offer') || normalized.includes('conditional')) {
-    return 'tone-gold'
-  }
-  return 'tone-info'
-}
+const DEFAULT_DOCUMENT_CATEGORIES = [
+  'Passport',
+  'Academic Transcripts',
+  'Degree / Certificate',
+  'IELTS / English Test',
+  'CV / Resume',
+  'Statement of Purpose',
+  'Reference Letter',
+  'Financial Documents',
+  'Offer Letter',
+  'Visa Documents',
+  'Other',
+]
+
+const DOC_STATUSES = [
+  { value: 'UPLOADED', label: 'Uploaded' },
+  { value: 'UNDER_REVIEW', label: 'Under Review' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'EXPIRED', label: 'Expired' },
+]
 
 function StudentProfile({
   student,
+  initialTab,
   isLoadingDetail = false,
   onBack,
   onEdit,
   onArchived,
+  onDocumentsChanged,
 }: StudentProfileProps) {
-  const { formatDate, formatDateTime, getActiveStudentFields } = useWorkspaceSettings()
-  const [activeTab, setActiveTab] = useState<ProfileTab>('personal')
-  const [downloadError, setDownloadError] = useState('')
+  const { state } = useAuth()
+  const {
+    formatDate,
+    formatDateTime,
+    getActiveOptions,
+    getActiveStudentFields,
+  } = useWorkspaceSettings()
+
+  const perms = state.user?.permissions ?? []
+  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canViewDocs = isAdmin || perms.includes('documents.view')
+  const canUploadDocs = isAdmin || perms.includes('documents.upload')
+  const canReviewDocs = isAdmin || perms.includes('documents.review')
+  const canDeleteDocs = isAdmin || perms.includes('documents.delete')
+
+  const configuredCategories = getActiveOptions('DOCUMENT_CATEGORIES')
+  const categories =
+    configuredCategories.length > 0 ? configuredCategories : DEFAULT_DOCUMENT_CATEGORIES
+
+  const [activeTab, setActiveTab] = useState<ProfileTab>(
+    initialTab && (initialTab !== 'docs' || canViewDocs) ? initialTab : 'personal',
+  )
+  const [docError, setDocError] = useState('')
+  const [docNotice, setDocNotice] = useState('')
+  const [showUploadModal, setShowUploadModal] = useState(false)
+  const [uploadCategory, setUploadCategory] = useState(categories[0] ?? 'Passport')
+  const [uploadAppId, setUploadAppId] = useState('')
+  const [uploadNotes, setUploadNotes] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+
+  const [selectedDoc, setSelectedDoc] = useState<DocumentApiRecord | null>(null)
+  const [loadingDocDetail, setLoadingDocDetail] = useState(false)
+  const [reviewStatus, setReviewStatus] = useState('UNDER_REVIEW')
+  const [reviewNote, setReviewNote] = useState('')
+  const [savingReview, setSavingReview] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deletingDocId, setDeletingDocId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!student.backendId) return
@@ -79,6 +110,7 @@ function StudentProfile({
       })
       .catch(() => undefined)
   }, [student.backendId, student.fullName])
+
   const customFieldDefs = getActiveStudentFields()
   const customEntries = customFieldDefs
     .map((field) => ({
@@ -88,7 +120,7 @@ function StudentProfile({
     .filter(({ value }) => value !== undefined && value !== null && value !== '')
 
   async function handleDownloadDocument(docId: string) {
-    setDownloadError('')
+    setDocError('')
     try {
       const { blob, filename } = await apiClient.downloadDocument(docId)
       const url = URL.createObjectURL(blob)
@@ -100,7 +132,94 @@ function StudentProfile({
       anchor.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setDownloadError(err instanceof Error ? err.message : 'Could not download document.')
+      setDocError(err instanceof Error ? err.message : 'Could not download document.')
+    }
+  }
+
+  async function handleOpenDocDetails(docId: string) {
+    setDocError('')
+    setDocNotice('')
+    setConfirmDeleteId(null)
+    setLoadingDocDetail(true)
+    try {
+      const detail = await apiClient.getDocument(docId)
+      setSelectedDoc(detail)
+      setReviewStatus(detail.status)
+      setReviewNote('')
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Could not load document details.')
+    } finally {
+      setLoadingDocDetail(false)
+    }
+  }
+
+  async function handleUploadDocument(event: FormEvent) {
+    event.preventDefault()
+    if (!uploadFile || !student.backendId) return
+    setUploading(true)
+    setDocError('')
+    setDocNotice('')
+    try {
+      const formData = new FormData()
+      formData.append('studentId', student.backendId)
+      if (uploadAppId) formData.append('applicationId', uploadAppId)
+      formData.append('category', uploadCategory)
+      if (uploadNotes.trim()) formData.append('description', uploadNotes.trim())
+      formData.append('file', uploadFile)
+      await apiClient.uploadDocument(formData)
+      setShowUploadModal(false)
+      setUploadFile(null)
+      setUploadAppId('')
+      setUploadNotes('')
+      setDocNotice('Document uploaded securely.')
+      onDocumentsChanged?.()
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Could not upload document.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handleSaveReview(event: FormEvent) {
+    event.preventDefault()
+    if (!selectedDoc) return
+    setSavingReview(true)
+    setDocError('')
+    setDocNotice('')
+    try {
+      const updated = await apiClient.updateDocument(selectedDoc.id, {
+        ...(canReviewDocs ? { status: reviewStatus } : {}),
+        ...(reviewNote.trim() ? { note: reviewNote.trim() } : {}),
+      })
+      setSelectedDoc(updated)
+      setReviewNote('')
+      setDocNotice('Document review saved.')
+      onDocumentsChanged?.()
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Could not save document review.')
+    } finally {
+      setSavingReview(false)
+    }
+  }
+
+  async function handleDeleteDocument(docId: string) {
+    setDeletingDocId(docId)
+    setDocError('')
+    setDocNotice('')
+    try {
+      const result = await apiClient.deleteDocument(docId)
+      setSelectedDoc(null)
+      setConfirmDeleteId(null)
+      setDocNotice(
+        result.fileCleanupWarning
+          ? 'Document removed, though the stored file requires administrator cleanup.'
+          : 'Document removed.',
+      )
+      onDocumentsChanged?.()
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Could not delete document.')
+    } finally {
+      setDeletingDocId(null)
     }
   }
 
@@ -108,7 +227,9 @@ function StudentProfile({
     { id: 'personal', label: 'Personal' },
     { id: 'academic', label: 'Academic' },
     { id: 'prefs', label: 'Study preferences' },
-    { id: 'docs', label: `Documents (${student.documents.length})` },
+    ...(canViewDocs
+      ? [{ id: 'docs' as const, label: `Documents (${student.documents.length})` }]
+      : []),
     { id: 'apps', label: `Applications (${student.applications.length})` },
     { id: 'tasks', label: `Tasks (${student.tasks.length})` },
     { id: 'activity', label: 'Activity' },
@@ -165,15 +286,22 @@ function StudentProfile({
           {student.applications.length} application
           {student.applications.length === 1 ? '' : 's'}
         </span>
-        <span>
-          {student.documents.length} document
-          {student.documents.length === 1 ? '' : 's'}
-        </span>
+        {canViewDocs && (
+          <span>
+            {student.documents.length} document
+            {student.documents.length === 1 ? '' : 's'}
+          </span>
+        )}
       </div>
 
-      {downloadError && (
-        <div className="student-storage-message" role="alert">
-          {downloadError}
+      {docError && (
+        <div className="pel-inline-alert is-error" role="alert">
+          {docError}
+        </div>
+      )}
+      {docNotice && (
+        <div className="pel-inline-alert is-success" role="status">
+          {docNotice}
         </div>
       )}
 
@@ -291,15 +419,48 @@ function StudentProfile({
         </section>
       )}
 
-      {activeTab === 'docs' && (
+      {activeTab === 'docs' && canViewDocs && (
         <section className="student-profile-card">
-          <div className="student-card-heading">
-            <h2>Documents</h2>
-            <span>{student.documents.length} FILES</span>
+          <div className="student-card-heading" style={{ alignItems: 'center' }}>
+            <div>
+              <h2>Documents</h2>
+              <span>{student.documents.length} FILE{student.documents.length === 1 ? '' : 'S'}</span>
+            </div>
+            {canUploadDocs && student.backendId && (
+              <button
+                className="pel-primary-action"
+                onClick={() => {
+                  setDocError('')
+                  setDocNotice('')
+                  if (!categories.includes(uploadCategory) && categories.length > 0) {
+                    setUploadCategory(categories[0])
+                  }
+                  setShowUploadModal(true)
+                }}
+                type="button"
+              >
+                + Upload document
+              </button>
+            )}
           </div>
+          {loadingDocDetail && (
+            <div className="student-request-state" role="status">
+              Loading document details…
+            </div>
+          )}
           {student.documents.length === 0 ? (
             <div className="student-profile-empty">
-              No documents have been uploaded for this student yet.
+              <p>No documents have been uploaded for this student yet.</p>
+              {canUploadDocs && student.backendId && (
+                <button
+                  className="pel-secondary-action"
+                  onClick={() => setShowUploadModal(true)}
+                  style={{ marginTop: 12 }}
+                  type="button"
+                >
+                  + Upload first document
+                </button>
+              )}
             </div>
           ) : (
             <div className="pel-table-wrap">
@@ -311,7 +472,7 @@ function StudentProfile({
                     <th>Size</th>
                     <th>Status</th>
                     <th>Uploaded</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -322,11 +483,18 @@ function StudentProfile({
                       <td>{formatFileSize(doc.sizeBytes)}</td>
                       <td>
                         <span className={`pel-tone-badge ${statusTone(doc.status)}`}>
-                          {doc.status.replaceAll('_', ' ')}
+                          {formatBadgeLabel(doc.status)}
                         </span>
                       </td>
                       <td>{formatDate(doc.createdAt)}</td>
-                      <td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button
+                          className="pel-link-btn"
+                          onClick={() => void handleOpenDocDetails(doc.id)}
+                          type="button"
+                        >
+                          View
+                        </button>
                         <button
                           className="pel-link-btn"
                           onClick={() => void handleDownloadDocument(doc.id)}
@@ -334,6 +502,20 @@ function StudentProfile({
                         >
                           Download
                         </button>
+                        {canDeleteDocs && (
+                          <button
+                            className="pel-link-btn"
+                            disabled={deletingDocId === doc.id}
+                            onClick={() => {
+                              setConfirmDeleteId(doc.id)
+                              void handleOpenDocDetails(doc.id)
+                            }}
+                            style={{ color: 'var(--bad)' }}
+                            type="button"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -502,6 +684,251 @@ function StudentProfile({
             </div>
           </dl>
         </section>
+      )}
+
+      {showUploadModal && (
+        <div
+          aria-label={`Upload document for ${student.fullName}`}
+          aria-modal="true"
+          className="pel-modal-backdrop"
+          role="dialog"
+        >
+          <form className="pel-modal-panel" onSubmit={(e) => void handleUploadDocument(e)}>
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">STUDENT DOCUMENTS</p>
+                <h2>Upload document</h2>
+                <p>{student.fullName} ({student.id})</p>
+              </div>
+              <button
+                aria-label="Close upload dialog"
+                className="pel-icon-button"
+                onClick={() => setShowUploadModal(false)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+            <div className="pel-form-grid">
+              <label className="pel-field pel-field-full">
+                <span>Category *</span>
+                <select
+                  onChange={(e) => setUploadCategory(e.target.value)}
+                  value={uploadCategory}
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </label>
+              {student.applications.length > 0 && (
+                <label className="pel-field pel-field-full">
+                  <span>Application (optional)</span>
+                  <select
+                    onChange={(e) => setUploadAppId(e.target.value)}
+                    value={uploadAppId}
+                  >
+                    <option value="">General student document</option>
+                    {student.applications.map((app) => (
+                      <option key={app.id ?? app.reference} value={app.id ?? ''}>
+                        {app.reference} — {app.institution}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="pel-field pel-field-full">
+                <span>Choose file *</span>
+                <input
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                  required
+                  type="file"
+                />
+              </label>
+              <label className="pel-field pel-field-full">
+                <span>Notes</span>
+                <textarea
+                  onChange={(e) => setUploadNotes(e.target.value)}
+                  placeholder="Optional context about this document"
+                  rows={2}
+                  value={uploadNotes}
+                />
+              </label>
+            </div>
+            <div className="pel-modal-actions">
+              <button
+                className="pel-secondary-action"
+                disabled={uploading}
+                onClick={() => setShowUploadModal(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="pel-primary-action"
+                disabled={uploading || !uploadFile}
+                type="submit"
+              >
+                {uploading ? 'Uploading…' : 'Upload file'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {selectedDoc && (
+        <div
+          aria-label={selectedDoc.originalName}
+          aria-modal="true"
+          className="pel-modal-backdrop"
+          role="dialog"
+        >
+          <div className="pel-modal-panel pel-modal-lg">
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">{selectedDoc.category}</p>
+                <h2>{selectedDoc.originalName}</h2>
+                <p>
+                  {formatFileSize(selectedDoc.sizeBytes)} · {selectedDoc.mimeType}
+                  {selectedDoc.application
+                    ? ` · ${selectedDoc.application.reference}`
+                    : ''}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className={`pel-tone-badge ${statusTone(selectedDoc.status)}`}>
+                  {formatBadgeLabel(selectedDoc.status)}
+                </span>
+                <button
+                  aria-label="Close document details"
+                  className="pel-icon-button"
+                  onClick={() => {
+                    setSelectedDoc(null)
+                    setConfirmDeleteId(null)
+                  }}
+                  type="button"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            {selectedDoc.description && (
+              <p className="pel-note-box">{selectedDoc.description}</p>
+            )}
+
+            <div className="pel-modal-actions" style={{ justifyContent: 'flex-start' }}>
+              <button
+                className="pel-primary-action"
+                onClick={() => void handleDownloadDocument(selectedDoc.id)}
+                type="button"
+              >
+                Download file
+              </button>
+              {canDeleteDocs && confirmDeleteId !== selectedDoc.id && (
+                <button
+                  className="pel-danger-action"
+                  onClick={() => setConfirmDeleteId(selectedDoc.id)}
+                  type="button"
+                >
+                  Delete document
+                </button>
+              )}
+            </div>
+
+            {canDeleteDocs && confirmDeleteId === selectedDoc.id && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <span>Delete <strong>{selectedDoc.originalName}</strong> permanently?</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="pel-secondary-action"
+                    disabled={deletingDocId === selectedDoc.id}
+                    onClick={() => setConfirmDeleteId(null)}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="pel-danger-action"
+                    disabled={deletingDocId === selectedDoc.id}
+                    onClick={() => void handleDeleteDocument(selectedDoc.id)}
+                    type="button"
+                  >
+                    {deletingDocId === selectedDoc.id ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(canReviewDocs || canUploadDocs) && (
+              <form className="pel-inline-form" onSubmit={(e) => void handleSaveReview(e)}>
+                <h3>Review &amp; notes</h3>
+                {canReviewDocs && (
+                  <label className="pel-field">
+                    <span>Status</span>
+                    <select
+                      onChange={(e) => setReviewStatus(e.target.value)}
+                      value={reviewStatus}
+                    >
+                      {DOC_STATUSES.map((s) => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <textarea
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="Add a note about this document…"
+                  rows={2}
+                  value={reviewNote}
+                />
+                <button className="pel-secondary-action" disabled={savingReview} type="submit">
+                  {savingReview ? 'Saving…' : 'Save review'}
+                </button>
+              </form>
+            )}
+
+            <div className="pel-history-list">
+              <h3>Review notes</h3>
+              {selectedDoc.reviewNotes.length === 0 ? (
+                <p className="pel-muted-note">No review notes yet.</p>
+              ) : (
+                <ul>
+                  {selectedDoc.reviewNotes.map((n) => (
+                    <li key={n.id}>
+                      <strong>
+                        {n.createdBy ? `${n.createdBy.firstName} ${n.createdBy.lastName}` : 'System'}
+                      </strong>
+                      <p>{n.note}</p>
+                      <small>{formatDateTime(n.createdAt)}</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="pel-history-list">
+              <h3>Status history</h3>
+              {selectedDoc.statusHistory.length === 0 ? (
+                <p className="pel-muted-note">No status changes recorded yet.</p>
+              ) : (
+                <ul>
+                  {selectedDoc.statusHistory.map((h) => (
+                    <li key={h.id}>
+                      <strong>{h.status.replaceAll('_', ' ')}</strong>
+                      {h.note && <p>{h.note}</p>}
+                      <small>
+                        {h.changedBy ? `${h.changedBy.firstName} ${h.changedBy.lastName} · ` : ''}
+                        {formatDateTime(h.changedAt)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

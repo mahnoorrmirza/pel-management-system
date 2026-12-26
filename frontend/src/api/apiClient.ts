@@ -1541,7 +1541,29 @@ export function createApiClient({
   }
 }
 
-const configuredApiBaseUrl = (import.meta.env?.VITE_API_BASE_URL ?? '').trim()
+export function validateApiBaseUrl(baseUrl: string): string | null {
+  const normalized = baseUrl.trim()
+  if (!normalized) {
+    return 'Backend API URL is not configured. Set VITE_API_BASE_URL to a valid http:// or https:// backend URL.'
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(`${normalized.replace(/\/+$/, '')}/`)
+  } catch {
+    return 'VITE_API_BASE_URL must be a valid URL.'
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return 'VITE_API_BASE_URL must use HTTP or HTTPS.'
+  }
+  return null
+}
+
+const hasViteEnv = typeof import.meta.env !== 'undefined'
+const configuredApiBaseUrl = hasViteEnv
+  ? String(import.meta.env.VITE_API_BASE_URL ?? '').trim()
+  : ''
+
+export const apiConfigurationError = validateApiBaseUrl(configuredApiBaseUrl)
 
 export const apiClient = createApiClient({
   baseUrl: configuredApiBaseUrl,

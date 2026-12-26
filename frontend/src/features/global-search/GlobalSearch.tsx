@@ -14,11 +14,11 @@ const TYPE_TO_META: Record<
   { label: string; page: SearchPage }
 > = {
   student: { label: 'Student', page: 'Students' },
-  lead: { label: 'Enquiry', page: 'Leads & Enquiries' },
+  lead: { label: 'Enquiry', page: 'Enquiries' },
   application: { label: 'Application', page: 'Applications' },
   document: { label: 'Document', page: 'Documents' },
-  task: { label: 'Task', page: 'Tasks & Follow-ups' },
-  employee: { label: 'Team', page: 'Employees' },
+  task: { label: 'Task', page: 'My Tasks' },
+  employee: { label: 'Team', page: 'Team' },
 }
 
 const CATEGORY_ORDER: GlobalSearchResultApi['type'][] = [

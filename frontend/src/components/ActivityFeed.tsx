@@ -3,8 +3,8 @@ import type { DashboardActivity } from '../data/dashboardData'
 type ActivityFeedProps = {
   activities: DashboardActivity[]
   status: 'available' | 'not_authorized'
-  onViewReports: () => void
-  onViewTasks: () => void
+  onViewReports?: () => void
+  onViewTasks?: () => void
 }
 
 function formatRelativeTime(value: string): string {
@@ -41,11 +41,13 @@ function ActivityFeed({
       <div className="panel-heading">
         <div>
           <h2 id="activity-title">Recent activity</h2>
-          <p>Latest updates from your team</p>
+          <p>Latest updates relevant to you</p>
         </div>
-        <button className="text-button" onClick={onViewReports} type="button">
-          Reports
-        </button>
+        {onViewReports && (
+          <button className="text-button" onClick={onViewReports} type="button">
+            Reports
+          </button>
+        )}
       </div>
 
       <div className="activity-list">
@@ -53,13 +55,13 @@ function ActivityFeed({
           <div className="pel-empty-state">
             <span aria-hidden="true">◎</span>
             <strong>Activity is restricted</strong>
-            <p>Your account cannot view recent activity.</p>
+            <p>Your role doesn’t include recent activity access.</p>
           </div>
         ) : activities.length === 0 ? (
           <div className="pel-empty-state">
             <span aria-hidden="true">◎</span>
-            <strong>No recent activity</strong>
-            <p>New team activity will appear here when it is recorded.</p>
+            <strong>Nothing new yet</strong>
+            <p>Fresh updates will show up here as things move along.</p>
           </div>
         ) : (
           activities.map((activity) => (
@@ -78,9 +80,11 @@ function ActivityFeed({
           ))
         )}
       </div>
-      <button className="activity-all-button" onClick={onViewTasks} type="button">
-        View tasks & follow-ups <span aria-hidden="true">→</span>
-      </button>
+      {onViewTasks && (
+        <button className="activity-all-button" onClick={onViewTasks} type="button">
+          View my tasks <span aria-hidden="true">→</span>
+        </button>
+      )}
     </section>
   )
 }

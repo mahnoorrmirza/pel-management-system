@@ -6,6 +6,10 @@ import {
   type StudentApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import {
+  formatBadgeLabel,
+  getStatusBadgeClass,
+} from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Documents.css'
 
@@ -342,7 +346,7 @@ export default function DocumentManagement({
                       </td>
                       <td>{doc.category}</td>
                       <td>{formatBytes(doc.sizeBytes)}</td>
-                      <td><span className="pel-status-badge">{doc.status.replace('_', ' ')}</span></td>
+                      <td><span className={getStatusBadgeClass(doc.status)}>{formatBadgeLabel(doc.status)}</span></td>
                       <td>
                         <button className="pel-link-btn" onClick={() => void handleDownload(doc)} type="button">Download</button>
                         <button
@@ -438,7 +442,10 @@ export default function DocumentManagement({
                 <h2>{selected.originalName}</h2>
                 <p>{selected.student.fullName} · {formatBytes(selected.sizeBytes)} · {selected.mimeType}</p>
               </div>
-              <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className={getStatusBadgeClass(selected.status)}>{formatBadgeLabel(selected.status)}</span>
+                <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
+              </div>
             </div>
             {selected.description && <p className="pel-note-box">{selected.description}</p>}
             <div className="pel-modal-actions">

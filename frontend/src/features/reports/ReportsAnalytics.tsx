@@ -11,8 +11,8 @@ function BreakdownCard({
 }) {
   const max = Math.max(1, ...items.map((i) => i.count))
   return (
-    <section className="pel-table-card" style={{ padding: 20 }}>
-      <h2 style={{ margin: '0 0 14px', fontSize: 16 }}>{title}</h2>
+    <section className="pel-table-card" style={{ padding: 18 }}>
+      <h2 style={{ margin: '0 0 14px', fontSize: 18 }}>{title}</h2>
       {items.length === 0 ? (
         <p className="pel-muted-note">Nothing here yet.</p>
       ) : (
@@ -88,7 +88,7 @@ export default function ReportsAnalytics() {
         <div>
           <p className="pel-panel-eyebrow">ANALYTICS</p>
           <h1>Reports</h1>
-          <p>Live database metrics scoped to your role and reporting team.</p>
+          <p>Real-time numbers scoped to your role and team — no guesswork.</p>
         </div>
         <div className="leads-header-actions">
           <input aria-label="From date" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
@@ -126,25 +126,25 @@ export default function ReportsAnalytics() {
       {loading ? (
         <div className="pel-empty-state"><strong>Loading reports…</strong></div>
       ) : !report ? (
-        <div className="pel-empty-state"><strong>Nothing here yet.</strong></div>
+        <div className="pel-empty-state"><strong>No report data yet</strong><p>Numbers will show up here once activity is recorded.</p></div>
       ) : (
         <>
           <section className="pel-kpi-grid">
-            <div className="pel-table-card" style={{ padding: 18 }}>
-              <span className="pel-muted-note">Total students</span>
-              <h2 style={{ margin: '6px 0 0', fontSize: 28 }}>{report.overview.totalStudents}</h2>
+            <div className="pel-table-card pel-report-kpi">
+              <span>Total students</span>
+              <strong>{report.overview.totalStudents}</strong>
             </div>
-            <div className="pel-table-card" style={{ padding: 18 }}>
-              <span className="pel-muted-note">Enquiries</span>
-              <h2 style={{ margin: '6px 0 0', fontSize: 28 }}>{report.overview.totalLeads}</h2>
+            <div className="pel-table-card pel-report-kpi">
+              <span>Enquiries</span>
+              <strong>{report.overview.totalLeads}</strong>
             </div>
-            <div className="pel-table-card" style={{ padding: 18 }}>
-              <span className="pel-muted-note">Conversion rate</span>
-              <h2 style={{ margin: '6px 0 0', fontSize: 28 }}>{report.overview.conversionRate}%</h2>
+            <div className="pel-table-card pel-report-kpi">
+              <span>Conversion rate</span>
+              <strong>{report.overview.conversionRate}%</strong>
             </div>
-            <div className="pel-table-card" style={{ padding: 18 }}>
-              <span className="pel-muted-note">Overdue tasks</span>
-              <h2 style={{ margin: '6px 0 0', fontSize: 28 }}>{report.overview.overdueTasks}</h2>
+            <div className="pel-table-card pel-report-kpi">
+              <span>Overdue tasks</span>
+              <strong>{report.overview.overdueTasks}</strong>
             </div>
           </section>
 
@@ -157,8 +157,8 @@ export default function ReportsAnalytics() {
             <BreakdownCard title="Tasks by status" items={report.tasksByStatus} />
           </div>
 
-          <section className="pel-table-card" style={{ marginTop: 18, padding: 20 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>Team workload</h2>
+          <section className="pel-table-card" style={{ marginTop: 18, padding: 18 }}>
+            <h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Team workload</h2>
             {report.employeeWorkload.length === 0 ? (
               <p className="pel-muted-note">No team members in scope.</p>
             ) : (

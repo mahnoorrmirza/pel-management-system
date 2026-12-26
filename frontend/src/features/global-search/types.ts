@@ -1,7 +1,7 @@
 export type SearchPage =
   | 'Students'
-  | 'Leads & Enquiries'
+  | 'Enquiries'
   | 'Applications'
+  | 'My Tasks'
+  | 'Team'
   | 'Documents'
-  | 'Tasks & Follow-ups'
-  | 'Employees'

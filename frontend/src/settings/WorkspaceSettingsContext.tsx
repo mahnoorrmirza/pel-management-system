@@ -14,6 +14,7 @@ import {
   type SystemOptionApiRecord,
 } from '../api/apiClient'
 import { useAuth } from '../auth/AuthContext'
+import { normalizePageName } from '../auth/navigation'
 
 export type WorkspaceOptionGroup =
   | 'COUNTRIES'
@@ -48,6 +49,8 @@ export interface UserNotificationPreferences {
 
 export interface UserPreferenceValues {
   defaultHomePage: string
+  displayName: string
+  profilePhotoDataUrl: string | null
   notifications: UserNotificationPreferences
 }
 
@@ -73,6 +76,8 @@ const DEFAULT_NOTIFICATIONS: UserNotificationPreferences = {
 
 const DEFAULT_PREFERENCES: UserPreferenceValues = {
   defaultHomePage: 'Dashboard',
+  displayName: '',
+  profilePhotoDataUrl: null,
   notifications: DEFAULT_NOTIFICATIONS,
 }
 
@@ -109,11 +114,18 @@ function extractUserPreferences(
 ): UserPreferenceValues {
   if (!raw || typeof raw !== 'object') return DEFAULT_PREFERENCES
   const n = (raw.notifications ?? {}) as Record<string, unknown>
+  const profilePhotoDataUrl =
+    typeof raw.profilePhotoDataUrl === 'string' &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.profilePhotoDataUrl)
+      ? raw.profilePhotoDataUrl
+      : null
   return {
     defaultHomePage:
       typeof raw.defaultHomePage === 'string' && raw.defaultHomePage.trim()
-        ? raw.defaultHomePage
+        ? normalizePageName(raw.defaultHomePage)
         : 'Dashboard',
+    displayName: typeof raw.displayName === 'string' ? raw.displayName.trim() : '',
+    profilePhotoDataUrl,
     notifications: {
       newLeadAssignments: typeof n.newLeadAssignments === 'boolean' ? n.newLeadAssignments : true,
       newStudentAssignments: typeof n.newStudentAssignments === 'boolean' ? n.newStudentAssignments : true,

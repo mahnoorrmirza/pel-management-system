@@ -11,15 +11,15 @@ function StatCard({ onClick, statistic }: StatCardProps) {
     <>
       <div className="stat-topline">
         <span className="stat-label">{statistic.label}</span>
-        <span className={`stat-icon stat-icon-${statistic.icon}`}>
-          <Icon name={statistic.icon} size={19} />
+        <span aria-hidden="true" className="stat-icon">
+          <Icon name={statistic.icon} size={17} />
         </span>
       </div>
-      <div
+      <b
         className={`stat-value${statistic.availability === 'available' ? '' : ' stat-value-unavailable'}`}
       >
         {statistic.value}
-      </div>
+      </b>
       <div className="stat-bottomline">
         <span className="stat-note">{statistic.note}</span>
         {onClick && <span aria-hidden="true" className="stat-arrow">→</span>}

@@ -5,7 +5,17 @@ import {
   type SystemOptionApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
-import { useWorkspaceSettings, type OrganizationProfileSettings, type UserNotificationPreferences } from '../../settings/WorkspaceSettingsContext'
+import {
+  getHomePageOptions,
+  isAdminUser,
+  isEmployeeOnlyUser,
+} from '../../auth/navigation'
+import { getStatusBadgeClass } from '../../components/ui/statusTone'
+import {
+  useWorkspaceSettings,
+  type OrganizationProfileSettings,
+  type UserNotificationPreferences,
+} from '../../settings/WorkspaceSettingsContext'
 import ArchivePanel from '../archive/ArchivePanel'
 import './Settings.css'
 
@@ -49,16 +59,44 @@ const NOTIFICATION_LABELS: {
   key: keyof UserNotificationPreferences
   label: string
   description: string
+  hideForEmployee?: boolean
 }[] = [
-  { key: 'newLeadAssignments', label: 'New enquiry assignments', description: 'When an enquiry is assigned to you.' },
-  { key: 'newStudentAssignments', label: 'New student assignments', description: 'When a student profile is assigned to you.' },
-  { key: 'upcomingFollowUps', label: 'Upcoming follow-ups', description: 'Reminders before scheduled follow-up calls.' },
-  { key: 'overdueTasks', label: 'Overdue tasks', description: 'Alerts when assigned tasks pass their due date.' },
-  { key: 'applicationStatusUpdates', label: 'Application status updates', description: 'When application or visa milestones change.' },
-  { key: 'documentStatusUpdates', label: 'Document review updates', description: 'When uploaded documents are reviewed.' },
+  {
+    key: 'newLeadAssignments',
+    label: 'New enquiry assignments',
+    description: 'When an enquiry is assigned to you.',
+    hideForEmployee: true,
+  },
+  {
+    key: 'newStudentAssignments',
+    label: 'New student assignments',
+    description: 'When a student profile is assigned to you.',
+  },
+  {
+    key: 'upcomingFollowUps',
+    label: 'Upcoming follow-ups',
+    description: 'Reminders before scheduled follow-up calls.',
+  },
+  {
+    key: 'overdueTasks',
+    label: 'Overdue tasks',
+    description: 'Alerts when assigned tasks pass their due date.',
+  },
+  {
+    key: 'applicationStatusUpdates',
+    label: 'Application status updates',
+    description: 'When application or visa milestones change.',
+  },
+  {
+    key: 'documentStatusUpdates',
+    label: 'Document review updates',
+    description: 'When uploaded documents are reviewed.',
+  },
 ]
 
-const MAX_LOGO_BYTES = 500 * 1024
+const MAX_IMAGE_BYTES = 500 * 1024
+
+type SettingsTab = 'account' | 'preferences' | 'organization' | 'lists' | 'fields' | 'archive'
 
 export default function SettingsManagement() {
   const { state } = useAuth()
@@ -71,33 +109,47 @@ export default function SettingsManagement() {
     refreshSettings,
   } = useWorkspaceSettings()
 
-  const perms = useMemo(() => state.user?.permissions ?? [], [state.user?.permissions])
-  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
-  const canOrg = isAdmin || perms.includes('settings.org.manage')
-  const canOptions = isAdmin || perms.includes('settings.options.manage')
-  const canFields = isAdmin || perms.includes('settings.fields.manage')
+  const user = state.user
+  const perms = useMemo(() => user?.permissions ?? [], [user?.permissions])
+  const isAdmin = user ? isAdminUser(user) : false
+  const isEmployeeOnly = user ? isEmployeeOnlyUser(user) : true
+  const canOrg = !isEmployeeOnly && (isAdmin || perms.includes('settings.org.manage'))
+  const canOptions = !isEmployeeOnly && (isAdmin || perms.includes('settings.options.manage'))
+  const canFields = !isEmployeeOnly && (isAdmin || perms.includes('settings.fields.manage'))
+  const canArchive =
+    !isEmployeeOnly &&
+    (isAdmin ||
+      perms.some(
+        (key) => key.endsWith('.update.all') || key.endsWith('.update.team'),
+      ))
 
-  const homePageOptions = useMemo(() => {
-    const canAny = (keys: string[]) => isAdmin || keys.some((k) => perms.includes(k))
-    const roles = state.user?.roles ?? []
-    const isEmployeeOnly = roles.length > 0 && roles.every((r) => r.key === 'employee')
-    const items: string[] = ['Dashboard']
-    if (canAny(['students.view'])) items.push('Students')
-    if (!isEmployeeOnly && canAny(['leads.view'])) items.push('Leads & Enquiries')
-    if (canAny(['applications.view'])) items.push('Applications')
-    if (canAny(['documents.view'])) items.push('Documents')
-    if (canAny(['tasks.view'])) items.push('Tasks & Follow-ups')
-    if (canAny(['reports.view.all', 'reports.view.team'])) items.push('Reports')
-    if (canAny(['employees.view'])) items.push('Employees')
-    return items
-  }, [isAdmin, perms, state.user?.roles])
-
-  const [tab, setTab] = useState<'preferences' | 'organization' | 'lists' | 'fields' | 'archive'>(
-    canOrg ? 'organization' : 'preferences',
+  const homePageOptions = useMemo(
+    () => (user ? getHomePageOptions(user) : ['Dashboard']),
+    [user],
   )
+
+  const notificationItems = useMemo(
+    () => NOTIFICATION_LABELS.filter((item) => !(isEmployeeOnly && item.hideForEmployee)),
+    [isEmployeeOnly],
+  )
+
+  const [tab, setTab] = useState<SettingsTab>('account')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Account profile form
+  const defaultFullName = user ? `${user.firstName} ${user.lastName}`.trim() : ''
+  const [displayName, setDisplayName] = useState(preferences.displayName)
+  const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState<string | null>(
+    preferences.profilePhotoDataUrl,
+  )
+
+  // Change password form
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [savingPassword, setSavingPassword] = useState(false)
 
   // Preferences form
   const [defaultHomePage, setDefaultHomePage] = useState(preferences.defaultHomePage)
@@ -148,29 +200,80 @@ export default function SettingsManagement() {
     setPrevPreferences(preferences)
     setDefaultHomePage(preferences.defaultHomePage)
     setNotifications(preferences.notifications)
+    setDisplayName(preferences.displayName)
+    setProfilePhotoDataUrl(preferences.profilePhotoDataUrl)
   }
 
-  function handleLogoChange(event: ChangeEvent<HTMLInputElement>) {
+  function readImageFile(
+    event: ChangeEvent<HTMLInputElement>,
+    label: string,
+    onLoaded: (dataUrl: string) => void,
+  ) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setError('Logo must be a PNG, JPEG, or WebP image.')
+      setError(`${label} must be a PNG, JPEG, or WebP image.`)
       return
     }
-    if (file.size > MAX_LOGO_BYTES) {
-      setError('Logo image must be 500 KB or smaller.')
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError(`${label} must be 500 KB or smaller.`)
       return
     }
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setError('')
-        setOrgDraft((prev) => ({ ...prev, logoDataUrl: reader.result as string }))
+        onLoaded(reader.result)
       }
     }
     reader.onerror = () => setError('Could not read the selected image file.')
     reader.readAsDataURL(file)
+  }
+
+  async function saveAccountProfile(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiClient.updateUserPreferences({
+        displayName: displayName.trim(),
+        profilePhotoDataUrl,
+      })
+      await refreshSettings()
+      setNotice('Your profile settings have been saved.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save account profile.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleChangePassword(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    if (newPassword.length < 12) {
+      setError('New password must be at least 12 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.')
+      return
+    }
+    setSavingPassword(true)
+    try {
+      await apiClient.changePassword(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setNotice('Your password has been updated.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change your password.')
+    } finally {
+      setSavingPassword(false)
+    }
   }
 
   async function savePreferences(event: FormEvent) {
@@ -179,8 +282,11 @@ export default function SettingsManagement() {
     setError('')
     setNotice('')
     try {
+      const safeHomePage = homePageOptions.includes(defaultHomePage as typeof homePageOptions[number])
+        ? defaultHomePage
+        : 'Dashboard'
       await apiClient.updateUserPreferences({
-        defaultHomePage,
+        defaultHomePage: safeHomePage,
         notifications,
       })
       await refreshSettings()
@@ -378,13 +484,25 @@ export default function SettingsManagement() {
     .filter((o) => o.group === selectedGroup)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label))
 
+  const activeAvatarInitials = (displayName.trim() || defaultFullName)
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+
   return (
     <div className="pel-module-shell">
       <header className="leads-header">
         <div>
-          <p className="pel-panel-eyebrow">WORKSPACE CONFIG</p>
+          <p className="pel-panel-eyebrow">
+            {canOrg ? 'WORKSPACE CONFIG' : 'ACCOUNT & PREFERENCES'}
+          </p>
           <h1>Settings</h1>
-          <p>Manage your preferences, organization profile, dropdown lists, and custom student fields.</p>
+          <p>
+            {canOrg
+              ? 'Manage your account, personal preferences, organization profile, dropdown lists, and custom fields.'
+              : 'Manage your profile, password, and personal workspace preferences.'}
+          </p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void refreshSettings()} type="button">
@@ -398,13 +516,22 @@ export default function SettingsManagement() {
 
       <div className="pel-tab-row" role="tablist">
         <button
+          aria-selected={tab === 'account'}
+          className={`pel-tab-btn${tab === 'account' ? ' is-active' : ''}`}
+          onClick={() => setTab('account')}
+          role="tab"
+          type="button"
+        >
+          My account
+        </button>
+        <button
           aria-selected={tab === 'preferences'}
           className={`pel-tab-btn${tab === 'preferences' ? ' is-active' : ''}`}
           onClick={() => setTab('preferences')}
           role="tab"
           type="button"
         >
-          My preferences
+          Preferences
         </button>
         {canOrg && (
           <button
@@ -439,26 +566,152 @@ export default function SettingsManagement() {
             Custom student fields
           </button>
         )}
-        <button
-          aria-selected={tab === 'archive'}
-          className={`pel-tab-btn${tab === 'archive' ? ' is-active' : ''}`}
-          onClick={() => setTab('archive')}
-          role="tab"
-          type="button"
-        >
-          Archived records
-        </button>
+        {canArchive && (
+          <button
+            aria-selected={tab === 'archive'}
+            className={`pel-tab-btn${tab === 'archive' ? ' is-active' : ''}`}
+            onClick={() => setTab('archive')}
+            role="tab"
+            type="button"
+          >
+            Archived records
+          </button>
+        )}
       </div>
 
       {loading && !payload ? (
         <div className="pel-empty-state"><strong>Loading settings…</strong></div>
+      ) : tab === 'account' ? (
+        <div style={{ display: 'grid', gap: 18 }}>
+          <section className="pel-table-card" style={{ padding: 24 }}>
+            <h2 style={{ marginTop: 0, marginBottom: 4 }}>Account information</h2>
+            <p className="pel-muted-note" style={{ marginTop: 0, marginBottom: 18 }}>
+              Update how your name and photo appear in the workspace.
+            </p>
+            <form onSubmit={(e) => void saveAccountProfile(e)} className="pel-form-grid" style={{ maxWidth: 640 }}>
+              <div className="pel-field pel-field-full">
+                <span>Profile picture (PNG, JPEG, or WebP, max 500 KB)</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+                  <span
+                    className="profile-avatar"
+                    style={{ width: 56, height: 56, fontSize: 18, flexShrink: 0 }}
+                  >
+                    {profilePhotoDataUrl ? (
+                      <img alt="Profile preview" src={profilePhotoDataUrl} />
+                    ) : (
+                      activeAvatarInitials
+                    )}
+                  </span>
+                  <input
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label="Upload profile picture"
+                    onChange={(e) => readImageFile(e, 'Profile picture', setProfilePhotoDataUrl)}
+                    type="file"
+                  />
+                  {profilePhotoDataUrl && (
+                    <button
+                      className="pel-secondary-action"
+                      onClick={() => setProfilePhotoDataUrl(null)}
+                      type="button"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </div>
+              <label className="pel-field">
+                <span>Display name</span>
+                <input
+                  maxLength={80}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder={defaultFullName || 'Your display name'}
+                  value={displayName}
+                />
+              </label>
+              <label className="pel-field">
+                <span>Account name</span>
+                <input disabled value={defaultFullName} />
+              </label>
+              <label className="pel-field">
+                <span>Work email</span>
+                <input disabled value={user?.email ?? ''} />
+              </label>
+              <label className="pel-field">
+                <span>Role</span>
+                <input
+                  disabled
+                  value={user?.roles.map((r) => r.name).join(', ') || '—'}
+                />
+              </label>
+              <div className="pel-field-full">
+                <button className="pel-primary-action" disabled={saving} type="submit">
+                  {saving ? 'Saving…' : 'Save profile'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="pel-table-card" style={{ padding: 24 }}>
+            <h2 style={{ marginTop: 0, marginBottom: 4 }}>Change password</h2>
+            <p className="pel-muted-note" style={{ marginTop: 0, marginBottom: 18 }}>
+              Choose a strong password of at least 12 characters.
+            </p>
+            <form onSubmit={(e) => void handleChangePassword(e)} className="pel-form-grid" style={{ maxWidth: 640 }}>
+              <label className="pel-field pel-field-full">
+                <span>Current password *</span>
+                <input
+                  autoComplete="current-password"
+                  maxLength={128}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  type="password"
+                  value={currentPassword}
+                />
+              </label>
+              <label className="pel-field">
+                <span>New password *</span>
+                <input
+                  autoComplete="new-password"
+                  maxLength={128}
+                  minLength={12}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 12 characters"
+                  required
+                  type="password"
+                  value={newPassword}
+                />
+              </label>
+              <label className="pel-field">
+                <span>Confirm new password *</span>
+                <input
+                  autoComplete="new-password"
+                  maxLength={128}
+                  minLength={12}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  type="password"
+                  value={confirmPassword}
+                />
+              </label>
+              <div className="pel-field-full">
+                <button className="pel-primary-action" disabled={savingPassword} type="submit">
+                  {savingPassword ? 'Updating…' : 'Update password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       ) : tab === 'preferences' ? (
         <section className="pel-table-card" style={{ padding: 24 }}>
-          <form onSubmit={savePreferences} className="pel-form-grid" style={{ maxWidth: 640 }}>
+          <form onSubmit={(e) => void savePreferences(e)} className="pel-form-grid" style={{ maxWidth: 640 }}>
             <label className="pel-field pel-field-full">
               <span>Default home page</span>
               <select
-                value={homePageOptions.includes(defaultHomePage) ? defaultHomePage : 'Dashboard'}
+                value={
+                  homePageOptions.includes(defaultHomePage as typeof homePageOptions[number])
+                    ? defaultHomePage
+                    : 'Dashboard'
+                }
                 onChange={(e) => setDefaultHomePage(e.target.value)}
               >
                 {homePageOptions.map((pageName) => (
@@ -469,7 +722,7 @@ export default function SettingsManagement() {
             <div className="pel-field pel-field-full">
               <span>Notification preferences</span>
               <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                {NOTIFICATION_LABELS.map((item) => (
+                {notificationItems.map((item) => (
                   <label className="pel-perm-row" key={item.key}>
                     <input
                       checked={notifications[item.key]}
@@ -495,7 +748,7 @@ export default function SettingsManagement() {
         </section>
       ) : tab === 'organization' && canOrg ? (
         <section className="pel-table-card" style={{ padding: 24 }}>
-          <form onSubmit={saveOrg} className="pel-form-grid" style={{ maxWidth: 720 }}>
+          <form onSubmit={(e) => void saveOrg(e)} className="pel-form-grid" style={{ maxWidth: 720 }}>
             <label className="pel-field">
               <span>Organization name *</span>
               <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} />
@@ -584,15 +837,19 @@ export default function SettingsManagement() {
                 {orgDraft.logoDataUrl ? (
                   <img
                     alt="Organization logo preview"
+                    className="pel-settings-logo-preview"
                     src={orgDraft.logoDataUrl}
-                    style={{ maxHeight: 56, maxWidth: 160, objectFit: 'contain', borderRadius: 6, border: '1px solid var(--border, #dce2ea)', padding: 4, background: '#fff' }}
                   />
                 ) : (
                   <span className="pel-muted-note">No logo uploaded.</span>
                 )}
                 <input
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={handleLogoChange}
+                  onChange={(e) =>
+                    readImageFile(e, 'Logo image', (dataUrl) =>
+                      setOrgDraft((prev) => ({ ...prev, logoDataUrl: dataUrl })),
+                    )
+                  }
                   type="file"
                 />
                 {orgDraft.logoDataUrl && (
@@ -626,7 +883,7 @@ export default function SettingsManagement() {
             >
               {OPTION_GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
             </select>
-            <form onSubmit={addOption} style={{ display: 'flex', gap: 8, flex: 1 }}>
+            <form onSubmit={(e) => void addOption(e)} style={{ display: 'flex', gap: 8, flex: 1 }}>
               <input
                 placeholder="Add new option…"
                 value={newOptionLabel}
@@ -686,7 +943,11 @@ export default function SettingsManagement() {
                         )}
                       </td>
                       <td>{opt.isBuiltIn ? 'Built-in' : 'Custom'}</td>
-                      <td>{opt.isActive ? 'Active' : 'Inactive'}</td>
+                      <td>
+                        <span className={getStatusBadgeClass(opt.isActive ? 'Active' : 'Inactive')}>
+                          {opt.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
                       <td>
                         {editingOptionId !== opt.id && (
                           <button
@@ -724,9 +985,9 @@ export default function SettingsManagement() {
             </table>
           </div>
         </section>
-      ) : canFields ? (
+      ) : tab === 'fields' && canFields ? (
         <section className="pel-table-card" style={{ padding: 24 }}>
-          <form onSubmit={addCustomField} className="pel-form-grid" style={{ marginBottom: 24 }}>
+          <form onSubmit={(e) => void addCustomField(e)} className="pel-form-grid" style={{ marginBottom: 24 }}>
             <label className="pel-field">
               <span>Field key (lowercase_snake) *</span>
               <input
@@ -824,7 +1085,11 @@ export default function SettingsManagement() {
                         <td><code>{field.key}</code></td>
                         <td>{field.fieldType}</td>
                         <td>{field.required ? 'Yes' : 'No'}</td>
-                        <td>{field.isActive ? 'Active' : 'Inactive'}</td>
+                        <td>
+                          <span className={getStatusBadgeClass(field.isActive ? 'Active' : 'Inactive')}>
+                            {field.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
                         <td>
                           <button
                             className="pel-link-btn"
@@ -855,13 +1120,13 @@ export default function SettingsManagement() {
             </table>
           </div>
         </section>
-      ) : tab === 'archive' ? (
+      ) : tab === 'archive' && canArchive ? (
         <ArchivePanel />
       ) : null}
 
       {editingField && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${editingField.label}`}>
-          <form className="pel-modal-panel" onSubmit={saveEditField}>
+          <form className="pel-modal-panel" onSubmit={(e) => void saveEditField(e)}>
             <div className="pel-modal-header">
               <h2>Edit custom field</h2>
               <button className="pel-icon-button" onClick={() => setEditingField(null)} type="button">×</button>

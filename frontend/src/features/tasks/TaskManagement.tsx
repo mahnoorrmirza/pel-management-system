@@ -11,8 +11,12 @@ import { useAuth } from '../../auth/AuthContext'
 import {
   ArchiveActionButton,
   FavoriteToggleButton,
-  SavedFiltersBar,
 } from '../../components/WorkspaceBar'
+import {
+  formatBadgeLabel,
+  getDueDateToneClass,
+  getStatusBadgeClass,
+} from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Tasks.css'
 
@@ -344,8 +348,8 @@ export default function TaskManagement({
       <header className="leads-header">
         <div>
           <p className="pel-panel-eyebrow">DAILY EXECUTION</p>
-          <h1>Tasks &amp; Follow-ups</h1>
-          <p>Stay on top of overdue follow-ups, today’s checklist, and team assignments.</p>
+          <h1>My Tasks</h1>
+          <p>Stay on top of overdue follow-ups, today’s checklist, and what’s up next.</p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
@@ -385,20 +389,6 @@ export default function TaskManagement({
 
       {view !== 'followups' && (
         <>
-          <SavedFiltersBar
-            currentFilters={{
-              view,
-              priority: priorityFilter,
-              search: localSearch,
-            }}
-            module="tasks"
-            onApply={(filters) => {
-              setPage(1)
-              if (filters.view) setView(filters.view)
-              setPriorityFilter(filters.priority ?? '')
-              setLocalSearch(filters.search ?? '')
-            }}
-          />
           <section className="pel-filter-bar">
           <input
             aria-label="Search tasks"
@@ -431,8 +421,8 @@ export default function TaskManagement({
         ) : view === 'followups' ? (
           followUps.length === 0 ? (
             <div className="pel-empty-state">
-              <strong>No follow-ups logged yet.</strong>
-              <p>Record a call, message, or meeting to build your team’s follow-up log.</p>
+              <strong>No follow-ups logged yet</strong>
+              <p>Log a call, message, or meeting to keep everyone in the loop.</p>
             </div>
           ) : (
             <>
@@ -451,7 +441,7 @@ export default function TaskManagement({
                   <tbody>
                     {followUps.map((item) => (
                       <tr key={item.id}>
-                        <td><span className="pel-status-badge subtle">{item.interactionType}</span></td>
+                        <td><span className={getStatusBadgeClass(item.interactionType)}>{item.interactionType}</span></td>
                         <td><strong>{item.notes}</strong></td>
                         <td>
                           {item.student?.fullName ??
@@ -479,8 +469,8 @@ export default function TaskManagement({
           )
         ) : tasks.length === 0 ? (
           <div className="pel-empty-state">
-            <strong>You’re all caught up.</strong>
-            <p>No tasks match this view right now.</p>
+            <strong>You’re all caught up</strong>
+            <p>No tasks match this view right now — enjoy the calm.</p>
           </div>
         ) : (
           <>
@@ -516,9 +506,25 @@ export default function TaskManagement({
                             ? `${task.assignedEmployee.firstName} ${task.assignedEmployee.lastName}`
                             : 'Unassigned'}
                         </td>
-                        <td><span className={`pel-status-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span></td>
-                        <td>{formatDate(task.dueAt)}</td>
-                        <td>{task.status.replace('_', ' ')}</td>
+                        <td><span className={getStatusBadgeClass(task.priority)}>{task.priority}</span></td>
+                        <td>
+                          {(() => {
+                            const dueTone = getDueDateToneClass(
+                              task.dueAt,
+                              task.status === 'COMPLETED' || task.status === 'CANCELLED',
+                            )
+                            return dueTone ? (
+                              <span className={dueTone}>{formatDate(task.dueAt)}</span>
+                            ) : (
+                              formatDate(task.dueAt)
+                            )
+                          })()}
+                        </td>
+                        <td>
+                          <span className={getStatusBadgeClass(task.status)}>
+                            {formatBadgeLabel(task.status)}
+                          </span>
+                        </td>
                         <td>
                           <button className="pel-link-btn" onClick={() => void openDetails(task)} type="button">
                             Details

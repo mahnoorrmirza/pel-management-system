@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import {
   apiClient,
   type ArchivedRecordApiRecord,
   type FavoriteApiRecord,
   type RecentRecordViewApiRecord,
-  type SavedFilterApiRecord,
 } from '../api/apiClient'
 import type { SearchPage } from '../features/global-search/types'
 import './WorkspaceBar.css'
 
 const ENTITY_TO_PAGE: Record<FavoriteApiRecord['entityType'], SearchPage> = {
   Student: 'Students',
-  Lead: 'Leads & Enquiries',
+  Lead: 'Enquiries',
   Application: 'Applications',
   Document: 'Documents',
-  Task: 'Tasks & Follow-ups',
+  Task: 'My Tasks',
 }
 
 export function FavoriteToggleButton({
@@ -77,157 +76,6 @@ export function FavoriteToggleButton({
         </span>
       )}
     </span>
-  )
-}
-
-export function SavedFiltersBar({
-  module,
-  currentFilters,
-  onApply,
-}: {
-  module: SavedFilterApiRecord['module']
-  currentFilters: Record<string, string>
-  onApply: (filters: Record<string, string>) => void
-}) {
-  const [filters, setFilters] = useState<SavedFilterApiRecord[]>([])
-  const [savingOpen, setSavingOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    try {
-      const rows = await apiClient.listSavedFilters(module)
-      setFilters(rows)
-    } catch {
-      setFilters([])
-    }
-  }, [module])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void load()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [load])
-
-  const hasActiveValues = Object.values(currentFilters).some((v) => v.trim() !== '')
-
-  async function handleSave(event: FormEvent) {
-    event.preventDefault()
-    const trimmed = name.trim()
-    if (!trimmed) return
-    setBusy(true)
-    setError('')
-    try {
-      const created = await apiClient.createSavedFilter({
-        module,
-        name: trimmed,
-        filters: currentFilters,
-      })
-      setFilters((prev) => [created, ...prev])
-      setName('')
-      setSavingOpen(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save filter.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleDelete(id: string) {
-    setError('')
-    try {
-      await apiClient.deleteSavedFilter(id)
-      setFilters((prev) => prev.filter((item) => item.id !== id))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete saved filter.')
-    }
-  }
-
-  function applySaved(item: SavedFilterApiRecord) {
-    const normalized: Record<string, string> = {}
-    if (item.filters && typeof item.filters === 'object') {
-      for (const [k, v] of Object.entries(item.filters)) {
-        normalized[k] = typeof v === 'string' ? v : ''
-      }
-    }
-    onApply(normalized)
-  }
-
-  return (
-    <div className="ws-saved-filters" aria-label="Saved filters">
-      <div className="ws-saved-filters-row">
-        <span className="ws-saved-label">Saved views:</span>
-        {filters.length === 0 && !savingOpen && (
-          <span className="ws-saved-empty">None yet</span>
-        )}
-        {filters.map((item) => (
-          <span className="ws-filter-chip" key={item.id}>
-            <button
-              className="ws-filter-chip-apply"
-              onClick={() => applySaved(item)}
-              type="button"
-            >
-              {item.name}
-            </button>
-            <button
-              aria-label={`Delete saved filter ${item.name}`}
-              className="ws-filter-chip-remove"
-              onClick={() => void handleDelete(item.id)}
-              type="button"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        {!savingOpen && (
-          <button
-            className="ws-save-trigger"
-            disabled={!hasActiveValues}
-            onClick={() => {
-              setError('')
-              setSavingOpen(true)
-            }}
-            title={hasActiveValues ? 'Save current filters' : 'Apply a filter first to save it'}
-            type="button"
-          >
-            + Save current view
-          </button>
-        )}
-      </div>
-
-      {savingOpen && (
-        <form className="ws-save-form" onSubmit={handleSave}>
-          <input
-            aria-label="Saved filter name"
-            maxLength={120}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. UK September drafts"
-            required
-            value={name}
-          />
-          <button className="pel-primary-action" disabled={busy} type="submit">
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-          <button
-            className="pel-secondary-action"
-            onClick={() => {
-              setSavingOpen(false)
-              setName('')
-            }}
-            type="button"
-          >
-            Cancel
-          </button>
-        </form>
-      )}
-      {error && (
-        <p className="ws-inline-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -371,7 +219,10 @@ export function WorkspaceQuickPanel({
           <ul className="ws-quick-list">
             {favorites.map((item) => {
               const page = ENTITY_TO_PAGE[item.entityType]
-              const allowed = allowedPages.has(page)
+              const allowed =
+                page === 'Documents'
+                  ? allowedPages.has('Students')
+                  : allowedPages.has(page)
               return (
                 <li key={item.id}>
                   <button
@@ -405,7 +256,10 @@ export function WorkspaceQuickPanel({
           <ul className="ws-quick-list">
             {recent.map((item) => {
               const page = ENTITY_TO_PAGE[item.entityType]
-              const allowed = allowedPages.has(page)
+              const allowed =
+                page === 'Documents'
+                  ? allowedPages.has('Students')
+                  : allowedPages.has(page)
               return (
                 <li key={item.id}>
                   <button

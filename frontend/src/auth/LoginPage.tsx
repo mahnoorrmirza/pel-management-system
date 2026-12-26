@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { apiClient, ApiError } from '../api/apiClient'
+import {
+  apiClient,
+  apiConfigurationError,
+  ApiError,
+} from '../api/apiClient'
 import { useAuth } from './AuthContext'
-import { selectSessionGreeting } from './dashboardGreeting'
+import { LOGIN_GREETING, selectSessionGreeting } from './dashboardGreeting'
 import { markSessionStarted } from './useSessionSecurity'
 import { ThemeToggle } from '../components/ThemeToggle'
 import './LoginPage.css'
 
 const DEFAULT_ORGANIZATION_SLUG = 'pak-euro-links'
-const isApiConfigured = Boolean((import.meta.env?.VITE_API_BASE_URL ?? '').trim())
+const isApiBlocked = Boolean(apiConfigurationError)
 
 function readInitialResetToken(): string {
   try {
@@ -95,10 +99,8 @@ export default function LoginPage() {
 
   const error =
     localError ||
-    (state.status === 'unauthenticated' ? state.error : null) ||
-    (!isApiConfigured
-      ? 'Backend API is not connected. Set VITE_API_BASE_URL to connect to the live server.'
-      : null)
+    (isApiBlocked ? apiConfigurationError : null) ||
+    (state.status === 'unauthenticated' ? state.error : null)
 
   return (
     <main className="pel-login-page">
@@ -141,7 +143,7 @@ export default function LoginPage() {
             </span>
             <h2 id="pel-login-title">
               {mode === 'login'
-                ? 'Sign in to your workspace'
+                ? LOGIN_GREETING
                 : mode === 'forgot'
                   ? 'Forgot password'
                   : mode === 'reset'
@@ -248,7 +250,7 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <button className="pel-login-submit" disabled={isSubmitting} type="submit">
+              <button className="pel-login-submit" disabled={isSubmitting || isApiBlocked} type="submit">
                 {isSubmitting ? (
                   <>
                     <span className="pel-login-spinner" aria-hidden="true" />{' '}

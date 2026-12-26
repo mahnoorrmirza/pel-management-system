@@ -9,8 +9,8 @@ import { useAuth } from '../../auth/AuthContext'
 import {
   ArchiveActionButton,
   FavoriteToggleButton,
-  SavedFiltersBar,
 } from '../../components/WorkspaceBar'
+import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import './Applications.css'
 
@@ -285,7 +285,7 @@ export default function ApplicationManagement({
         <div>
           <p className="pel-panel-eyebrow">ADMISSIONS &amp; VISA</p>
           <h1>Applications</h1>
-          <p>Track university applications, deadlines, offers, and visa milestones.</p>
+          <p>Follow university applications, deadlines, offers, and visa steps without missing a beat.</p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void load()} type="button">
@@ -301,21 +301,6 @@ export default function ApplicationManagement({
 
       {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
-
-      <SavedFiltersBar
-        currentFilters={{
-          search: localSearch,
-          status: statusFilter,
-          visaStatus: visaFilter,
-        }}
-        module="applications"
-        onApply={(filters) => {
-          setPage(1)
-          setLocalSearch(filters.search ?? '')
-          setStatusFilter(filters.status ?? '')
-          setVisaFilter(filters.visaStatus ?? '')
-        }}
-      />
 
       <section className="pel-filter-bar">
         <input
@@ -357,8 +342,8 @@ export default function ApplicationManagement({
           <div className="pel-empty-state"><strong>Loading applications…</strong></div>
         ) : applications.length === 0 ? (
           <div className="pel-empty-state">
-            <strong>Nothing here yet.</strong>
-            <p>Create an application for a student to start tracking admissions.</p>
+            <strong>No applications here yet</strong>
+            <p>Add an application for a student to start tracking admissions progress.</p>
           </div>
         ) : (
           <>
@@ -388,8 +373,8 @@ export default function ApplicationManagement({
                         <small>{app.program} · {app.country}</small>
                       </td>
                       <td>{app.intake}</td>
-                      <td><span className="pel-status-badge">{app.status}</span></td>
-                      <td><span className="pel-status-badge subtle">{visaLabel(app.visaStatus)}</span></td>
+                      <td><span className={getStatusBadgeClass(app.status)}>{app.status}</span></td>
+                      <td><span className={getStatusBadgeClass(app.visaStatus)}>{visaLabel(app.visaStatus)}</span></td>
                       <td>
                         <button className="pel-link-btn" onClick={() => setSelected(app)} type="button">View</button>
                         {canManage && (
@@ -426,8 +411,18 @@ export default function ApplicationManagement({
             </div>
             <div className="pel-detail-grid">
               <div><span>Intake</span><strong>{selected.intake}</strong></div>
-              <div><span>Status</span><strong>{selected.status}</strong></div>
-              <div><span>Visa progress</span><strong>{visaLabel(selected.visaStatus)}</strong></div>
+              <div>
+                <span>Status</span>
+                <strong>
+                  <span className={getStatusBadgeClass(selected.status)}>{selected.status}</span>
+                </strong>
+              </div>
+              <div>
+                <span>Visa progress</span>
+                <strong>
+                  <span className={getStatusBadgeClass(selected.visaStatus)}>{visaLabel(selected.visaStatus)}</span>
+                </strong>
+              </div>
               <div><span>Submission date</span><strong>{formatDate(selected.submissionDate)}</strong></div>
               <div><span>Offer details</span><strong>{selected.offerDetails || '—'}</strong></div>
               <div>

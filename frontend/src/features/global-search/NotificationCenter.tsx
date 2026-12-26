@@ -9,11 +9,11 @@ type NotificationCenterProps = {
 
 const ENTITY_PAGE_MAP: Record<string, SearchPage> = {
   Student: 'Students',
-  Lead: 'Leads & Enquiries',
+  Lead: 'Enquiries',
   Application: 'Applications',
   Document: 'Documents',
-  Task: 'Tasks & Follow-ups',
-  User: 'Employees',
+  Task: 'My Tasks',
+  User: 'Team',
 }
 
 function NotificationCenter({ onOpenRecord }: NotificationCenterProps) {

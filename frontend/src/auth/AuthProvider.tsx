@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'unauthenticated', user: null, error: null })
     try {
       const response = await apiClient.login(credentials)
-      selectSessionGreeting()
+      selectSessionGreeting(response.user.firstName)
       markSessionStarted()
       setState({
         status: 'authenticated',

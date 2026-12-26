@@ -6,6 +6,7 @@ import {
   type RoleApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import './Employees.css'
 
 type EmployeeManagementProps = {
@@ -337,8 +338,8 @@ export default function EmployeeManagement({
       <header className="leads-header">
         <div>
           <p className="pel-panel-eyebrow">ORGANIZATION</p>
-          <h1>Team &amp; Permissions</h1>
-          <p>Manage employees, reporting relationships, custom roles, and access rules.</p>
+          <h1>Team</h1>
+          <p>Manage team members, reporting lines, custom roles, and who can access what.</p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
@@ -396,7 +397,7 @@ export default function EmployeeManagement({
             {loading ? (
               <div className="pel-empty-state"><strong>Loading team…</strong></div>
             ) : filtered.length === 0 ? (
-              <div className="pel-empty-state"><strong>No results found.</strong></div>
+              <div className="pel-empty-state"><strong>No matching team members</strong><p>Try another search or reset your filters.</p></div>
             ) : (
               <div className="pel-table-wrap">
                 <table className="pel-data-table">
@@ -422,7 +423,7 @@ export default function EmployeeManagement({
                           <td>{emp.roles.map((r) => r.name).join(', ') || 'No role'}</td>
                           <td>{emp.department || emp.jobTitle || '—'}</td>
                           <td>{manager ? `${manager.firstName} ${manager.lastName}` : '—'}</td>
-                          <td><span className="pel-status-badge">{emp.status}</span></td>
+                          <td><span className={getStatusBadgeClass(emp.status)}>{emp.status}</span></td>
                           <td>
                             {canManage && (
                               <>
@@ -469,7 +470,7 @@ export default function EmployeeManagement({
                 <div>
                   <h2 style={{ margin: '0 0 4px' }}>
                     {role.name}{' '}
-                    {role.deactivatedAt && <span className="pel-status-badge subtle">Inactive</span>}
+                    {role.deactivatedAt && <span className={getStatusBadgeClass('Inactive')}>Inactive</span>}
                   </h2>
                   <p className="pel-muted-note" style={{ marginBottom: 14 }}>
                     {role.description || role.key}

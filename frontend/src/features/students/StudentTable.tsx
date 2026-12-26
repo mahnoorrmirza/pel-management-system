@@ -1,3 +1,4 @@
+import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { getInitials } from './studentPresentation'
 import type { Student } from './types'
@@ -69,8 +70,7 @@ function StudentTable({ students, onSelectStudent, isFiltered }: StudentTablePro
               <td>{student.assignedEmployee || 'Unassigned'}</td>
               <td>{formatDate(student.registrationDate)}</td>
               <td>
-                <span className={`student-status-pill student-status-${student.status.toLowerCase().replaceAll(' ', '-')}`}>
-                  <span />
+                <span className={getStatusBadgeClass(student.status)}>
                   {student.status}
                 </span>
               </td>

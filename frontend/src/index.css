@@ -1,13 +1,13 @@
 :root {
-  font-family:
-    Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  color: #29374c;
-  background: #f7f8fa;
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text, #0e1a2c);
+  background: var(--bg, #f5f6f9);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
   font-optical-sizing: auto;
 }
 
@@ -19,20 +19,42 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  font: 15px/1.5 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg, #f5f6f9);
+  color: var(--text, #0e1a2c);
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
 button:focus-visible,
-input:focus-visible {
-  outline: 2px solid #b89554;
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent, #b8923a);
   outline-offset: 2px;
 }
 
 ::selection {
-  color: #142239;
-  background: #e8dcc0;
+  color: #0b1f3a;
+  background: #f6eedb;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
