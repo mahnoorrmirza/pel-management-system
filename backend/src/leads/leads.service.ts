@@ -3,11 +3,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Prisma, StudentStatus, TaskPriority, TaskStatus, UserStatus } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import { ReferenceSequenceService } from "../common/reference-sequence.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   ConvertLeadDto,
@@ -72,6 +74,7 @@ export class LeadsService {
     private readonly prisma: PrismaService,
     private readonly scope: AccessScopeService,
     private readonly sequences: ReferenceSequenceService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async list(actor: AuthenticatedUser, query: ListLeadsQueryDto) {
@@ -166,7 +169,7 @@ export class LeadsService {
 
     const followUpDate = toDate(dto.followUpDate);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       const reference = await this.sequences.next(
         transaction,
         actor.organizationId,
@@ -229,6 +232,21 @@ export class LeadsService {
         select: leadSelect,
       });
     });
+
+    if (assigneeId && assigneeId !== actor.id) {
+      await this.notifications?.notifySafe({
+        organizationId: actor.organizationId,
+        userId: assigneeId,
+        title: "New enquiry assigned",
+        message: `Enquiry ${result.reference} has been assigned to you.`,
+        entityType: "Lead",
+        entityId: result.id,
+        preferenceKey: "newLeadAssignments",
+        dedupeMatchMessage: true,
+      });
+    }
+
+    return result;
   }
 
   async update(actor: AuthenticatedUser, leadId: string, dto: UpdateLeadDto) {
@@ -265,7 +283,7 @@ export class LeadsService {
     const nextFollowUpDate =
       dto.followUpDate === undefined ? undefined : toDate(dto.followUpDate);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       const nextAssignee =
         dto.assignedEmployeeId === undefined
           ? existing.assignedEmployeeId
@@ -379,6 +397,25 @@ export class LeadsService {
         select: leadSelect,
       });
     });
+
+    if (
+      dto.assignedEmployeeId &&
+      dto.assignedEmployeeId !== existing.assignedEmployeeId &&
+      dto.assignedEmployeeId !== actor.id
+    ) {
+      await this.notifications?.notifySafe({
+        organizationId: actor.organizationId,
+        userId: dto.assignedEmployeeId,
+        title: "New enquiry assigned",
+        message: `Enquiry ${existing.reference} has been assigned to you.`,
+        entityType: "Lead",
+        entityId: existing.id,
+        preferenceKey: "newLeadAssignments",
+        dedupeMatchMessage: true,
+      });
+    }
+
+    return result;
   }
 
   async addFollowUp(

@@ -4,10 +4,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { DocumentStatus, Prisma } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { DocumentStorageService } from "../storage/document-storage.service";
 import {
@@ -78,6 +80,7 @@ export class DocumentsService {
     private readonly prisma: PrismaService,
     private readonly scope: AccessScopeService,
     private readonly storage: DocumentStorageService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async list(actor: AuthenticatedUser, query: ListDocumentsQueryDto) {
@@ -320,9 +323,16 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
-        student: studentScope,
+        student: { archivedAt: null, ...studentScope },
       },
-      select: { id: true, studentId: true, status: true },
+      select: {
+        id: true,
+        studentId: true,
+        status: true,
+        category: true,
+        uploadedByUserId: true,
+        student: { select: { reference: true, assignedEmployeeId: true } },
+      },
     });
     if (!existing) {
       throw new NotFoundException("Document not found");
@@ -354,7 +364,7 @@ export class DocumentsService {
 
     const statusChanged = dto.status !== undefined && dto.status !== existing.status;
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       await transaction.document.update({
         where: {
           id_organizationId: {
@@ -415,6 +425,34 @@ export class DocumentsService {
         select: documentSelect,
       });
     });
+
+    if (statusChanged && dto.status) {
+      const recipients = new Set<string>();
+      if (existing.uploadedByUserId) recipients.add(existing.uploadedByUserId);
+      if (existing.student?.assignedEmployeeId) {
+        recipients.add(existing.student.assignedEmployeeId);
+      }
+      recipients.delete(actor.id);
+
+      const categoryLabel = dto.category?.trim() || existing.category;
+      const studentRef = existing.student?.reference ?? "student record";
+      const statusLabel = String(dto.status).replaceAll("_", " ").toLowerCase();
+
+      for (const userId of recipients) {
+        await this.notifications?.notifySafe({
+          organizationId: actor.organizationId,
+          userId,
+          title: "Document status updated",
+          message: `A ${categoryLabel} document for ${studentRef} is now ${statusLabel}.`,
+          entityType: "Document",
+          entityId: existing.id,
+          preferenceKey: "documentStatusUpdates",
+          dedupeMatchMessage: true,
+        });
+      }
+    }
+
+    return result;
   }
 
   async addNote(

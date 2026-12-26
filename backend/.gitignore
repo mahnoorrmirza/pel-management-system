@@ -34,3 +34,6 @@ id_ed25519
 *.log
 .eslintcache
 *.tsbuildinfo
+storage/uploads/*
+!storage/uploads/.gitkeep
+

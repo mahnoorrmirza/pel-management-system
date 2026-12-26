@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Prisma, UserStatus, VisaStatus } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import { ReferenceSequenceService } from "../common/reference-sequence.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateApplicationDto,
@@ -83,6 +85,7 @@ export class ApplicationsService {
     private readonly prisma: PrismaService,
     private readonly scope: AccessScopeService,
     private readonly sequences: ReferenceSequenceService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async list(actor: AuthenticatedUser, query: ListApplicationsQueryDto) {
@@ -284,7 +287,12 @@ export class ApplicationsService {
         archivedAt: null,
         ...scopeWhere,
       },
-      select: { id: true, reference: true, status: true },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        assignedEmployeeId: true,
+      },
     });
     if (!existing) {
       throw new NotFoundException("Application not found");
@@ -297,7 +305,7 @@ export class ApplicationsService {
     const nextStatus = dto.status?.trim();
     const statusChanged = nextStatus !== undefined && nextStatus !== existing.status;
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       await transaction.application.update({
         where: {
           id_organizationId: {
@@ -377,6 +385,27 @@ export class ApplicationsService {
         select: applicationSelect,
       });
     });
+
+    if (statusChanged && nextStatus) {
+      const recipientId =
+        dto.assignedEmployeeId === undefined
+          ? existing.assignedEmployeeId
+          : dto.assignedEmployeeId;
+      if (recipientId && recipientId !== actor.id) {
+        await this.notifications?.notifySafe({
+          organizationId: actor.organizationId,
+          userId: recipientId,
+          title: "Application status updated",
+          message: `Application ${existing.reference} moved from ${existing.status} to ${nextStatus}.`,
+          entityType: "Application",
+          entityId: existing.id,
+          preferenceKey: "applicationStatusUpdates",
+          dedupeMatchMessage: true,
+        });
+      }
+    }
+
+    return result;
   }
 
   async addUpdate(

@@ -303,8 +303,7 @@ test("document storage enforces magic-byte validation and blocks spoofed executa
   const tempRoot = mkdtempSync(join(tmpdir(), "pel-storage-test-"));
   try {
     const config = {
-      get: (key: string) =>
-        key === "DOCUMENT_STORAGE_ROOT" ? tempRoot : undefined,
+      get: (key: string) => (key === "UPLOAD_DIR" ? tempRoot : undefined),
     } as unknown as ConfigService;
     const storage = new DocumentStorageService(config);
 

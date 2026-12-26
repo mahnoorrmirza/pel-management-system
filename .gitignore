@@ -38,3 +38,11 @@
 **/dist/
 **/coverage/
 **/*.tsbuildinfo
+**/*.log
+.DS_Store
+Thumbs.db
+
+# Runtime uploaded documents (keep directory placeholder only)
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+

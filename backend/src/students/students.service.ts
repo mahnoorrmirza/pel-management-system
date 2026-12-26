@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Prisma, StudentStatus, UserStatus } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import { ReferenceSequenceService } from "../common/reference-sequence.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { ListStudentsQueryDto } from "./dto/list-students-query.dto";
@@ -132,6 +134,7 @@ export class StudentsService {
     private readonly prisma: PrismaService,
     private readonly scope: AccessScopeService,
     private readonly sequences: ReferenceSequenceService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async list(
@@ -293,7 +296,7 @@ export class StudentsService {
     );
 
     try {
-      return await this.prisma.$transaction(async (transaction) => {
+      const result = await this.prisma.$transaction(async (transaction) => {
         if (dto.assignedEmployeeId) {
           await this.assertAssigneeAvailable(
             transaction,
@@ -366,6 +369,21 @@ export class StudentsService {
         });
         return toStudentResponse(student);
       });
+
+      if (dto.assignedEmployeeId && dto.assignedEmployeeId !== actor.id) {
+        await this.notifications?.notifySafe({
+          organizationId: actor.organizationId,
+          userId: dto.assignedEmployeeId,
+          title: "New student assigned",
+          message: `Student ${result.reference} has been assigned to you.`,
+          entityType: "Student",
+          entityId: result.id,
+          preferenceKey: "newStudentAssignments",
+          dedupeMatchMessage: true,
+        });
+      }
+
+      return result;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -442,7 +460,8 @@ export class StudentsService {
     }
 
     try {
-      return await this.prisma.$transaction(async (transaction) => {
+      let previousAssigneeId: string | null | undefined;
+      const result = await this.prisma.$transaction(async (transaction) => {
         const current = await transaction.student.findFirst({
           where: {
             id: studentId,
@@ -450,11 +469,12 @@ export class StudentsService {
             archivedAt: null,
             ...scopeWhere,
           },
-          select: { id: true },
+          select: { id: true, assignedEmployeeId: true },
         });
         if (!current) {
           throw new NotFoundException("Student not found");
         }
+        previousAssigneeId = current.assignedEmployeeId;
 
         if (profile.assignedEmployeeId !== undefined) {
           if (
@@ -529,6 +549,25 @@ export class StudentsService {
         });
         return toStudentResponse(student);
       });
+
+      if (
+        profile.assignedEmployeeId &&
+        profile.assignedEmployeeId !== previousAssigneeId &&
+        profile.assignedEmployeeId !== actor.id
+      ) {
+        await this.notifications?.notifySafe({
+          organizationId: actor.organizationId,
+          userId: profile.assignedEmployeeId,
+          title: "New student assigned",
+          message: `Student ${result.reference} has been assigned to you.`,
+          entityType: "Student",
+          entityId: result.id,
+          preferenceKey: "newStudentAssignments",
+          dedupeMatchMessage: true,
+        });
+      }
+
+      return result;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
