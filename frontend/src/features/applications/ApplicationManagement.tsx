@@ -340,6 +340,14 @@ export default function ApplicationManagement({
       <section className="pel-table-card">
         {loading ? (
           <div className="pel-empty-state"><strong>Loading applications…</strong></div>
+        ) : error && applications.length === 0 ? (
+          <div className="pel-empty-state">
+            <strong>Unable to load applications</strong>
+            <p>Your application records were not cleared. Please retry in a moment.</p>
+            <button className="pel-secondary-action" onClick={() => void load()} type="button">
+              Retry
+            </button>
+          </div>
         ) : applications.length === 0 ? (
           <div className="pel-empty-state">
             <strong>No applications here yet</strong>

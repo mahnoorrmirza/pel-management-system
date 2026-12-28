@@ -72,7 +72,9 @@ const applicationSelect = {
   },
   _count: {
     select: {
-      documents: { where: { archivedAt: null } },
+      // Keep compatible with Document tables that have not yet run
+      // 20261228000000_trash_document_soft_delete (and pre-regenerate clients).
+      documents: true,
       tasks: { where: { archivedAt: null } },
     },
   },
