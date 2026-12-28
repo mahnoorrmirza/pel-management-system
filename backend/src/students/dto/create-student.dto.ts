@@ -93,7 +93,7 @@ export class CreateStudentDto {
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID("all")
   assignedEmployeeId?: string | null;
 
   @ApiPropertyOptional({ maxLength: 1000, nullable: true })

@@ -224,16 +224,18 @@ export class DocumentsService {
             status: DocumentStatus.UPLOADED,
             description: dto.description?.trim() || null,
             uploadedByUserId: actor.id,
-            statusHistory: {
-              create: {
-                organizationId: actor.organizationId,
-                status: DocumentStatus.UPLOADED,
-                note: "Document uploaded",
-                changedById: actor.id,
-              },
-            },
           },
           select: { id: true },
+        });
+
+        await transaction.documentStatusHistory.create({
+          data: {
+            organizationId: actor.organizationId,
+            documentId: created.id,
+            status: DocumentStatus.UPLOADED,
+            note: "Document uploaded",
+            changedById: actor.id,
+          },
         });
 
         await transaction.auditLog.create({

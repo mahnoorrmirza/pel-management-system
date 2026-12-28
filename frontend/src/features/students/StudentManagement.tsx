@@ -165,10 +165,16 @@ function StudentManagement({
     studentsRef.current = students
   }, [students])
 
+  const selectedDetailRef = useRef<Student | null>(null)
+  useEffect(() => {
+    selectedDetailRef.current = selectedDetail
+  }, [selectedDetail])
+
   const [prevOpenToken, setPrevOpenToken] = useState(recordToOpen?.token ?? -1)
   if (recordToOpen?.id && recordToOpen.token !== prevOpenToken) {
     setPrevOpenToken(recordToOpen.token)
     setSelectedStudentId(recordToOpen.id)
+    setSelectedDetail(null)
   }
 
   useEffect(() => {
@@ -226,9 +232,16 @@ function StudentManagement({
     const timer = window.setTimeout(() => {
       if (!active) return
       setIsLoadingDetail(true)
-      const fallback = studentsRef.current.find(
+      const listFallback = studentsRef.current.find(
         (s) => s.backendId === selectedStudentId || s.id === selectedStudentId,
       )
+      const detailFallback =
+        selectedDetailRef.current &&
+        (selectedDetailRef.current.backendId === selectedStudentId ||
+          selectedDetailRef.current.id === selectedStudentId)
+          ? selectedDetailRef.current
+          : undefined
+      const fallback = detailFallback ?? listFallback
       const idToFetch = fallback?.backendId ?? selectedStudentId
       void apiClient
         .getStudentDetail(idToFetch)
@@ -258,12 +271,14 @@ function StudentManagement({
   }
 
   const activeSelectedStudent =
-    selectedDetail ??
-    students.find(
-      (student) =>
-        student.backendId === selectedStudentId || student.id === selectedStudentId,
-    ) ??
-    null
+    selectedDetail &&
+    (selectedDetail.backendId === selectedStudentId ||
+      selectedDetail.id === selectedStudentId)
+      ? selectedDetail
+      : students.find(
+          (student) =>
+            student.backendId === selectedStudentId || student.id === selectedStudentId,
+        ) ?? null
 
   const inProgressCount = useMemo(
     () => students.filter((student) => student.status === 'In progress').length,
@@ -299,13 +314,19 @@ function StudentManagement({
           target.backendId,
           toMutationPayload(values, true, canAssign),
         )
+        const mappedUpdated = mapStudent(updated)
+        selectedDetailRef.current = mappedUpdated
+        setSelectedDetail(mappedUpdated)
         setSelectedStudentId(updated.id)
         setConfirmation(`${updated.reference} updated successfully.`)
       } else {
         const created = await apiClient.createStudent(
           toMutationPayload(values, false, canAssign),
         )
+        const mappedCreated = mapStudent(created)
+        selectedDetailRef.current = mappedCreated
         setPage(1)
+        setSelectedDetail(mappedCreated)
         setSelectedStudentId(created.id)
         setConfirmation(`${created.reference} registered successfully.`)
       }

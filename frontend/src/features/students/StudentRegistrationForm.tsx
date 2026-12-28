@@ -411,7 +411,10 @@ function StudentRegistrationForm({
                     aria-readonly="true"
                     name="assignedEmployee"
                     readOnly
-                    value={values.assignedEmployee || 'Unassigned'}
+                    value={
+                      values.assignedEmployee ||
+                      (!isEditing ? 'Assigned to you' : 'Unassigned')
+                    }
                   />
                 )}
               </label>

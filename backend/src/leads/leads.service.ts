@@ -361,14 +361,15 @@ export class LeadsService {
             },
             data: {
               status: TaskStatus.CANCELLED,
-              statusHistory: {
-                create: {
-                  organizationId: actor.organizationId,
-                  status: TaskStatus.CANCELLED,
-                  changedById: actor.id,
-                  note: "Cancelled because enquiry follow-up date was cleared",
-                },
-              },
+            },
+          });
+          await transaction.taskStatusHistory.create({
+            data: {
+              organizationId: actor.organizationId,
+              taskId: linkedTask.id,
+              status: TaskStatus.CANCELLED,
+              changedById: actor.id,
+              note: "Cancelled because enquiry follow-up date was cleared",
             },
           });
         }
@@ -680,7 +681,7 @@ export class LeadsService {
       }
     }
 
-    return transaction.task.create({
+    const created = await transaction.task.create({
       data: {
         organizationId: actor.organizationId,
         title: `Follow up: ${input.leadName} (${input.leadRef})`,
@@ -693,17 +694,21 @@ export class LeadsService {
         assignedEmployeeId: input.assignedEmployeeId,
         createdByUserId: actor.id,
         notes: input.note,
-        statusHistory: {
-          create: {
-            organizationId: actor.organizationId,
-            status: TaskStatus.PENDING,
-            changedById: actor.id,
-            note: "Automatically synced from enquiry follow-up date",
-          },
-        },
       },
       select: { id: true },
     });
+
+    await transaction.taskStatusHistory.create({
+      data: {
+        organizationId: actor.organizationId,
+        taskId: created.id,
+        status: TaskStatus.PENDING,
+        changedById: actor.id,
+        note: "Automatically synced from enquiry follow-up date",
+      },
+    });
+
+    return created;
   }
 
   private async assertValidAssignee(actor: AuthenticatedUser, employeeId: string) {

@@ -607,3 +607,200 @@ test("student routes require the appropriate student permissions", () => {
       error instanceof ForbiddenException && error.getStatus() === 403,
   );
 });
+
+test("student creation auto-assigns to an assigned-scoped employee so detail and list queries return the record", async () => {
+  const employeeActor: AuthenticatedUser = {
+    id: employeeId,
+    organizationId,
+    email: "employee@example.test",
+    firstName: "Sara",
+    lastName: "Ahmed",
+    phone: null,
+    roles: [{ id: "emp-role-id", key: "employee", name: "Employee" }],
+    permissions: [
+      "students.view",
+      "students.view.assigned",
+      "students.create",
+      "students.manage",
+      "students.update.assigned",
+    ],
+    sessionId: "c26840bd-c296-4b19-8061-d5c64c995008",
+  };
+  const createdData: { value?: Record<string, unknown> } = {};
+  let findOneWhere: Record<string, unknown> | undefined;
+  let listCountWhere: unknown;
+  let notificationCount = 0;
+  const year = new Date().getUTCFullYear();
+  const persisted = {
+    ...studentRecord,
+    reference: `PEL-${year}-0002`,
+    assignedEmployeeId: employeeId,
+    createdByUserId: employeeId,
+  };
+  const transaction = {
+    $queryRaw: async () => [{ id: organizationId }],
+    student: {
+      findMany: async () => [{ reference: `PEL-${year}-0001` }],
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        createdData.value = data;
+        return { id: studentId };
+      },
+      findFirstOrThrow: async () => persisted,
+    },
+    auditLog: { create: async () => ({}) },
+  };
+  const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
+    student: {
+      findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+        findOneWhere = where;
+        return where.assignedEmployeeId === persisted.assignedEmployeeId
+          ? persisted
+          : null;
+      },
+      count: async ({ where }: { where: unknown }) => {
+        listCountWhere = where;
+        return 1;
+      },
+      findMany: async () => [persisted],
+    },
+    auditLog: { findMany: async () => [] },
+    $transaction: async (callback: (tx: typeof transaction) => unknown) =>
+      callback(transaction),
+  } as unknown as PrismaService;
+  const service = new StudentsService(
+    prisma,
+    new AccessScopeService(prisma),
+    new ReferenceSequenceService(),
+    {
+      notifySafe: async () => {
+        notificationCount += 1;
+      },
+    } as never,
+  );
+
+  const created = await service.create(
+    employeeActor,
+    plainToInstance(CreateStudentDto, {
+      fullName: "Ayesha Khan",
+      email: "ayesha@example.test",
+      phone: "+92 300 0000000",
+      dateOfBirth: "2002-04-18",
+      city: "Lahore",
+      educationLevel: "Bachelor",
+      previousQualification: "BBA",
+      academicScore: "3.6 CGPA",
+      intendedDestination: "United Kingdom",
+      intendedDegree: "Master",
+      preferredSubject: "Business Analytics",
+    }),
+  );
+
+  assert.equal(createdData.value?.assignedEmployeeId, employeeId);
+  assert.equal(createdData.value?.createdByUserId, employeeId);
+  assert.equal(created.assignedEmployeeId, employeeId);
+  assert.equal(notificationCount, 0);
+
+  const detail = await service.findOne(employeeActor, created.id);
+  assert.equal(detail.id, created.id);
+  assert.equal(findOneWhere?.assignedEmployeeId, employeeId);
+
+  const listing = await service.list(
+    employeeActor,
+    plainToInstance(ListStudentsQueryDto, {}),
+  );
+  const andConditions = (listCountWhere as { AND: Record<string, unknown>[] })
+    .AND;
+  assert.deepEqual(andConditions[1], { assignedEmployeeId: employeeId });
+  assert.equal(listing.pagination.total, 1);
+  assert.equal(listing.data[0].id, created.id);
+});
+
+test("student creation preserves null assignee for admin and team-scoped creators", async () => {
+  const managerActor: AuthenticatedUser = {
+    id: employeeId,
+    organizationId,
+    email: "manager@example.test",
+    firstName: "Tariq",
+    lastName: "Malik",
+    phone: null,
+    roles: [{ id: "mgr-role-id", key: "manager", name: "Manager" }],
+    permissions: [
+      "students.view",
+      "students.view.team",
+      "students.create",
+      "students.manage",
+      "students.assign",
+    ],
+    sessionId: "c26840bd-c296-4b19-8061-d5c64c995009",
+  };
+  const captured: Array<unknown> = [];
+  const transaction = {
+    $queryRaw: async () => [{ id: organizationId }],
+    student: {
+      findMany: async () => [],
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        captured.push(data.assignedEmployeeId);
+        return { id: studentId };
+      },
+      findFirstOrThrow: async () => ({
+        ...studentRecord,
+        assignedEmployeeId: null,
+        assignedEmployee: null,
+      }),
+    },
+    auditLog: { create: async () => ({}) },
+  };
+  const prisma = {
+    customFieldDefinition: { findMany: async () => [] },
+    $transaction: async (callback: (tx: typeof transaction) => unknown) =>
+      callback(transaction),
+  } as unknown as PrismaService;
+  const service = createStudentsService(prisma);
+  const payload = plainToInstance(CreateStudentDto, {
+    fullName: "Ayesha Khan",
+    email: "ayesha@example.test",
+    phone: "+92 300 0000000",
+    dateOfBirth: "2002-04-18",
+    city: "Lahore",
+    educationLevel: "Bachelor",
+    previousQualification: "BBA",
+    academicScore: "3.6 CGPA",
+    intendedDestination: "United Kingdom",
+    intendedDegree: "Master",
+    preferredSubject: "Business Analytics",
+  });
+
+  await service.create(actor, payload);
+  await service.create(managerActor, payload);
+
+  assert.deepEqual(captured, [null, null]);
+});
+
+test("student DTOs accept UUIDv1 assignedEmployeeId values", async () => {
+  const uuidV1 = "f47ac10b-58cc-11e1-b86c-0800200c9a66";
+  const createDto = plainToInstance(CreateStudentDto, {
+    fullName: "Ayesha Khan",
+    email: "ayesha@example.test",
+    phone: "+92 300 0000000",
+    dateOfBirth: "2002-04-18",
+    city: "Lahore",
+    educationLevel: "Bachelor",
+    previousQualification: "BBA",
+    academicScore: "3.6 CGPA",
+    intendedDestination: "United Kingdom",
+    intendedDegree: "Master",
+    preferredSubject: "Business Analytics",
+    assignedEmployeeId: uuidV1,
+  });
+  const listDto = plainToInstance(ListStudentsQueryDto, {
+    assignedEmployeeId: uuidV1,
+  });
+
+  const [createErrors, listErrors] = await Promise.all([
+    validate(createDto),
+    validate(listDto),
+  ]);
+  assert.equal(createErrors.length, 0);
+  assert.equal(listErrors.length, 0);
+});

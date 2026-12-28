@@ -265,16 +265,18 @@ export class TasksService {
           applicationId: dto.applicationId ?? null,
           assignedEmployeeId: assigneeId,
           createdByUserId: actor.id,
-          statusHistory: {
-            create: {
-              organizationId: actor.organizationId,
-              status,
-              note: "Task created",
-              changedById: actor.id,
-            },
-          },
         },
         select: { id: true, title: true },
+      });
+
+      await transaction.taskStatusHistory.create({
+        data: {
+          organizationId: actor.organizationId,
+          taskId: created.id,
+          status,
+          note: "Task created",
+          changedById: actor.id,
+        },
       });
 
       await transaction.auditLog.create({

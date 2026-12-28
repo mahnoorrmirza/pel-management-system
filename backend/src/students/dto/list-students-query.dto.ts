@@ -59,7 +59,7 @@ export class ListStudentsQueryDto {
 
   @ApiPropertyOptional({ format: "uuid" })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID("all")
   assignedEmployeeId?: string;
 
   @ApiPropertyOptional({

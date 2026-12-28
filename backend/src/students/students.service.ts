@@ -295,6 +295,10 @@ export class StudentsService {
       dto.customFields,
     );
 
+    const viewScope = this.scope.resolveScope(actor, "students", "view");
+    const effectiveAssigneeId =
+      dto.assignedEmployeeId ?? (viewScope === "assigned" ? actor.id : null);
+
     try {
       const result = await this.prisma.$transaction(async (transaction) => {
         if (dto.assignedEmployeeId) {
@@ -325,7 +329,7 @@ export class StudentsService {
             intendedDestination: dto.intendedDestination,
             intendedDegree: dto.intendedDegree,
             preferredSubject: dto.preferredSubject,
-            assignedEmployeeId: dto.assignedEmployeeId ?? null,
+            assignedEmployeeId: effectiveAssigneeId,
             createdByUserId: actor.id,
             status: StudentStatus.NEW_ENQUIRY,
             notes: dto.notes || null,
@@ -370,10 +374,10 @@ export class StudentsService {
         return toStudentResponse(student);
       });
 
-      if (dto.assignedEmployeeId && dto.assignedEmployeeId !== actor.id) {
+      if (effectiveAssigneeId && effectiveAssigneeId !== actor.id) {
         await this.notifications?.notifySafe({
           organizationId: actor.organizationId,
-          userId: dto.assignedEmployeeId,
+          userId: effectiveAssigneeId,
           title: "New student assigned",
           message: `Student ${result.reference} has been assigned to you.`,
           entityType: "Student",

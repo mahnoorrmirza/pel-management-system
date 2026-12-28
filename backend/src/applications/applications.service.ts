@@ -224,28 +224,30 @@ export class ApplicationsService {
           assignedEmployeeId: assigneeId,
           createdByUserId: actor.id,
           notes: dto.notes?.trim() || null,
-          statusHistory: {
-            create: {
-              organizationId: actor.organizationId,
-              status,
-              note: "Application created",
-              changedById: actor.id,
-            },
-          },
-          ...(dto.deadlines?.length
-            ? {
-                deadlines: {
-                  create: dto.deadlines.map((d) => ({
-                    organizationId: actor.organizationId,
-                    label: d.label.trim(),
-                    dueDate: toDate(d.dueDate)!,
-                  })),
-                },
-              }
-            : {}),
         },
         select: { id: true, reference: true },
       });
+
+      await transaction.applicationStatusHistory.create({
+        data: {
+          organizationId: actor.organizationId,
+          applicationId: created.id,
+          status,
+          note: "Application created",
+          changedById: actor.id,
+        },
+      });
+
+      if (dto.deadlines?.length) {
+        await transaction.applicationDeadline.createMany({
+          data: dto.deadlines.map((d) => ({
+            organizationId: actor.organizationId,
+            applicationId: created.id,
+            label: d.label.trim(),
+            dueDate: toDate(d.dueDate)!,
+          })),
+        });
+      }
 
       await transaction.auditLog.create({
         data: {

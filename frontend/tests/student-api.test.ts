@@ -139,3 +139,73 @@ test('student listing rejects malformed pagination data', async () => {
     sortOrder: 'desc',
   }), { kind: 'invalid-response' })
 })
+
+test('student registration workflow fetches detail by backend UUID and parses assigned directory records', async () => {
+  const assignedRecord = {
+    ...record,
+    reference: 'PEL-2026-0002',
+    assignedEmployeeId: '98c3f161-47af-4f42-8a7b-8dd1f1246125',
+    assignedEmployee: {
+      id: '98c3f161-47af-4f42-8a7b-8dd1f1246125',
+      firstName: 'Sara',
+      lastName: 'Ahmed',
+      email: 'sara@example.test',
+    },
+  }
+  const detailRecord = {
+    ...assignedRecord,
+    applications: [],
+    documents: [],
+    tasks: [],
+    activity: [],
+  }
+  const requestedUrls: string[] = []
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: createMemoryStorage(),
+    fetcher: async (input, init) => {
+      const url = String(input)
+      requestedUrls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (init?.method === 'POST') return jsonResponse(assignedRecord, 201)
+      if (url.endsWith(`/students/${assignedRecord.id}`)) {
+        return jsonResponse(detailRecord)
+      }
+      return jsonResponse({
+        data: [assignedRecord],
+        pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+      })
+    },
+  })
+
+  const created = await client.createStudent({
+    fullName: assignedRecord.fullName,
+    email: assignedRecord.email,
+    phone: assignedRecord.phone,
+    dateOfBirth: '2002-04-18',
+    city: assignedRecord.city,
+    educationLevel: assignedRecord.educationLevel,
+    previousQualification: assignedRecord.previousQualification,
+    academicScore: assignedRecord.academicScore,
+    intendedDestination: assignedRecord.intendedDestination,
+    intendedDegree: assignedRecord.intendedDegree,
+    preferredSubject: assignedRecord.preferredSubject,
+  })
+  const detail = await client.getStudentDetail(created.id)
+  const list = await client.listStudents({
+    page: 1,
+    pageSize: 20,
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+  })
+
+  assert.equal(detail.id, created.id)
+  assert.equal(detail.reference, 'PEL-2026-0002')
+  assert.equal(list.pagination.total, 1)
+  assert.equal(list.data[0]?.id, created.id)
+  assert.equal(list.data[0]?.assignedEmployeeId, assignedRecord.assignedEmployeeId)
+  assert.deepEqual(requestedUrls, [
+    'POST https://api.example.test/api/v1/students',
+    `GET https://api.example.test/api/v1/students/${assignedRecord.id}`,
+    'GET https://api.example.test/api/v1/students?page=1&pageSize=20&sortBy=createdAt&sortOrder=desc',
+  ])
+})
