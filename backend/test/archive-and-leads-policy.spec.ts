@@ -14,6 +14,7 @@ import { ExportsService } from "../src/exports/exports.service";
 import { LeadsService } from "../src/leads/leads.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { ReportsService } from "../src/reports/reports.service";
+import { DocumentStorageService } from "../src/storage/document-storage.service";
 import { StudentsService } from "../src/students/students.service";
 import { TasksService } from "../src/tasks/tasks.service";
 
@@ -121,6 +122,7 @@ test("archive listing queries only archived records within organization scope", 
   const captured: Record<string, { organizationId: string; archivedAt: unknown }> = {};
   const prisma = {
     student: {
+      count: async () => 1,
       findMany: async ({ where }: { where: { organizationId: string; archivedAt: unknown } }) => {
         captured.student = where;
         return [
@@ -136,31 +138,48 @@ test("archive listing queries only archived records within organization scope", 
       },
     },
     lead: {
+      count: async () => 0,
       findMany: async ({ where }: { where: { organizationId: string; archivedAt: unknown } }) => {
         captured.lead = where;
         return [];
       },
     },
     application: {
+      count: async () => 0,
       findMany: async ({ where }: { where: { organizationId: string; archivedAt: unknown } }) => {
         captured.application = where;
         return [];
       },
     },
     task: {
+      count: async () => 0,
       findMany: async ({ where }: { where: { organizationId: string; archivedAt: unknown } }) => {
         captured.task = where;
         return [];
       },
     },
+    document: {
+      count: async () => 0,
+      findMany: async ({ where }: { where: { organizationId: string; archivedAt: unknown } }) => {
+        captured.document = where;
+        return [];
+      },
+    },
+    user: {
+      findMany: async () => [
+        { id: adminActor.id, firstName: "Admin", lastName: "User", email: adminActor.email },
+      ],
+    },
   } as unknown as PrismaService;
 
-  const service = new ArchiveService(prisma, new AccessScopeService(prisma));
+  const storage = { delete: async () => {} } as unknown as DocumentStorageService;
+  const service = new ArchiveService(prisma, new AccessScopeService(prisma), storage);
   const res = await service.listArchived(adminActor, {});
 
   assert.equal(res.data.length, 1);
   assert.equal(res.data[0].id, "stu-arch-1");
-  for (const key of ["student", "lead", "application", "task"] as const) {
+  assert.equal(res.data[0].archivedByName, "Admin User");
+  for (const key of ["student", "lead", "application", "task", "document"] as const) {
     assert.equal(captured[key].organizationId, orgId);
     assert.deepEqual(captured[key].archivedAt, { not: null });
   }

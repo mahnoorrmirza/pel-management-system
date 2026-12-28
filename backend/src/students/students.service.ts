@@ -78,6 +78,7 @@ const studentDetailSelect = {
     orderBy: [{ createdAt: "desc" }],
   },
   documents: {
+    where: { archivedAt: null },
     select: {
       id: true,
       category: true,

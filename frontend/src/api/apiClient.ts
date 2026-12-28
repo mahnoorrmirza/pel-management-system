@@ -399,12 +399,15 @@ export interface RecentRecordViewApiRecord {
 }
 
 export interface ArchivedRecordApiRecord {
-  entityType: 'student' | 'lead' | 'application' | 'task'
+  entityType: 'student' | 'lead' | 'application' | 'task' | 'document'
   id: string
+  reference: string | null
   title: string
   subtitle: string
   archivedAt: string
   archivedByUserId: string | null
+  archivedByName: string | null
+  parentArchived?: boolean
 }
 
 export interface CustomFieldApiRecord {
@@ -1458,23 +1461,49 @@ export function createApiClient({
       })
     },
 
-    // Safe Archive & Restore
-    listArchived(query: { entityType?: string; page?: number; pageSize?: number } = {}) {
+    // Centralized Trash / Safe Archive & Restore
+    listArchived(query: { entityType?: string; search?: string; page?: number; pageSize?: number } = {}) {
       return request<{
         data: ArchivedRecordApiRecord[]
         meta: { page: number; pageSize: number; total: number; totalPages: number }
-      }>(`archive${toQueryString(query)}`)
+      }>(`trash${toQueryString(query)}`)
     },
     archiveRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
-      return request<unknown>(`archive/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`, {
+      return request<unknown>(`trash/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}`, {
         method: 'POST',
       })
     },
     restoreRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
-      return request<unknown>(
-        `archive/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/restore`,
+      return request<{ parentArchived?: boolean }>(
+        `trash/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/restore`,
         { method: 'POST' },
       )
+    },
+    permanentlyDeleteRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
+      return request<{
+        deleted: true
+        entityType: ArchivedRecordApiRecord['entityType']
+        id: string
+        fileCleanupWarning?: boolean
+      }>(
+        `trash/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/permanent`,
+        { method: 'DELETE' },
+      )
+    },
+    emptyTrash(payload: {
+      entityType?: ArchivedRecordApiRecord['entityType']
+      confirm: 'EMPTY_TRASH'
+    }) {
+      return request<{
+        deletedCount: number
+        skippedCount: number
+        deletedByType: Record<ArchivedRecordApiRecord['entityType'], number>
+        skippedByType: Record<ArchivedRecordApiRecord['entityType'], number>
+        fileCleanupWarnings: number
+      }>('trash/empty', {
+        method: 'POST',
+        body: payload,
+      })
     },
 
     // Exports (XLSX, CSV, PDF)

@@ -143,6 +143,7 @@ export class SearchService {
           const items = await this.prisma.document.findMany({
             where: {
               organizationId: actor.organizationId,
+              archivedAt: null,
               student: {
                 archivedAt: null,
                 ...(studentScope as Prisma.StudentWhereInput),

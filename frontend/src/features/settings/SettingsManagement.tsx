@@ -574,7 +574,7 @@ export default function SettingsManagement() {
             role="tab"
             type="button"
           >
-            Archived records
+            Trash
           </button>
         )}
       </div>
@@ -1121,7 +1121,7 @@ export default function SettingsManagement() {
           </div>
         </section>
       ) : tab === 'archive' && canArchive ? (
-        <ArchivePanel />
+        <ArchivePanel embedded />
       ) : null}
 
       {editingField && (

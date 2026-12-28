@@ -245,9 +245,9 @@ export default function DocumentManagement({
       const result = await apiClient.deleteDocument(doc.id)
       setSelected(null)
       if (result.fileCleanupWarning) {
-        setNotice('Document record removed, but the stored file could not be deleted automatically. Please ask your administrator to check server storage logs.')
+        setNotice('Document moved to Trash, though the stored file reported a cleanup warning. Please ask your administrator to check server storage logs.')
       } else {
-        setNotice('Document removed.')
+        setNotice('Document moved to Trash. You can restore it from the Trash page.')
       }
       await load()
     } catch (err) {

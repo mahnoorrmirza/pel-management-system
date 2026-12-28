@@ -98,6 +98,7 @@ export class WorkspaceService {
       where: {
         id: entityId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         student: {
           archivedAt: null,
           ...(studentScope as Prisma.StudentWhereInput),

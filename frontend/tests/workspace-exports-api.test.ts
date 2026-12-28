@@ -43,10 +43,10 @@ test('workspace endpoints send bearer token and expected paths', async () => {
       if (String(input).includes('/saved-filters')) {
         return jsonResponse({ id: 'f-1', module: 'students', name: 'UK', filters: {}, createdAt: '', updatedAt: '' })
       }
-      if (String(input).includes('/archive/student/s-1/restore')) {
+      if (String(input).includes('/trash/student/s-1/restore')) {
         return jsonResponse({ id: 's-1', archivedAt: null })
       }
-      if (String(input).includes('/archive/student/s-1')) {
+      if (String(input).includes('/trash/student/s-1')) {
         return jsonResponse({ id: 's-1', archivedAt: '2026-12-24T00:00:00.000Z' })
       }
       return jsonResponse({ success: true })
@@ -66,10 +66,63 @@ test('workspace endpoints send bearer token and expected paths', async () => {
       'GET https://api.example.test/api/v1/notifications?page=1&pageSize=20',
       'POST https://api.example.test/api/v1/workspace/favorites/toggle',
       'POST https://api.example.test/api/v1/workspace/saved-filters',
-      'POST https://api.example.test/api/v1/archive/student/s-1',
-      'POST https://api.example.test/api/v1/archive/student/s-1/restore',
+      'POST https://api.example.test/api/v1/trash/student/s-1',
+      'POST https://api.example.test/api/v1/trash/student/s-1/restore',
     ],
   )
+})
+
+test('trash endpoints support search filtering, permanent deletion, and confirmed Empty Trash', async () => {
+  const calls: { url: string; method: string; body: unknown }[] = []
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: createMemoryStorage('tok-trash'),
+    fetcher: async (input, init) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      if (String(input).includes('/trash?')) {
+        return jsonResponse({
+          data: [],
+          meta: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+        })
+      }
+      if (String(input).includes('/permanent')) {
+        return jsonResponse({ deleted: true, entityType: 'document', id: 'doc-1' })
+      }
+      return jsonResponse({
+        deletedCount: 2,
+        skippedCount: 1,
+        deletedByType: { student: 0, lead: 0, application: 0, task: 1, document: 1 },
+        skippedByType: { student: 1, lead: 0, application: 0, task: 0, document: 0 },
+        fileCleanupWarnings: 0,
+      })
+    },
+  })
+
+  await client.listArchived({ entityType: 'document', search: 'passport', page: 1, pageSize: 20 })
+  await client.permanentlyDeleteRecord('document', 'doc-1')
+  await client.emptyTrash({ confirm: 'EMPTY_TRASH', entityType: 'document' })
+
+  assert.deepEqual(calls, [
+    {
+      url: 'https://api.example.test/api/v1/trash?entityType=document&search=passport&page=1&pageSize=20',
+      method: 'GET',
+      body: undefined,
+    },
+    {
+      url: 'https://api.example.test/api/v1/trash/document/doc-1/permanent',
+      method: 'DELETE',
+      body: undefined,
+    },
+    {
+      url: 'https://api.example.test/api/v1/trash/empty',
+      method: 'POST',
+      body: { confirm: 'EMPTY_TRASH', entityType: 'document' },
+    },
+  ])
 })
 
 test('downloadExport returns blob and filename from Content-Disposition', async () => {

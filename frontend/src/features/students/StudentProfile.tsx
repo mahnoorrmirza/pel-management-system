@@ -212,8 +212,8 @@ function StudentProfile({
       setConfirmDeleteId(null)
       setDocNotice(
         result.fileCleanupWarning
-          ? 'Document removed, though the stored file requires administrator cleanup.'
-          : 'Document removed.',
+          ? 'Document moved to Trash, though the stored file reported a cleanup warning.'
+          : 'Document moved to Trash. You can restore it from the Trash page.',
       )
       onDocumentsChanged?.()
     } catch (err) {

@@ -92,6 +92,7 @@ export class DocumentsService {
 
     const where: Prisma.DocumentWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       student: { archivedAt: null, ...studentScope },
       ...(query.studentId ? { studentId: query.studentId } : {}),
       ...(query.applicationId ? { applicationId: query.applicationId } : {}),
@@ -146,6 +147,7 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         student: { archivedAt: null, ...studentScope },
       },
       select: documentSelect,
@@ -276,7 +278,8 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
-        student: studentScope,
+        archivedAt: null,
+        student: { archivedAt: null, ...studentScope },
       },
       select: {
         id: true,
@@ -325,6 +328,7 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
+        archivedAt: null,
         student: { archivedAt: null, ...studentScope },
       },
       select: {
@@ -354,6 +358,7 @@ export class DocumentsService {
           id: dto.applicationId,
           organizationId: actor.organizationId,
           studentId: existing.studentId,
+          archivedAt: null,
         },
         select: { id: true },
       });
@@ -472,7 +477,8 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
-        student: studentScope,
+        archivedAt: null,
+        student: { archivedAt: null, ...studentScope },
       },
       select: { id: true },
     });
@@ -518,21 +524,27 @@ export class DocumentsService {
       where: {
         id: documentId,
         organizationId: actor.organizationId,
-        student: studentScope,
+        archivedAt: null,
+        student: { archivedAt: null, ...studentScope },
       },
-      select: { id: true, storageKey: true, originalName: true },
+      select: { id: true, originalName: true },
     });
     if (!existing) {
       throw new NotFoundException("Document not found");
     }
 
+    const now = new Date();
     await this.prisma.$transaction(async (transaction) => {
-      await transaction.document.delete({
+      await transaction.document.update({
         where: {
           id_organizationId: {
             id: existing.id,
             organizationId: actor.organizationId,
           },
+        },
+        data: {
+          archivedAt: now,
+          archivedByUserId: actor.id,
         },
       });
 
@@ -540,29 +552,21 @@ export class DocumentsService {
         data: {
           organizationId: actor.organizationId,
           actorUserId: actor.id,
-          action: "document.deleted",
+          action: "documents.archived",
           entityType: "Document",
           entityId: existing.id,
-          metadata: { originalName: existing.originalName } satisfies Prisma.InputJsonObject,
+          metadata: {
+            originalName: existing.originalName,
+            archivedAt: now.toISOString(),
+          } satisfies Prisma.InputJsonObject,
         },
       });
     });
 
-    let fileCleanupWarning = false;
-    try {
-      await this.storage.delete(existing.storageKey);
-    } catch (error) {
-      fileCleanupWarning = true;
-      this.logger.error(
-        `Failed to delete stored file for document ${existing.id} (${existing.storageKey}): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
     return {
       deleted: true,
+      archived: true,
       id: existing.id,
-      ...(fileCleanupWarning ? { fileCleanupWarning: true } : {}),
     };
   }
 }

@@ -424,6 +424,8 @@ model Document {
   status           DocumentStatus @default(UPLOADED)
   description      String?        @db.Text
   uploadedByUserId String?        @db.Char(36)
+  archivedAt       DateTime?      @db.DateTime(3)
+  archivedByUserId String?        @db.Char(36)
   createdAt        DateTime       @default(now()) @db.DateTime(3)
   updatedAt        DateTime       @updatedAt @db.DateTime(3)
 
@@ -439,6 +441,7 @@ model Document {
   @@index([organizationId, applicationId])
   @@index([organizationId, status])
   @@index([organizationId, category])
+  @@index([organizationId, archivedAt])
 }
 
 model DocumentStatusHistory {

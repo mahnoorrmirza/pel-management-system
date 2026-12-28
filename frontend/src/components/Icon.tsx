@@ -10,6 +10,7 @@ type IconName =
   | 'tasks'
   | 'employees'
   | 'reports'
+  | 'trash'
   | 'settings'
   | 'search'
   | 'bell'
@@ -51,6 +52,12 @@ const iconPaths: Record<IconName, ReactNode> = {
     <>
       <path d="M4 20V4M4 20h17" />
       <path d="m7 15 4-4 3 2 6-7M16 6h4v4" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M10 11v6M14 11v6" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
     </>
   ),
   settings: <path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" />,

@@ -177,6 +177,86 @@ const ACTIVITY_DESCRIPTIONS: Record<
     subject: "Team",
     tone: "blue",
   },
+  "students.archived": {
+    action: "moved a student to Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "students.restored": {
+    action: "restored a student from Trash",
+    subject: "Trash",
+    tone: "green",
+  },
+  "students.permanently_deleted": {
+    action: "permanently deleted a student",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "leads.archived": {
+    action: "moved an enquiry to Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "leads.restored": {
+    action: "restored an enquiry from Trash",
+    subject: "Trash",
+    tone: "green",
+  },
+  "leads.permanently_deleted": {
+    action: "permanently deleted an enquiry",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "applications.archived": {
+    action: "moved an application to Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "applications.restored": {
+    action: "restored an application from Trash",
+    subject: "Trash",
+    tone: "green",
+  },
+  "applications.permanently_deleted": {
+    action: "permanently deleted an application",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "tasks.archived": {
+    action: "moved a task to Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "tasks.restored": {
+    action: "restored a task from Trash",
+    subject: "Trash",
+    tone: "green",
+  },
+  "tasks.permanently_deleted": {
+    action: "permanently deleted a task",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "documents.archived": {
+    action: "moved a document to Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "documents.restored": {
+    action: "restored a document from Trash",
+    subject: "Trash",
+    tone: "green",
+  },
+  "documents.permanently_deleted": {
+    action: "permanently deleted a document",
+    subject: "Trash",
+    tone: "blue",
+  },
+  "trash.emptied": {
+    action: "emptied Trash",
+    subject: "Trash",
+    tone: "blue",
+  },
 };
 
 const CLOSED_APP_STATUSES = ["Rejected", "Withdrawn"];

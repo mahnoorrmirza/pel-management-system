@@ -15,6 +15,7 @@ import { NotificationsService } from "../src/notifications/notifications.service
 import { PrismaService } from "../src/prisma/prisma.service";
 import { ReportsService } from "../src/reports/reports.service";
 import { SettingsService } from "../src/settings/settings.service";
+import { DocumentStorageService } from "../src/storage/document-storage.service";
 import { WorkspaceService } from "../src/workspace/workspace.service";
 
 const orgId = "5a941e88-9a02-430a-b257-84af84b5257f";
@@ -163,7 +164,8 @@ test("archive and restore update archivedAt, write audit log, and validate entit
   } as unknown as PrismaService;
 
   const scope = new AccessScopeService(prisma);
-  const service = new ArchiveService(prisma, scope);
+  const storage = { delete: async () => {} } as unknown as DocumentStorageService;
+  const service = new ArchiveService(prisma, scope, storage);
 
   await assert.rejects(
     () => service.archiveRecord(adminUser, "invalid-type", "stu-1"),

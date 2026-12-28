@@ -87,6 +87,7 @@ export class ReportsService {
     };
     const docWhere: Prisma.DocumentWhereInput = {
       organizationId: actor.organizationId,
+      archivedAt: null,
       student: {
         archivedAt: null,
         ...(teamIds ? { assignedEmployeeId: { in: teamIds } } : {}),

@@ -71,7 +71,10 @@ const applicationSelect = {
     orderBy: [{ createdAt: "desc" }],
   },
   _count: {
-    select: { documents: true, tasks: true },
+    select: {
+      documents: { where: { archivedAt: null } },
+      tasks: { where: { archivedAt: null } },
+    },
   },
 } satisfies Prisma.ApplicationSelect;
 

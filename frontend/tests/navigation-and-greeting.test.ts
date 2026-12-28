@@ -37,7 +37,7 @@ test('administrator navigation follows exact order without standalone Documents'
   const { navigation, allowedPages, canManageSettings, isEmployeeOnly } = getAllowedNavigation(admin)
   assert.deepEqual(
     navigation.map((item) => item.label),
-    ['Dashboard', 'Enquiries', 'Students', 'Applications', 'My Tasks', 'Team', 'Reports', 'Settings'],
+    ['Dashboard', 'Enquiries', 'Students', 'Applications', 'My Tasks', 'Team', 'Reports', 'Trash', 'Settings'],
   )
   assert.equal(allowedPages.has('Documents'), false)
   assert.equal(canManageSettings, true)
@@ -57,7 +57,7 @@ test('manager navigation follows exact order and excludes org-admin settings man
   const { navigation, allowedPages, canManageSettings, isEmployeeOnly } = getAllowedNavigation(manager)
   assert.deepEqual(
     navigation.map((item) => item.label),
-    ['Dashboard', 'Enquiries', 'Students', 'Applications', 'My Tasks', 'Team', 'Reports', 'Settings'],
+    ['Dashboard', 'Enquiries', 'Students', 'Applications', 'My Tasks', 'Team', 'Reports', 'Trash', 'Settings'],
   )
   assert.equal(allowedPages.has('Documents'), false)
   assert.equal(canManageSettings, false)
@@ -78,7 +78,7 @@ test('employee navigation strictly hides Enquiries, Team, Reports, and Documents
   const { navigation, allowedPages, isEmployeeOnly } = getAllowedNavigation(employee)
   assert.deepEqual(
     navigation.map((item) => item.label),
-    ['Dashboard', 'Students', 'Applications', 'My Tasks', 'Settings'],
+    ['Dashboard', 'Students', 'Applications', 'My Tasks', 'Trash', 'Settings'],
   )
   assert.equal(allowedPages.has('Enquiries'), false)
   assert.equal(allowedPages.has('Team'), false)
@@ -87,7 +87,7 @@ test('employee navigation strictly hides Enquiries, Team, Reports, and Documents
   assert.equal(isEmployeeOnly, true)
 })
 
-test('home page options exclude Settings and map legacy aliases safely', () => {
+test('home page options exclude Trash and Settings and map legacy aliases safely', () => {
   const employee = makeUser('employee', ['students.view', 'applications.view', 'tasks.view'])
   assert.deepEqual(getHomePageOptions(employee), [
     'Dashboard',
@@ -98,6 +98,8 @@ test('home page options exclude Settings and map legacy aliases safely', () => {
   assert.equal(normalizePageName('Leads & Enquiries'), 'Enquiries')
   assert.equal(normalizePageName('Tasks & Follow-ups'), 'My Tasks')
   assert.equal(normalizePageName('Employees'), 'Team')
+  assert.equal(normalizePageName('Archived records'), 'Trash')
+  assert.equal(normalizePageName('Recycle Bin'), 'Trash')
   assert.equal(normalizePageName('Documents'), 'Dashboard')
 })
 

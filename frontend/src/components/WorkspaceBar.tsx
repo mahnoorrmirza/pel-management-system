@@ -118,20 +118,20 @@ export function ArchiveActionButton({
         }}
         type="button"
       >
-        Archive
+        Move to Trash
       </button>
       {confirmOpen && (
         <div
           aria-modal="true"
           className="pel-modal-backdrop"
           role="dialog"
-          aria-label={`Archive ${label}`}
+          aria-label={`Move ${label} to Trash`}
         >
           <div className="pel-modal-panel" style={{ maxWidth: 440 }}>
             <div className="pel-modal-header">
               <div>
-                <p className="pel-panel-eyebrow">SAFE ARCHIVE</p>
-                <h2>Archive this record?</h2>
+                <p className="pel-panel-eyebrow">MOVE TO TRASH</p>
+                <h2>Move this record to Trash?</h2>
               </div>
               <button
                 className="pel-icon-button"
@@ -142,8 +142,8 @@ export function ArchiveActionButton({
               </button>
             </div>
             <p>
-              <strong>{label}</strong> will be moved to Archive. You can restore it
-              at any time under <strong>Settings → Archived records</strong>.
+              <strong>{label}</strong> will be moved to <strong>Trash</strong>. Linked records
+              are preserved, and you can restore it at any time from the Trash page.
             </p>
             {error && (
               <div className="pel-inline-alert is-error" role="alert">
@@ -160,12 +160,12 @@ export function ArchiveActionButton({
                 Cancel
               </button>
               <button
-                className="pel-primary-action"
+                className="pel-danger-action"
                 disabled={busy}
                 onClick={() => void confirmArchive()}
                 type="button"
               >
-                {busy ? 'Archiving…' : 'Confirm archive'}
+                {busy ? 'Moving…' : 'Move to Trash'}
               </button>
             </div>
           </div>

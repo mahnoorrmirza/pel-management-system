@@ -134,7 +134,7 @@ export class DocumentsController {
 
   @Delete(":documentId")
   @RequirePermissions("documents.delete")
-  @ApiOperation({ summary: "Delete a document and its stored file" })
+  @ApiOperation({ summary: "Move a document to Trash (recoverable; stored file preserved)" })
   remove(
     @CurrentUser() user: AuthenticatedUser,
     @Param("documentId", new ParseUUIDPipe()) documentId: string,
