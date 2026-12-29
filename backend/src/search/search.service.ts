@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { isMissingDocumentArchiveColumnError } from "../common/prisma-schema-compat";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface GlobalSearchResultItem {
@@ -140,28 +141,42 @@ export class SearchService {
         (async () => {
           const studentScope = await this.safeScope(actor, "students");
           if (!studentScope) return;
-          const items = await this.prisma.document.findMany({
-            where: {
-              organizationId: actor.organizationId,
+          const baseDocWhere: Prisma.DocumentWhereInput = {
+            organizationId: actor.organizationId,
+            student: {
               archivedAt: null,
-              student: {
-                archivedAt: null,
-                ...(studentScope as Prisma.StudentWhereInput),
-              },
-              OR: [
-                { originalName: { contains: q } },
-                { category: { contains: q } },
-              ],
+              ...(studentScope as Prisma.StudentWhereInput),
             },
-            take: 6,
-            select: {
-              id: true,
-              originalName: true,
-              category: true,
-              status: true,
-              student: { select: { fullName: true } },
-            },
-          });
+            OR: [
+              { originalName: { contains: q } },
+              { category: { contains: q } },
+            ],
+          };
+          const docSelect = {
+            id: true,
+            originalName: true,
+            category: true,
+            status: true,
+            student: { select: { fullName: true } },
+          } satisfies Prisma.DocumentSelect;
+
+          let items;
+          try {
+            items = await this.prisma.document.findMany({
+              where: { ...baseDocWhere, archivedAt: null },
+              take: 6,
+              select: docSelect,
+            });
+          } catch (error) {
+            if (!isMissingDocumentArchiveColumnError(error)) {
+              throw error;
+            }
+            items = await this.prisma.document.findMany({
+              where: baseDocWhere,
+              take: 6,
+              select: docSelect,
+            });
+          }
           for (const item of items) {
             results.push({
               id: item.id,

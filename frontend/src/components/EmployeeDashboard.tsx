@@ -568,8 +568,9 @@ export default function EmployeeDashboard({
 
         <ActivityFeed
           activities={summary?.recentActivity.activities ?? []}
+          allowedPages={allowedPages}
+          onOpenRecord={onOpenRecord}
           status={summary?.recentActivity.status ?? 'available'}
-          onViewTasks={canViewTasks ? () => onNavigate(PAGE_LABELS.tasks) : undefined}
         />
       </section>
 

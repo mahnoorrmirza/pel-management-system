@@ -96,7 +96,7 @@ const NOTIFICATION_LABELS: {
 
 const MAX_IMAGE_BYTES = 500 * 1024
 
-type SettingsTab = 'account' | 'preferences' | 'organization' | 'lists' | 'fields' | 'archive'
+type SettingsTab = 'account' | 'preferences' | 'organization' | 'lists' | 'fields' | 'trash'
 
 export default function SettingsManagement() {
   const { state } = useAuth()
@@ -116,12 +116,13 @@ export default function SettingsManagement() {
   const canOrg = !isEmployeeOnly && (isAdmin || perms.includes('settings.org.manage'))
   const canOptions = !isEmployeeOnly && (isAdmin || perms.includes('settings.options.manage'))
   const canFields = !isEmployeeOnly && (isAdmin || perms.includes('settings.fields.manage'))
-  const canArchive =
-    !isEmployeeOnly &&
-    (isAdmin ||
-      perms.some(
-        (key) => key.endsWith('.update.all') || key.endsWith('.update.team'),
-      ))
+  const canTrash =
+    isAdmin ||
+    perms.includes('students.view') ||
+    (!isEmployeeOnly && perms.includes('leads.view')) ||
+    perms.includes('applications.view') ||
+    perms.includes('tasks.view') ||
+    perms.includes('documents.view')
 
   const homePageOptions = useMemo(
     () => (user ? getHomePageOptions(user) : ['Dashboard']),
@@ -150,6 +151,9 @@ export default function SettingsManagement() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordNotice, setPasswordNotice] = useState('')
+  const [pendingDeleteField, setPendingDeleteField] = useState<CustomFieldApiRecord | null>(null)
 
   // Preferences form
   const [defaultHomePage, setDefaultHomePage] = useState(preferences.defaultHomePage)
@@ -252,14 +256,16 @@ export default function SettingsManagement() {
 
   async function handleChangePassword(event: FormEvent) {
     event.preventDefault()
+    setPasswordError('')
+    setPasswordNotice('')
     setError('')
     setNotice('')
     if (newPassword.length < 12) {
-      setError('New password must be at least 12 characters long.')
+      setPasswordError('New password must be at least 12 characters long.')
       return
     }
     if (newPassword !== confirmPassword) {
-      setError('New password and confirmation do not match.')
+      setPasswordError('New password and confirmation do not match.')
       return
     }
     setSavingPassword(true)
@@ -268,9 +274,9 @@ export default function SettingsManagement() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      setNotice('Your password has been updated.')
+      setPasswordNotice('Your password has been updated.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not change your password.')
+      setPasswordError(err instanceof Error ? err.message : 'Could not change your password.')
     } finally {
       setSavingPassword(false)
     }
@@ -471,12 +477,16 @@ export default function SettingsManagement() {
   async function deleteField(field: CustomFieldApiRecord) {
     setError('')
     setNotice('')
+    setSaving(true)
     try {
       await apiClient.deleteCustomField(field.id)
+      setPendingDeleteField(null)
       await refreshSettings()
-      setNotice('Custom field removed.')
+      setNotice(`Custom field "${field.label}" removed.`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not remove custom field.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -566,11 +576,11 @@ export default function SettingsManagement() {
             Custom student fields
           </button>
         )}
-        {canArchive && (
+        {canTrash && (
           <button
-            aria-selected={tab === 'archive'}
-            className={`pel-tab-btn${tab === 'archive' ? ' is-active' : ''}`}
-            onClick={() => setTab('archive')}
+            aria-selected={tab === 'trash'}
+            className={`pel-tab-btn${tab === 'trash' ? ' is-active' : ''}`}
+            onClick={() => setTab('trash')}
             role="tab"
             type="button"
           >
@@ -656,6 +666,16 @@ export default function SettingsManagement() {
             <p className="pel-muted-note" style={{ marginTop: 0, marginBottom: 18 }}>
               Choose a strong password of at least 12 characters.
             </p>
+            {passwordError && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 16, maxWidth: 640 }}>
+                {passwordError}
+              </div>
+            )}
+            {passwordNotice && (
+              <div className="pel-inline-alert is-success" role="status" style={{ marginBottom: 16, maxWidth: 640 }}>
+                {passwordNotice}
+              </div>
+            )}
             <form onSubmit={(e) => void handleChangePassword(e)} className="pel-form-grid" style={{ maxWidth: 640 }}>
               <label className="pel-field pel-field-full">
                 <span>Current password *</span>
@@ -994,7 +1014,15 @@ export default function SettingsManagement() {
                 required
                 pattern="^[a-z][a-z0-9_]*$"
                 value={newField.key}
-                onChange={(e) => setNewField({ ...newField, key: e.target.value })}
+                onChange={(e) =>
+                  setNewField({
+                    ...newField,
+                    key: e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9_]+/g, '_')
+                      .replace(/^[^a-z]+/, ''),
+                  })
+                }
                 placeholder="passport_expiry"
               />
             </label>
@@ -1107,7 +1135,8 @@ export default function SettingsManagement() {
                           </button>
                           <button
                             className="pel-link-btn"
-                            onClick={() => void deleteField(field)}
+                            onClick={() => setPendingDeleteField(field)}
+                            style={{ color: 'var(--bad)' }}
                             type="button"
                           >
                             Delete
@@ -1120,7 +1149,7 @@ export default function SettingsManagement() {
             </table>
           </div>
         </section>
-      ) : tab === 'archive' && canArchive ? (
+      ) : tab === 'trash' && canTrash ? (
         <ArchivePanel embedded />
       ) : null}
 
@@ -1204,6 +1233,49 @@ export default function SettingsManagement() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {pendingDeleteField && (
+        <div
+          className="pel-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Delete ${pendingDeleteField.label}`}
+        >
+          <div className="pel-modal-panel">
+            <div className="pel-modal-header">
+              <h2>Remove custom field</h2>
+              <button
+                className="pel-icon-button"
+                onClick={() => setPendingDeleteField(null)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+            <p className="pel-muted-note">
+              Remove <strong>{pendingDeleteField.label}</strong> (<code>{pendingDeleteField.key}</code>)?
+              Existing saved student values remain in the database, but this field will no longer appear on forms.
+            </p>
+            <div className="pel-modal-actions">
+              <button
+                className="pel-secondary-action"
+                onClick={() => setPendingDeleteField(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="pel-danger-action"
+                disabled={saving}
+                onClick={() => void deleteField(pendingDeleteField)}
+                type="button"
+              >
+                {saving ? 'Removing…' : 'Remove field'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

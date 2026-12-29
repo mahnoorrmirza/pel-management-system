@@ -7,6 +7,7 @@ import {
   getStatusToneClass as statusTone,
 } from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
+import type { SearchPage } from '../global-search/types'
 import { formatFileSize, getInitials } from './studentPresentation'
 import type { Student } from './types'
 
@@ -18,6 +19,7 @@ type StudentProfileProps = {
   onEdit?: () => void
   onArchived?: () => void
   onDocumentsChanged?: () => void
+  onOpenRecord?: (page: SearchPage, id: string) => void
 }
 
 type ProfileTab =
@@ -26,7 +28,6 @@ type ProfileTab =
   | 'prefs'
   | 'docs'
   | 'apps'
-  | 'tasks'
   | 'activity'
   | 'mgmt'
 
@@ -60,6 +61,7 @@ function StudentProfile({
   onEdit,
   onArchived,
   onDocumentsChanged,
+  onOpenRecord,
 }: StudentProfileProps) {
   const { state } = useAuth()
   const {
@@ -213,7 +215,7 @@ function StudentProfile({
       setDocNotice(
         result.fileCleanupWarning
           ? 'Document moved to Trash, though the stored file reported a cleanup warning.'
-          : 'Document moved to Trash. You can restore it from the Trash page.',
+          : 'Document moved to Trash. You can restore it from Settings → Trash.',
       )
       onDocumentsChanged?.()
     } catch (err) {
@@ -231,7 +233,6 @@ function StudentProfile({
       ? [{ id: 'docs' as const, label: `Documents (${student.documents.length})` }]
       : []),
     { id: 'apps', label: `Applications (${student.applications.length})` },
-    { id: 'tasks', label: `Tasks (${student.tasks.length})` },
     { id: 'activity', label: 'Activity' },
     { id: 'mgmt', label: 'Management' },
   ]
@@ -292,6 +293,16 @@ function StudentProfile({
             {student.documents.length === 1 ? '' : 's'}
           </span>
         )}
+        {student.originatingLeadId && onOpenRecord && (
+          <button
+            className="pel-link-btn"
+            onClick={() => onOpenRecord('Enquiries', student.originatingLeadId!)}
+            style={{ padding: 0 }}
+            type="button"
+          >
+            View originating enquiry →
+          </button>
+        )}
       </div>
 
       {docError && (
@@ -307,7 +318,7 @@ function StudentProfile({
 
       {isLoadingDetail && (
         <div className="student-request-state" role="status">
-          Loading related applications, documents, tasks, and activity…
+          Loading related applications, documents, and activity…
         </div>
       )}
 
@@ -551,8 +562,21 @@ function StudentProfile({
                 </thead>
                 <tbody>
                   {student.applications.map((app) => (
-                    <tr key={app.reference}>
-                      <td><code>{app.reference}</code></td>
+                    <tr key={app.id ?? app.reference}>
+                      <td>
+                        {app.id && onOpenRecord ? (
+                          <button
+                            className="pel-link-btn"
+                            onClick={() => onOpenRecord('Applications', app.id!)}
+                            style={{ padding: 0 }}
+                            type="button"
+                          >
+                            <code>{app.reference}</code>
+                          </button>
+                        ) : (
+                          <code>{app.reference}</code>
+                        )}
+                      </td>
                       <td>
                         <strong>{app.institution}</strong>
                         <small>{app.program}{app.country ? ` · ${app.country}` : ''}</small>
@@ -580,54 +604,6 @@ function StudentProfile({
         </section>
       )}
 
-      {activeTab === 'tasks' && (
-        <section className="student-profile-card">
-          <div className="student-card-heading">
-            <h2>Tasks &amp; follow-ups</h2>
-            <span>{student.tasks.length} TASKS</span>
-          </div>
-          {student.tasks.length === 0 ? (
-            <div className="student-profile-empty">
-              No tasks are linked to this student yet.
-            </div>
-          ) : (
-            <div className="pel-table-wrap">
-              <table className="pel-data-table">
-                <thead>
-                  <tr>
-                    <th>Task</th>
-                    <th>Priority</th>
-                    <th>Due</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {student.tasks.map((task) => (
-                    <tr key={task.id}>
-                      <td>
-                        <strong>{task.title}</strong>
-                        <small>{task.category}</small>
-                      </td>
-                      <td>
-                        <span className={`pel-tone-badge ${statusTone(task.priority)}`}>
-                          {task.priority}
-                        </span>
-                      </td>
-                      <td>{formatDate(task.dueAt)}</td>
-                      <td>
-                        <span className={`pel-tone-badge ${statusTone(task.status)}`}>
-                          {task.status.replaceAll('_', ' ')}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-
       {activeTab === 'activity' && (
         <section className="student-profile-card">
           <div className="student-card-heading">
@@ -636,15 +612,47 @@ function StudentProfile({
           </div>
           {student.activity.length ? (
             <ol className="student-activity-timeline">
-              {student.activity.map((activity) => (
-                <li key={activity.id}>
-                  <span className="student-timeline-dot" />
-                  <div>
-                    <p><strong>{activity.actor}</strong> {activity.description}</p>
-                    <time>{formatDateTime(activity.occurredAt)}</time>
-                  </div>
-                </li>
-              ))}
+              {student.activity.map((activity) => {
+                const targetPage: SearchPage | null =
+                  activity.entityType === 'Application'
+                    ? 'Applications'
+                    : activity.entityType === 'Task'
+                      ? 'My Tasks'
+                      : activity.entityType === 'Lead'
+                        ? 'Enquiries'
+                        : null
+                const label =
+                  activity.entityType === 'Lead'
+                    ? 'Enquiry'
+                    : activity.entityType === 'FollowUp'
+                      ? 'Follow-up'
+                      : activity.entityType || 'Student'
+                return (
+                  <li key={activity.id}>
+                    <span className="student-timeline-dot" />
+                    <div>
+                      <p>
+                        <strong>{activity.actor}</strong> {activity.description}{' '}
+                        {targetPage && activity.entityId && onOpenRecord ? (
+                          <button
+                            className="pel-link-btn"
+                            onClick={() => onOpenRecord(targetPage, activity.entityId!)}
+                            style={{ padding: 0, fontSize: 12 }}
+                            type="button"
+                          >
+                            Open {label} →
+                          </button>
+                        ) : activity.entityType && activity.entityType !== 'Student' ? (
+                          <span className="pel-muted-note" style={{ fontSize: 12 }}>
+                            ({label})
+                          </span>
+                        ) : null}
+                      </p>
+                      <time>{formatDateTime(activity.occurredAt)}</time>
+                    </div>
+                  </li>
+                )
+              })}
             </ol>
           ) : (
             <p className="student-profile-note student-profile-note-empty">

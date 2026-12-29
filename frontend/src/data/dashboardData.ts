@@ -35,6 +35,8 @@ export type DashboardActivity = {
   person: string
   action: string
   subject: string
+  entityType?: string | null
+  entityId?: string | null
   occurredAt: string
   tone: 'blue' | 'green'
 }

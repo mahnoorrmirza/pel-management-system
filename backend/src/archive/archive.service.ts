@@ -5,10 +5,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import {
+  DOCUMENT_ARCHIVE_MIGRATION_NOTICE,
+  isMissingDocumentArchiveColumnError,
+} from "../common/prisma-schema-compat";
 import { PrismaService } from "../prisma/prisma.service";
 import { DocumentStorageService } from "../storage/document-storage.service";
 
@@ -200,6 +205,7 @@ export class ArchiveService {
     const results: ArchivedRecordItem[] = [];
     let accessibleCount = 0;
     let totalCount = 0;
+    let documentMigrationPending = false;
 
     for (const type of requestedTypes) {
       if (type === "student") {
@@ -475,37 +481,44 @@ export class ArchiveService {
           ],
         };
 
-        const [count, rows] = await Promise.all([
-          this.prisma.document.count({ where }),
-          this.prisma.document.findMany({
-            where,
-            select: {
-              id: true,
-              originalName: true,
-              category: true,
-              archivedAt: true,
-              archivedByUserId: true,
-              student: { select: { fullName: true, reference: true, archivedAt: true } },
-            },
-            orderBy: { archivedAt: "desc" },
-            take: fetchLimit,
-          }),
-        ]);
-        totalCount += count;
+        try {
+          const [count, rows] = await Promise.all([
+            this.prisma.document.count({ where }),
+            this.prisma.document.findMany({
+              where,
+              select: {
+                id: true,
+                originalName: true,
+                category: true,
+                archivedAt: true,
+                archivedByUserId: true,
+                student: { select: { fullName: true, reference: true, archivedAt: true } },
+              },
+              orderBy: { archivedAt: "desc" },
+              take: fetchLimit,
+            }),
+          ]);
+          totalCount += count;
 
-        for (const row of rows) {
-          if (!row.archivedAt) continue;
-          results.push({
-            entityType: "document",
-            id: row.id,
-            reference: row.category,
-            title: row.originalName,
-            subtitle: `${row.category} · ${row.student.fullName} (${row.student.reference})`,
-            archivedAt: row.archivedAt,
-            archivedByUserId: row.archivedByUserId,
-            archivedByName: null,
-            parentArchived: Boolean(row.student.archivedAt),
-          });
+          for (const row of rows) {
+            if (!row.archivedAt) continue;
+            results.push({
+              entityType: "document",
+              id: row.id,
+              reference: row.category,
+              title: row.originalName,
+              subtitle: `${row.category} · ${row.student.fullName} (${row.student.reference})`,
+              archivedAt: row.archivedAt,
+              archivedByUserId: row.archivedByUserId,
+              archivedByName: null,
+              parentArchived: Boolean(row.student.archivedAt),
+            });
+          }
+        } catch (error) {
+          if (!isMissingDocumentArchiveColumnError(error)) {
+            throw error;
+          }
+          documentMigrationPending = true;
         }
       }
     }
@@ -537,6 +550,12 @@ export class ArchiveService {
         total: totalCount,
         totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
       },
+      ...(documentMigrationPending
+        ? {
+            documentMigrationPending: true,
+            notice: DOCUMENT_ARCHIVE_MIGRATION_NOTICE,
+          }
+        : {}),
     };
   }
 
@@ -549,31 +568,38 @@ export class ArchiveService {
         : await this.scope.buildRecordWhere(actor, entityType === "student" ? "students" : entityType === "lead" ? "leads" : entityType === "application" ? "applications" : "tasks", "update");
     const now = new Date();
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await this.updateArchiveState(
-        tx,
-        entityType,
-        actor.organizationId,
-        id,
-        scopeWhere,
-        now,
-        actor.id,
-        "archive",
-      );
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await this.updateArchiveState(
+          tx,
+          entityType,
+          actor.organizationId,
+          id,
+          scopeWhere,
+          now,
+          actor.id,
+          "archive",
+        );
 
-      await tx.auditLog.create({
-        data: {
-          organizationId: actor.organizationId,
-          actorUserId: actor.id,
-          action: `${moduleName}.archived`,
-          entityType: ENTITY_LABEL[entityType],
-          entityId: id,
-          metadata: { archivedAt: now.toISOString() } satisfies Prisma.InputJsonObject,
-        },
+        await tx.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: `${moduleName}.archived`,
+            entityType: ENTITY_LABEL[entityType],
+            entityId: id,
+            metadata: { archivedAt: now.toISOString() } satisfies Prisma.InputJsonObject,
+          },
+        });
+
+        return updated;
       });
-
-      return updated;
-    });
+    } catch (error) {
+      if (entityType === "document" && isMissingDocumentArchiveColumnError(error)) {
+        throw new ServiceUnavailableException(DOCUMENT_ARCHIVE_MIGRATION_NOTICE);
+      }
+      throw error;
+    }
   }
 
   async restoreRecord(actor: AuthenticatedUser, rawEntityType: string, id: string) {
@@ -584,31 +610,38 @@ export class ArchiveService {
         ? await this.resolveDocumentScope(actor, "restore")
         : await this.scope.buildRecordWhere(actor, entityType === "student" ? "students" : entityType === "lead" ? "leads" : entityType === "application" ? "applications" : "tasks", "update");
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await this.updateArchiveState(
-        tx,
-        entityType,
-        actor.organizationId,
-        id,
-        scopeWhere,
-        null,
-        null,
-        "restore",
-      );
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await this.updateArchiveState(
+          tx,
+          entityType,
+          actor.organizationId,
+          id,
+          scopeWhere,
+          null,
+          null,
+          "restore",
+        );
 
-      await tx.auditLog.create({
-        data: {
-          organizationId: actor.organizationId,
-          actorUserId: actor.id,
-          action: `${moduleName}.restored`,
-          entityType: ENTITY_LABEL[entityType],
-          entityId: id,
-          metadata: { restored: true } satisfies Prisma.InputJsonObject,
-        },
+        await tx.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: `${moduleName}.restored`,
+            entityType: ENTITY_LABEL[entityType],
+            entityId: id,
+            metadata: { restored: true } satisfies Prisma.InputJsonObject,
+          },
+        });
+
+        return updated;
       });
-
-      return updated;
-    });
+    } catch (error) {
+      if (entityType === "document" && isMissingDocumentArchiveColumnError(error)) {
+        throw new ServiceUnavailableException(DOCUMENT_ARCHIVE_MIGRATION_NOTICE);
+      }
+      throw error;
+    }
   }
 
   async permanentlyDeleteRecord(
@@ -623,13 +656,21 @@ export class ArchiveService {
     }
 
     const entityType = this.normalizeEntityType(rawEntityType);
-    const outcome = await this.deleteTrashedEntity(
-      actor.organizationId,
-      actor.id,
-      entityType,
-      id,
-      false,
-    );
+    let outcome;
+    try {
+      outcome = await this.deleteTrashedEntity(
+        actor.organizationId,
+        actor.id,
+        entityType,
+        id,
+        false,
+      );
+    } catch (error) {
+      if (entityType === "document" && isMissingDocumentArchiveColumnError(error)) {
+        throw new ServiceUnavailableException(DOCUMENT_ARCHIVE_MIGRATION_NOTICE);
+      }
+      throw error;
+    }
 
     if (outcome.status === "not_found") {
       throw new NotFoundException(
@@ -765,7 +806,14 @@ export class ArchiveService {
     if (entityType === "task") {
       return (await this.prisma.task.findMany({ where, select: { id: true } })).map((r) => r.id);
     }
-    return (await this.prisma.document.findMany({ where, select: { id: true } })).map((r) => r.id);
+    try {
+      return (await this.prisma.document.findMany({ where, select: { id: true } })).map((r) => r.id);
+    } catch (error) {
+      if (isMissingDocumentArchiveColumnError(error)) {
+        return [];
+      }
+      throw error;
+    }
   }
 
   private async deleteTrashedEntity(

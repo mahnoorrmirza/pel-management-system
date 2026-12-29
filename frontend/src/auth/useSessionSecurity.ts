@@ -38,6 +38,27 @@ function readTimestamp(key: string): number | null {
 
 export type SessionExpiryReason = 'inactivity' | 'absolute'
 
+export function getSessionRemainingSeconds(now = Date.now()): {
+  inactivitySeconds: number
+  absoluteSeconds: number
+} | null {
+  const startedAt = readTimestamp(SESSION_STARTED_KEY)
+  const lastActivity = readTimestamp(LAST_ACTIVITY_KEY)
+  if (startedAt === null && lastActivity === null) return null
+  const effectiveStart = startedAt ?? now
+  const effectiveActivity = lastActivity ?? effectiveStart
+  return {
+    inactivitySeconds: Math.max(
+      0,
+      Math.ceil((effectiveActivity + INACTIVITY_TIMEOUT_MS - now) / 1000),
+    ),
+    absoluteSeconds: Math.max(
+      0,
+      Math.ceil((effectiveStart + ABSOLUTE_SESSION_LIMIT_MS - now) / 1000),
+    ),
+  }
+}
+
 export function useSessionSecurity(
   isAuthenticated: boolean,
   onExpire: (reason: SessionExpiryReason) => void,

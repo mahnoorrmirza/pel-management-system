@@ -6,6 +6,7 @@ import {
 import { Prisma } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { isMissingDocumentArchiveColumnError } from "../common/prisma-schema-compat";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateSavedFilterDto,
@@ -94,18 +95,29 @@ export class WorkspaceService {
 
     // Document access follows student view scope
     const studentScope = await this.scope.buildRecordWhere(actor, "students", "view");
-    const doc = await this.prisma.document.findFirst({
-      where: {
-        id: entityId,
-        organizationId: actor.organizationId,
+    const baseDocWhere: Prisma.DocumentWhereInput = {
+      id: entityId,
+      organizationId: actor.organizationId,
+      student: {
         archivedAt: null,
-        student: {
-          archivedAt: null,
-          ...(studentScope as Prisma.StudentWhereInput),
-        },
+        ...(studentScope as Prisma.StudentWhereInput),
       },
-      select: { originalName: true },
-    });
+    };
+    let doc;
+    try {
+      doc = await this.prisma.document.findFirst({
+        where: { ...baseDocWhere, archivedAt: null },
+        select: { originalName: true },
+      });
+    } catch (error) {
+      if (!isMissingDocumentArchiveColumnError(error)) {
+        throw error;
+      }
+      doc = await this.prisma.document.findFirst({
+        where: baseDocWhere,
+        select: { originalName: true },
+      });
+    }
     if (!doc) throw new NotFoundException("Document not found");
     return doc.originalName.slice(0, 200);
   }
@@ -316,5 +328,15 @@ export class WorkspaceService {
     }
 
     return upserted;
+  }
+
+  async clearRecentViews(actor: AuthenticatedUser) {
+    const deleted = await this.prisma.recentRecordView.deleteMany({
+      where: {
+        organizationId: actor.organizationId,
+        userId: actor.id,
+      },
+    });
+    return { cleared: true, count: deleted.count };
   }
 }

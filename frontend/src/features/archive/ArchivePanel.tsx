@@ -33,6 +33,7 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [migrationNotice, setMigrationNotice] = useState('')
 
   const [pendingDelete, setPendingDelete] = useState<ArchivedRecordApiRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -91,6 +92,7 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
       })
       setRows(res.data)
       setMeta(res.meta)
+      setMigrationNotice(res.documentMigrationPending && res.notice ? res.notice : '')
     } catch (err) {
       setError(
         err instanceof Error
@@ -274,6 +276,11 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
         {error && (
           <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
             {error}
+          </div>
+        )}
+        {migrationNotice && (
+          <div className="pel-inline-alert" role="status" style={{ marginBottom: 12 }}>
+            {migrationNotice}
           </div>
         )}
         {notice && (

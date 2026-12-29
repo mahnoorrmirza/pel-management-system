@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/com
 import { Prisma, TaskStatus } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { isMissingDocumentArchiveColumnError } from "../common/prisma-schema-compat";
 import { PrismaService } from "../prisma/prisma.service";
 
 function parseStrictIsoDate(raw: string, bound: "start" | "end", label: string): Date {
@@ -173,11 +174,7 @@ export class ReportsService {
         where: appWhere,
         _count: { _all: true },
       }),
-      this.prisma.document.groupBy({
-        by: ["status"],
-        where: docWhere,
-        _count: { _all: true },
-      }),
+      this.groupDocumentsByStatusSafe(docWhere),
       this.prisma.task.groupBy({
         by: ["status"],
         where: taskWhere,
@@ -284,5 +281,26 @@ export class ReportsService {
         openTasks: taskMap.get(emp.id) ?? 0,
       })),
     };
+  }
+
+  private async groupDocumentsByStatusSafe(docWhere: Prisma.DocumentWhereInput) {
+    try {
+      return await this.prisma.document.groupBy({
+        by: ["status"],
+        where: docWhere,
+        _count: { _all: true },
+      });
+    } catch (error) {
+      if (!isMissingDocumentArchiveColumnError(error)) {
+        throw error;
+      }
+      const { archivedAt: _omitArchivedAt, ...legacyWhere } = docWhere;
+      void _omitArchivedAt;
+      return this.prisma.document.groupBy({
+        by: ["status"],
+        where: legacyWhere,
+        _count: { _all: true },
+      });
+    }
   }
 }

@@ -131,6 +131,8 @@ export interface StudentDetailApiRecord extends StudentApiRecord {
   activity?: {
     id: string
     action: string
+    entityType?: string | null
+    entityId?: string | null
     metadata: unknown
     createdAt: string
     actor: { id: string; firstName: string; lastName: string } | null
@@ -150,6 +152,7 @@ export interface StudentListQuery {
 export type StudentListResponse = PaginatedResponse<StudentApiRecord>
 
 export interface StudentMutationPayload {
+  reference?: string
   fullName: string
   email: string
   phone: string
@@ -522,6 +525,7 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
   authenticated?: boolean
+  skipUnauthorizedHandler?: boolean
 }
 
 const SESSION_TOKEN_KEY = 'pel.auth.access-token.v1'
@@ -573,6 +577,8 @@ function isDashboardActivity(value: unknown): value is DashboardActivity {
     typeof value.person === 'string' &&
     typeof value.action === 'string' &&
     typeof value.subject === 'string' &&
+    (value.entityType === undefined || value.entityType === null || typeof value.entityType === 'string') &&
+    (value.entityId === undefined || value.entityId === null || typeof value.entityId === 'string') &&
     typeof value.occurredAt === 'string' &&
     Number.isFinite(Date.parse(value.occurredAt)) &&
     (value.tone === 'blue' || value.tone === 'green')
@@ -867,7 +873,7 @@ export function createApiClient({
 
     const body = await readResponseBody(response)
     if (!response.ok) {
-      if (response.status === 401 && token) {
+      if (response.status === 401 && token && !options.skipUnauthorizedHandler) {
         try {
           tokenStorage.clear()
         } finally {
@@ -964,6 +970,7 @@ export function createApiClient({
       const response = await request<unknown>('auth/change-password', {
         method: 'POST',
         body: { currentPassword, newPassword },
+        skipUnauthorizedHandler: true,
       })
       if (!isRecord(response) || response.success !== true) {
         throw new ApiError('Invalid password response from server.', 'invalid-response')
@@ -1078,10 +1085,37 @@ export function createApiClient({
       source?: string
       intendedDestination?: string
       assignedEmployeeId?: string
+      pipeline?: 'uncontacted' | 'followUpDue' | 'interested' | 'qualified' | 'closed'
       sortBy?: string
       sortOrder?: 'asc' | 'desc'
     } = {}) {
       return request<PaginatedResponse<LeadApiRecord>>(`leads${toQueryString(query)}`)
+    },
+    getLeadsSummary() {
+      return request<{
+        total: number
+        uncontacted: number
+        followUpDue: number
+        interested: number
+        qualified: number
+        closed: number
+      }>('leads/summary')
+    },
+    findLeadDuplicates(query: { email?: string; phone?: string; excludeId?: string }) {
+      return request<{
+        leads: { id: string; reference: string; fullName: string; email: string; phone: string; status: string }[]
+        students: { id: string; reference: string; fullName: string; email: string; phone: string; status: string }[]
+      }>(`leads/duplicates${toQueryString(query)}`)
+    },
+    bulkUpdateLeads(payload: {
+      leadIds: string[]
+      status?: string
+      assignedEmployeeId?: string | null
+    }) {
+      return request<{ updatedCount: number; skippedCount: number }>('leads/bulk', {
+        method: 'POST',
+        body: payload,
+      })
     },
     getLead(leadId: string) {
       return request<LeadApiRecord>(`leads/${encodeURIComponent(leadId)}`)
@@ -1460,12 +1494,19 @@ export function createApiClient({
         body: payload,
       })
     },
+    clearRecentRecords() {
+      return request<{ cleared: true; count: number }>('workspace/recent', {
+        method: 'DELETE',
+      })
+    },
 
     // Centralized Trash / Safe Archive & Restore
     listArchived(query: { entityType?: string; search?: string; page?: number; pageSize?: number } = {}) {
       return request<{
         data: ArchivedRecordApiRecord[]
         meta: { page: number; pageSize: number; total: number; totalPages: number }
+        documentMigrationPending?: boolean
+        notice?: string
       }>(`trash${toQueryString(query)}`)
     },
     archiveRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {

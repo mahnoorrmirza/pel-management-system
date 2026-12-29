@@ -20,9 +20,10 @@ const LEGACY_PAGE_ALIASES: Record<string, AppPage> = {
   'Tasks & Follow-ups': PAGE_LABELS.tasks,
   Employees: PAGE_LABELS.team,
   Documents: PAGE_LABELS.dashboard,
-  'Archived records': PAGE_LABELS.trash,
-  'Recycle Bin': PAGE_LABELS.trash,
-  Archive: PAGE_LABELS.trash,
+  'Archived records': PAGE_LABELS.settings,
+  'Recycle Bin': PAGE_LABELS.settings,
+  Archive: PAGE_LABELS.settings,
+  Trash: PAGE_LABELS.settings,
 }
 
 export function normalizePageName(page: string | null | undefined): string {
@@ -86,19 +87,7 @@ export function getAllowedNavigation(user: AuthenticatedUser): {
     nav.push({ label: PAGE_LABELS.reports, icon: 'reports' })
   }
 
-  if (
-    hasAnyPermission(user, [
-      'students.view',
-      'leads.view',
-      'applications.view',
-      'tasks.view',
-      'documents.view',
-    ])
-  ) {
-    nav.push({ label: PAGE_LABELS.trash, icon: 'trash' })
-  }
-
-  // Settings is always available in navigation for every role (scoped internally).
+  // Settings is always available in navigation for every role (scoped internally; Trash lives under Settings → Trash).
   nav.push({ label: PAGE_LABELS.settings, icon: 'settings' })
 
   const canManageSettings =

@@ -410,7 +410,7 @@ export class AuthService {
       dto.currentPassword,
     );
     if (!currentMatches) {
-      throw new UnauthorizedException("Current password is incorrect");
+      throw new BadRequestException("Current password is incorrect");
     }
 
     if (dto.newPassword === dto.currentPassword) {

@@ -20,7 +20,6 @@ import ToastStack, { type ToastMessage } from './components/Toast'
 import { WorkspaceQuickPanel } from './components/WorkspaceBar'
 import { UiModal } from './components/ui/Ui'
 import ApplicationManagement from './features/applications/ApplicationManagement'
-import ArchivePanel from './features/archive/ArchivePanel'
 import EmployeeManagement from './features/employees/EmployeeManagement'
 import LeadsEnquiries from './features/leads/LeadsEnquiries'
 import ReportsAnalytics from './features/reports/ReportsAnalytics'
@@ -321,17 +320,9 @@ function DashboardHome({
         </section>
         <ActivityFeed
           activities={summary.recentActivity.activities}
+          allowedPages={allowedPages}
+          onOpenRecord={onOpenRecord}
           status={summary.recentActivity.status}
-          onViewReports={
-            allowedPages.has(PAGE_LABELS.reports)
-              ? () => onNavigate(PAGE_LABELS.reports)
-              : undefined
-          }
-          onViewTasks={
-            allowedPages.has(PAGE_LABELS.tasks)
-              ? () => onNavigate(PAGE_LABELS.tasks)
-              : undefined
-          }
         />
       </section>
 
@@ -560,6 +551,7 @@ function DashboardApp({
               canCreate={canCreateStudents}
               canUpdate={canUpdateStudents}
               key={recordToOpen?.page === 'Students' ? recordToOpen.token : 'students'}
+              onOpenRecord={handleOpenRecord}
               onSearchQueryChange={setSearch}
               searchQuery={search}
               recordToOpen={recordToOpen?.page === 'Students' ? recordToOpen : null}
@@ -587,8 +579,6 @@ function DashboardApp({
             />
           ) : activePage === PAGE_LABELS.reports && allowedPages.has(PAGE_LABELS.reports) ? (
             <ReportsAnalytics />
-          ) : activePage === PAGE_LABELS.trash && allowedPages.has(PAGE_LABELS.trash) ? (
-            <ArchivePanel />
           ) : activePage === PAGE_LABELS.settings ? (
             <Suspense fallback={<div className="settings-loading">Loading settings…</div>}>
               <SettingsManagement />

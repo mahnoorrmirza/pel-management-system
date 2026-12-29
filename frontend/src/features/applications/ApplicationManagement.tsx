@@ -476,7 +476,7 @@ export default function ApplicationManagement({
                     entityType="application"
                     label={`${selected.university} (${selected.reference})`}
                     onArchived={() => {
-                      setNotice(`Archived "${selected.reference}".`)
+                      setNotice(`"${selected.reference}" moved to Trash. You can restore it from Settings → Trash.`)
                       setSelected(null)
                       void load()
                     }}

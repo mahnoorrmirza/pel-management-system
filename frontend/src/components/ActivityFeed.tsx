@@ -1,10 +1,19 @@
 import type { DashboardActivity } from '../data/dashboardData'
+import type { SearchPage } from '../features/global-search/types'
 
 type ActivityFeedProps = {
   activities: DashboardActivity[]
   status: 'available' | 'not_authorized'
-  onViewReports?: () => void
-  onViewTasks?: () => void
+  allowedPages?: Set<string>
+  onOpenRecord?: (page: SearchPage, id: string) => void
+}
+
+const ENTITY_TYPE_TO_PAGE: Record<string, SearchPage> = {
+  Student: 'Students',
+  Lead: 'Enquiries',
+  Application: 'Applications',
+  Document: 'Documents',
+  Task: 'My Tasks',
 }
 
 function formatRelativeTime(value: string): string {
@@ -33,8 +42,8 @@ function getInitials(person: string): string {
 function ActivityFeed({
   activities,
   status,
-  onViewReports,
-  onViewTasks,
+  allowedPages,
+  onOpenRecord,
 }: ActivityFeedProps) {
   return (
     <section aria-labelledby="activity-title" className="panel activity-panel">
@@ -43,11 +52,6 @@ function ActivityFeed({
           <h2 id="activity-title">Recent activity</h2>
           <p>Latest updates relevant to you</p>
         </div>
-        {onViewReports && (
-          <button className="text-button" onClick={onViewReports} type="button">
-            Reports
-          </button>
-        )}
       </div>
 
       <div className="activity-list">
@@ -64,27 +68,50 @@ function ActivityFeed({
             <p>Fresh updates will show up here as things move along.</p>
           </div>
         ) : (
-          activities.map((activity) => (
-            <article className="activity-item" key={activity.id}>
-              <span className={`activity-avatar avatar-${activity.tone}`}>
-                {getInitials(activity.person)}
-              </span>
-              <div className="activity-description">
-                <p>
-                  <strong>{activity.person}</strong> {activity.action}{' '}
-                  <b>{activity.subject}</b>
-                </p>
-                <span>{formatRelativeTime(activity.occurredAt)}</span>
-              </div>
-            </article>
-          ))
+          activities.map((activity) => {
+            const targetPage = activity.entityType
+              ? ENTITY_TYPE_TO_PAGE[activity.entityType]
+              : undefined
+            const canOpen = Boolean(
+              onOpenRecord &&
+                targetPage &&
+                activity.entityId &&
+                (!allowedPages ||
+                  (targetPage === 'Documents'
+                    ? allowedPages.has('Students')
+                    : allowedPages.has(targetPage))),
+            )
+
+            return (
+              <article className="activity-item" key={activity.id}>
+                <span className={`activity-avatar avatar-${activity.tone}`}>
+                  {getInitials(activity.person)}
+                </span>
+                <div className="activity-description">
+                  <p>
+                    <strong>{activity.person}</strong> {activity.action}{' '}
+                    {canOpen && targetPage && activity.entityId ? (
+                      <button
+                        className="pel-link-btn"
+                        onClick={() => onOpenRecord?.(targetPage, activity.entityId!)}
+                        style={{ padding: 0, font: 'inherit', fontWeight: 700, textDecoration: 'underline' }}
+                        type="button"
+                      >
+                        {activity.subject}
+                      </button>
+                    ) : (
+                      <b>{activity.subject}</b>
+                    )}
+                  </p>
+                  <span title={new Date(activity.occurredAt).toLocaleString()}>
+                    {formatRelativeTime(activity.occurredAt)}
+                  </span>
+                </div>
+              </article>
+            )
+          })
         )}
       </div>
-      {onViewTasks && (
-        <button className="activity-all-button" onClick={onViewTasks} type="button">
-          View my tasks <span aria-hidden="true">→</span>
-        </button>
-      )}
     </section>
   )
 }

@@ -1,5 +1,8 @@
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsDateString,
   IsEmail,
   IsIn,
@@ -12,6 +15,16 @@ import {
   Min,
   MinLength,
 } from "class-validator";
+
+export const LEAD_PIPELINE_FILTERS = [
+  "uncontacted",
+  "followUpDue",
+  "interested",
+  "qualified",
+  "closed",
+] as const;
+
+export type LeadPipelineFilter = (typeof LEAD_PIPELINE_FILTERS)[number];
 
 export class ListLeadsQueryDto {
   @IsOptional()
@@ -50,6 +63,10 @@ export class ListLeadsQueryDto {
   @IsOptional()
   @IsUUID()
   assignedEmployeeId?: string;
+
+  @IsOptional()
+  @IsIn(LEAD_PIPELINE_FILTERS)
+  pipeline?: LeadPipelineFilter;
 
   @IsOptional()
   @IsIn(["createdAt", "fullName", "followUpDate"])
@@ -247,4 +264,38 @@ export class ConvertLeadDto {
   @IsString()
   @MaxLength(300)
   previousQualification?: string;
+}
+
+export class FindLeadDuplicatesQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
+
+  @IsOptional()
+  @IsUUID("all")
+  excludeId?: string;
+}
+
+export class BulkUpdateLeadsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID("all", { each: true })
+  leadIds!: string[];
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  status?: string;
+
+  @IsOptional()
+  @IsUUID("all")
+  assignedEmployeeId?: string | null;
 }

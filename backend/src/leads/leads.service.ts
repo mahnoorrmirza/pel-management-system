@@ -12,9 +12,12 @@ import { ReferenceSequenceService } from "../common/reference-sequence.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
+  BulkUpdateLeadsDto,
   ConvertLeadDto,
   CreateLeadDto,
   CreateLeadFollowUpDto,
+  FindLeadDuplicatesQueryDto,
+  LeadPipelineFilter,
   ListLeadsQueryDto,
   UpdateLeadDto,
 } from "./leads.dto";
@@ -68,6 +71,41 @@ function toDate(value: string | null | undefined): Date | null {
   return value ? new Date(`${value.slice(0, 10)}T00:00:00.000Z`) : null;
 }
 
+function getEndOfTodayUtc(): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999),
+  );
+}
+
+function buildPipelineCondition(pipeline: LeadPipelineFilter): Prisma.LeadWhereInput {
+  if (pipeline === "uncontacted") {
+    return {
+      OR: [{ status: "New" }, { contactHistory: { none: {} } }],
+      NOT: { status: { in: ["Converted", "Lost"] } },
+    };
+  }
+  if (pipeline === "followUpDue") {
+    return {
+      followUpDate: { lte: getEndOfTodayUtc() },
+      NOT: { status: { in: ["Converted", "Lost"] } },
+    };
+  }
+  if (pipeline === "interested") {
+    return {
+      status: { in: ["Interested", "Contacted", "Follow-up Needed"] },
+    };
+  }
+  if (pipeline === "qualified") {
+    return { status: "Qualified" };
+  }
+  return { status: { in: ["Converted", "Lost"] } };
+}
+
+function normalizePhoneDigits(raw: string): string {
+  return raw.replace(/\D+/g, "");
+}
+
 @Injectable()
 export class LeadsService {
   constructor(
@@ -95,6 +133,9 @@ export class LeadsService {
     }
     if (query.assignedEmployeeId) {
       conditions.push({ assignedEmployeeId: query.assignedEmployeeId });
+    }
+    if (query.pipeline) {
+      conditions.push(buildPipelineCondition(query.pipeline));
     }
 
     const search = query.search?.trim();
@@ -138,6 +179,233 @@ export class LeadsService {
         total,
         totalPages: total === 0 ? 0 : Math.ceil(total / pageSize),
       },
+    };
+  }
+
+  async getSummary(actor: AuthenticatedUser) {
+    const scopeWhere = (await this.scope.buildRecordWhere(
+      actor,
+      "leads",
+      "view",
+    )) as Prisma.LeadWhereInput;
+    const baseWhere: Prisma.LeadWhereInput = {
+      organizationId: actor.organizationId,
+      archivedAt: null,
+      ...scopeWhere,
+    };
+
+    const [total, uncontacted, followUpDue, interested, qualified, closed] =
+      await Promise.all([
+        this.prisma.lead.count({ where: baseWhere }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("uncontacted")] },
+        }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("followUpDue")] },
+        }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("interested")] },
+        }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("qualified")] },
+        }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("closed")] },
+        }),
+      ]);
+
+    return { total, uncontacted, followUpDue, interested, qualified, closed };
+  }
+
+  async findDuplicates(
+    actor: AuthenticatedUser,
+    query: FindLeadDuplicatesQueryDto,
+  ) {
+    const email = query.email?.trim().toLowerCase() || "";
+    const phoneRaw = query.phone?.trim() || "";
+    const phoneDigits = normalizePhoneDigits(phoneRaw);
+    const phoneSuffix = phoneDigits.length >= 7 ? phoneDigits.slice(-7) : "";
+
+    if (!email && !phoneSuffix) {
+      return { leads: [], students: [] };
+    }
+
+    const orFilters: Array<Record<string, unknown>> = [];
+    if (email && email.includes("@")) {
+      orFilters.push({ email });
+    }
+    if (phoneSuffix) {
+      orFilters.push({ phone: { contains: phoneSuffix } });
+    }
+    if (orFilters.length === 0) {
+      return { leads: [], students: [] };
+    }
+
+    const [leadCandidates, studentCandidates] = await Promise.all([
+      this.prisma.lead.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          archivedAt: null,
+          ...(query.excludeId ? { id: { not: query.excludeId } } : {}),
+          OR: orFilters as Prisma.LeadWhereInput[],
+        },
+        select: {
+          id: true,
+          reference: true,
+          fullName: true,
+          email: true,
+          phone: true,
+          status: true,
+        },
+        take: 10,
+      }),
+      this.prisma.student.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          archivedAt: null,
+          OR: orFilters as Prisma.StudentWhereInput[],
+        },
+        select: {
+          id: true,
+          reference: true,
+          fullName: true,
+          email: true,
+          phone: true,
+          status: true,
+        },
+        take: 10,
+      }),
+    ]);
+
+    const matchesContact = (item: { email: string; phone: string }) => {
+      if (email && item.email.toLowerCase() === email) return true;
+      if (phoneDigits.length >= 7) {
+        const candidateDigits = normalizePhoneDigits(item.phone);
+        if (
+          candidateDigits === phoneDigits ||
+          (candidateDigits.length >= 7 &&
+            candidateDigits.slice(-7) === phoneSuffix)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    return {
+      leads: leadCandidates.filter(matchesContact).slice(0, 5),
+      students: studentCandidates.filter(matchesContact).slice(0, 5),
+    };
+  }
+
+  async bulkUpdate(actor: AuthenticatedUser, dto: BulkUpdateLeadsDto) {
+    if (dto.status === undefined && dto.assignedEmployeeId === undefined) {
+      throw new BadRequestException(
+        "Provide a status and/or assigned employee for bulk update.",
+      );
+    }
+
+    const uniqueIds = Array.from(new Set(dto.leadIds));
+    const scopeWhere = (await this.scope.buildRecordWhere(
+      actor,
+      "leads",
+      "update",
+    )) as Prisma.LeadWhereInput;
+
+    if (dto.assignedEmployeeId) {
+      await this.assertValidAssignee(actor, dto.assignedEmployeeId);
+    }
+
+    const updateData: Prisma.LeadUncheckedUpdateInput = {};
+    if (dto.status !== undefined) {
+      const nextStatus = dto.status.trim();
+      if (nextStatus === "Converted") {
+        throw new BadRequestException(
+          "Use the Convert action to convert enquiries into students.",
+        );
+      }
+      updateData.status = nextStatus;
+    }
+    if (dto.assignedEmployeeId !== undefined) {
+      updateData.assignedEmployeeId = dto.assignedEmployeeId;
+    }
+
+    const result = await this.prisma.$transaction(async (transaction) => {
+      const targets = await transaction.lead.findMany({
+        where: {
+          organizationId: actor.organizationId,
+          archivedAt: null,
+          id: { in: uniqueIds },
+          ...scopeWhere,
+        },
+        select: {
+          id: true,
+          reference: true,
+          convertedStudentId: true,
+          assignedEmployeeId: true,
+        },
+      });
+
+      const eligible = targets.filter((lead) => !lead.convertedStudentId);
+      const skippedCount = uniqueIds.length - eligible.length;
+
+      if (eligible.length > 0) {
+        const eligibleIds = eligible.map((lead) => lead.id);
+        await transaction.lead.updateMany({
+          where: {
+            organizationId: actor.organizationId,
+            id: { in: eligibleIds },
+          },
+          data: updateData,
+        });
+
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "lead.bulk_updated",
+            entityType: "Lead",
+            entityId: eligibleIds[0],
+            metadata: {
+              updatedCount: eligibleIds.length,
+              skippedCount,
+              fields: Object.keys(updateData),
+              ...(dto.status ? { status: dto.status.trim() } : {}),
+            } satisfies Prisma.InputJsonObject,
+          },
+        });
+      }
+
+      return {
+        updatedCount: eligible.length,
+        skippedCount,
+        reassignedCount:
+          dto.assignedEmployeeId && dto.assignedEmployeeId !== actor.id
+            ? eligible.filter(
+                (lead) => lead.assignedEmployeeId !== dto.assignedEmployeeId,
+              ).length
+            : 0,
+      };
+    });
+
+    if (
+      dto.assignedEmployeeId &&
+      dto.assignedEmployeeId !== actor.id &&
+      result.reassignedCount > 0
+    ) {
+      await this.notifications?.notifySafe({
+        organizationId: actor.organizationId,
+        userId: dto.assignedEmployeeId,
+        title: "Enquiries assigned",
+        message: `${result.reassignedCount} enquir${result.reassignedCount === 1 ? "y has" : "ies have"} been assigned to you.`,
+        entityType: "Lead",
+        preferenceKey: "newLeadAssignments",
+      });
+    }
+
+    return {
+      updatedCount: result.updatedCount,
+      skippedCount: result.skippedCount,
     };
   }
 
@@ -606,6 +874,29 @@ export class LeadsService {
           convertedStudentId: student.id,
           convertedAt: new Date(),
           convertedByUserId: actor.id,
+        },
+      });
+
+      // Preserve full enquiry-to-student relationship across all linked tasks and follow-ups.
+      await transaction.task.updateMany({
+        where: {
+          organizationId: actor.organizationId,
+          leadId: lead.id,
+          studentId: null,
+        },
+        data: {
+          studentId: student.id,
+        },
+      });
+
+      await transaction.followUp.updateMany({
+        where: {
+          organizationId: actor.organizationId,
+          leadId: lead.id,
+          studentId: null,
+        },
+        data: {
+          studentId: student.id,
         },
       });
 

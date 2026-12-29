@@ -24,6 +24,7 @@ export type StudentDocument = {
   mimeType: string
   sizeBytes: number
   status: string
+  applicationId?: string | null
   createdAt: string
 }
 
@@ -40,6 +41,8 @@ export type StudentActivity = {
   id: string
   actor: string
   description: string
+  entityType?: string | null
+  entityId?: string | null
   occurredAt: string
 }
 
@@ -81,5 +84,6 @@ export type StudentFormValues = Omit<
   | 'tasks'
   | 'activity'
 > & {
+  reference?: string
   status?: StudentStatus
 }

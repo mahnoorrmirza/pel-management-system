@@ -16,9 +16,11 @@ import { AuthenticationGuard } from "../auth/guards/authentication.guard";
 import { PermissionsGuard } from "../auth/guards/permissions.guard";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import {
+  BulkUpdateLeadsDto,
   ConvertLeadDto,
   CreateLeadDto,
   CreateLeadFollowUpDto,
+  FindLeadDuplicatesQueryDto,
   ListLeadsQueryDto,
   UpdateLeadDto,
 } from "./leads.dto";
@@ -39,6 +41,37 @@ export class LeadsController {
     @Query() query: ListLeadsQueryDto,
   ) {
     return this.leadsService.list(user, query);
+  }
+
+  @Get("summary")
+  @RequirePermissions("leads.view")
+  @ApiOperation({ summary: "Retrieve scoped enquiry pipeline summary counts" })
+  summary(@CurrentUser() user: AuthenticatedUser) {
+    return this.leadsService.getSummary(user);
+  }
+
+  @Get("duplicates")
+  @RequirePermissions("leads.view")
+  @ApiOperation({
+    summary: "Check for matching active enquiries or students by email/phone",
+  })
+  duplicates(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: FindLeadDuplicatesQueryDto,
+  ) {
+    return this.leadsService.findDuplicates(user, query);
+  }
+
+  @Post("bulk")
+  @RequirePermissions("leads.manage")
+  @ApiOperation({
+    summary: "Bulk update status and/or assigned employee on enquiries",
+  })
+  bulkUpdate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: BulkUpdateLeadsDto,
+  ) {
+    return this.leadsService.bulkUpdate(user, dto);
   }
 
   @Post()

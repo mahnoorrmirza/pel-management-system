@@ -8,6 +8,7 @@ import {
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
+import type { SearchPage } from '../global-search/types'
 import StudentProfile from './StudentProfile'
 import StudentRegistrationForm from './StudentRegistrationForm'
 import StudentTable from './StudentTable'
@@ -18,6 +19,7 @@ import './StudentManagement.css'
 type StudentManagementProps = {
   searchQuery: string
   onSearchQueryChange: (value: string) => void
+  onOpenRecord?: (page: SearchPage, id: string) => void
   recordToOpen?: { id: string; token: number; initialTab?: 'personal' | 'docs' } | null
   canCreate?: boolean
   canUpdate?: boolean
@@ -31,6 +33,54 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
     : 'The student request could not be completed.'
+}
+
+const STUDENT_ACTIVITY_LABELS: Record<string, string> = {
+  'student.created': 'registered this student',
+  'student.updated': 'updated the student profile',
+  'students.archived': 'moved this student to Trash',
+  'students.restored': 'restored this student from Trash',
+  'lead.created': 'created the originating enquiry',
+  'lead.updated': 'updated the originating enquiry',
+  'lead.follow_up_logged': 'logged an enquiry follow-up',
+  'lead.converted': 'converted the enquiry into this student',
+  'application.created': 'created an application',
+  'application.updated': 'updated an application',
+  'application.update_added': 'added an application update',
+  'applications.archived': 'moved an application to Trash',
+  'applications.restored': 'restored an application from Trash',
+  'document.uploaded': 'uploaded a document',
+  'document.updated': 'reviewed/updated a document',
+  'document.note_added': 'added a note to a document',
+  'document.downloaded': 'downloaded a document',
+  'document.deleted': 'removed a document',
+  'documents.archived': 'moved a document to Trash',
+  'documents.restored': 'restored a document from Trash',
+  'task.created': 'created a task',
+  'task.updated': 'updated a task',
+  'task.completed': 'completed a task',
+  'tasks.archived': 'moved a task to Trash',
+  'tasks.restored': 'restored a task from Trash',
+  'follow_up.logged': 'logged a follow-up',
+}
+
+function formatStudentActivityDescription(
+  action: string,
+  metadata: unknown,
+): string {
+  const base =
+    STUDENT_ACTIVITY_LABELS[action] ??
+    action.replaceAll('.', ' ').replaceAll('_', ' ')
+  if (!metadata || typeof metadata !== 'object') return base
+  const meta = metadata as Record<string, unknown>
+  const detail =
+    (typeof meta.reference === 'string' && meta.reference) ||
+    (typeof meta.leadReference === 'string' && meta.leadReference) ||
+    (typeof meta.university === 'string' && meta.university) ||
+    (typeof meta.title === 'string' && meta.title) ||
+    (typeof meta.originalName === 'string' && meta.originalName) ||
+    null
+  return detail ? `${base} (${detail})` : base
 }
 
 function mapStudent(record: StudentApiRecord | StudentDetailApiRecord): Student {
@@ -79,6 +129,7 @@ function mapStudent(record: StudentApiRecord | StudentDetailApiRecord): Student 
       mimeType: doc.mimeType,
       sizeBytes: doc.sizeBytes,
       status: doc.status,
+      applicationId: doc.applicationId,
       createdAt: doc.createdAt,
     })),
     tasks: (detail.tasks ?? []).map((task) => ({
@@ -92,7 +143,9 @@ function mapStudent(record: StudentApiRecord | StudentDetailApiRecord): Student 
     activity: (detail.activity ?? []).map((item) => ({
       id: item.id,
       actor: item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : 'System',
-      description: item.action.replaceAll('.', ' ').replaceAll('_', ' '),
+      description: formatStudentActivityDescription(item.action, item.metadata),
+      entityType: item.entityType ?? null,
+      entityId: item.entityId ?? null,
       occurredAt: item.createdAt,
     })),
   }
@@ -103,7 +156,9 @@ function toMutationPayload(
   includeStatus: boolean,
   includeAssignment: boolean,
 ): StudentMutationPayload {
+  const trimmedRef = values.reference?.trim()
   return {
+    ...(trimmedRef ? { reference: trimmedRef } : {}),
     fullName: values.fullName,
     email: values.email,
     phone: values.phone,
@@ -125,6 +180,7 @@ function toMutationPayload(
 function StudentManagement({
   searchQuery,
   onSearchQueryChange,
+  onOpenRecord,
   recordToOpen,
   canCreate = true,
   canUpdate = true,
@@ -343,6 +399,7 @@ function StudentManagement({
 
   function getFormValues(student: Student): StudentFormValues {
     return {
+      reference: student.id,
       fullName: student.fullName,
       email: student.email,
       phone: student.phone,
@@ -424,13 +481,16 @@ function StudentManagement({
           onArchived={
             canUpdate
               ? () => {
-                  setConfirmation(`${activeSelectedStudent.fullName} moved to Archive.`)
+                  setConfirmation(
+                    `${activeSelectedStudent.fullName} moved to Trash. You can restore it from Settings → Trash.`,
+                  )
                   setSelectedStudentId(null)
                   setSelectedDetail(null)
                   setRefreshKey((current) => current + 1)
                 }
               : undefined
           }
+          onOpenRecord={onOpenRecord}
           student={activeSelectedStudent}
         />
       ) : (

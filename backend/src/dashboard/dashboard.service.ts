@@ -46,6 +46,8 @@ export interface DashboardActivity {
   person: string;
   action: string;
   subject: string;
+  entityType?: string | null;
+  entityId?: string | null;
   occurredAt: string;
   tone: "blue" | "green";
 }
@@ -625,7 +627,58 @@ export class DashboardService {
         const teamIds = await this.scope.getTeamUserIds(user);
         where.actorUserId = { in: teamIds };
       } else {
-        where.actorUserId = user.id;
+        const [studentRows, leadRows, appRows, taskRows] = await Promise.all([
+          this.prisma.student.findMany({
+            where: {
+              organizationId: user.organizationId,
+              assignedEmployeeId: user.id,
+              archivedAt: null,
+            },
+            select: { id: true },
+            take: 100,
+          }),
+          this.prisma.lead.findMany({
+            where: {
+              organizationId: user.organizationId,
+              assignedEmployeeId: user.id,
+              archivedAt: null,
+            },
+            select: { id: true },
+            take: 100,
+          }),
+          this.prisma.application.findMany({
+            where: {
+              organizationId: user.organizationId,
+              assignedEmployeeId: user.id,
+              archivedAt: null,
+            },
+            select: { id: true },
+            take: 100,
+          }),
+          this.prisma.task.findMany({
+            where: {
+              organizationId: user.organizationId,
+              assignedEmployeeId: user.id,
+              archivedAt: null,
+            },
+            select: { id: true },
+            take: 100,
+          }),
+        ]);
+        const scopedOr: Prisma.AuditLogWhereInput[] = [{ actorUserId: user.id }];
+        if (studentRows.length > 0) {
+          scopedOr.push({ entityType: "Student", entityId: { in: studentRows.map((r) => r.id) } });
+        }
+        if (leadRows.length > 0) {
+          scopedOr.push({ entityType: "Lead", entityId: { in: leadRows.map((r) => r.id) } });
+        }
+        if (appRows.length > 0) {
+          scopedOr.push({ entityType: "Application", entityId: { in: appRows.map((r) => r.id) } });
+        }
+        if (taskRows.length > 0) {
+          scopedOr.push({ entityType: "Task", entityId: { in: taskRows.map((r) => r.id) } });
+        }
+        where.OR = scopedOr;
       }
     }
 
@@ -636,6 +689,9 @@ export class DashboardService {
       select: {
         id: true,
         action: true,
+        entityType: true,
+        entityId: true,
+        metadata: true,
         createdAt: true,
         actor: { select: { firstName: true, lastName: true } },
       },
@@ -646,6 +702,19 @@ export class DashboardService {
       activities: records.flatMap((record) => {
         const description = ACTIVITY_DESCRIPTIONS[record.action];
         if (!description) return [];
+        const meta =
+          record.metadata && typeof record.metadata === "object"
+            ? (record.metadata as Record<string, unknown>)
+            : null;
+        const subjectDetail =
+          (typeof meta?.studentReference === "string" && meta.studentReference) ||
+          (typeof meta?.reference === "string" && meta.reference) ||
+          (typeof meta?.leadReference === "string" && meta.leadReference) ||
+          (typeof meta?.title === "string" && meta.title) ||
+          (typeof meta?.fullName === "string" && meta.fullName) ||
+          (typeof meta?.university === "string" && meta.university) ||
+          (typeof meta?.originalName === "string" && meta.originalName) ||
+          null;
         return [
           {
             id: record.id,
@@ -653,7 +722,11 @@ export class DashboardService {
               ? `${record.actor.firstName} ${record.actor.lastName}`
               : "System",
             action: description.action,
-            subject: description.subject,
+            subject: subjectDetail
+              ? `${description.subject} · ${subjectDetail}`
+              : description.subject,
+            entityType: record.entityType,
+            entityId: record.entityId,
             occurredAt: record.createdAt.toISOString(),
             tone: description.tone,
           },

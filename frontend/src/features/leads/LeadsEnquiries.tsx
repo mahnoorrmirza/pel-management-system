@@ -21,10 +21,22 @@ type LeadsEnquiriesProps = {
 const DEFAULT_LEAD_STATUSES = [
   'New',
   'Contacted',
+  'Interested',
   'Follow-up Needed',
   'Qualified',
   'Converted',
   'Lost',
+]
+
+type PipelineKey = '' | 'uncontacted' | 'followUpDue' | 'interested' | 'qualified' | 'closed'
+
+const PIPELINE_FILTERS: { key: PipelineKey; label: string }[] = [
+  { key: '', label: 'All enquiries' },
+  { key: 'uncontacted', label: 'Uncontacted' },
+  { key: 'followUpDue', label: 'Follow-up due' },
+  { key: 'interested', label: 'Interested' },
+  { key: 'qualified', label: 'Qualified' },
+  { key: 'closed', label: 'Closed' },
 ]
 
 const DEFAULT_LEAD_SOURCES = [
@@ -68,7 +80,10 @@ export default function LeadsEnquiries({
   const canConvert = isAdmin || perms.includes('leads.convert')
 
   const configuredStatuses = getActiveOptions('LEAD_STATUSES')
-  const leadStatuses = configuredStatuses.length > 0 ? configuredStatuses : DEFAULT_LEAD_STATUSES
+  const baseLeadStatuses = configuredStatuses.length > 0 ? configuredStatuses : DEFAULT_LEAD_STATUSES
+  const leadStatuses = baseLeadStatuses.includes('Interested')
+    ? baseLeadStatuses
+    : [...baseLeadStatuses, 'Interested']
   const configuredSources = getActiveOptions('LEAD_SOURCES')
   const leadSources = configuredSources.length > 0 ? configuredSources : DEFAULT_LEAD_SOURCES
   const countryOptions = getActiveOptions('COUNTRIES')
@@ -76,11 +91,21 @@ export default function LeadsEnquiries({
 
   const [leads, setLeads] = useState<LeadApiRecord[]>([])
   const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [summary, setSummary] = useState({
+    total: 0,
+    uncontacted: 0,
+    followUpDue: 0,
+    interested: 0,
+    qualified: 0,
+    closed: 0,
+  })
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [pipelineFilter, setPipelineFilter] = useState<PipelineKey>('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sourceFilter, setSourceFilter] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
   const [localSearch, setLocalSearch] = useState(searchQuery)
   const [sortBy, setSortBy] = useState<'createdAt' | 'followUpDate' | 'fullName'>('createdAt')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
@@ -88,11 +113,20 @@ export default function LeadsEnquiries({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkStatus, setBulkStatus] = useState('')
+  const [bulkAssigneeId, setBulkAssigneeId] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
+
   const [selected, setSelected] = useState<LeadApiRecord | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
+  const [duplicates, setDuplicates] = useState<{
+    leads: { id: string; reference: string; fullName: string; email: string; phone: string; status: string }[]
+    students: { id: string; reference: string; fullName: string; email: string; phone: string; status: string }[]
+  }>({ leads: [], students: [] })
 
   const [followUpNote, setFollowUpNote] = useState('')
   const [followUpNextDate, setFollowUpNextDate] = useState('')
@@ -109,24 +143,30 @@ export default function LeadsEnquiries({
     setLoading(true)
     setError('')
     try {
-      const res = await apiClient.listLeads({
-        page,
-        pageSize: 15,
-        search: localSearch.trim() || undefined,
-        status: statusFilter || undefined,
-        source: sourceFilter || undefined,
-        sortBy,
-        sortOrder,
-      })
+      const [res, sumRes] = await Promise.all([
+        apiClient.listLeads({
+          page,
+          pageSize: 15,
+          search: localSearch.trim() || undefined,
+          status: statusFilter || undefined,
+          source: sourceFilter || undefined,
+          assignedEmployeeId: assigneeFilter || undefined,
+          pipeline: pipelineFilter || undefined,
+          sortBy,
+          sortOrder,
+        }),
+        apiClient.getLeadsSummary().catch(() => null),
+      ])
       setLeads(res.data)
       setTotal(res.pagination.total)
       setTotalPages(Math.max(1, res.pagination.totalPages))
+      if (sumRes) setSummary(sumRes)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
     } finally {
       setLoading(false)
     }
-  }, [page, localSearch, statusFilter, sourceFilter, sortBy, sortOrder])
+  }, [page, localSearch, statusFilter, sourceFilter, assigneeFilter, pipelineFilter, sortBy, sortOrder])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -134,6 +174,40 @@ export default function LeadsEnquiries({
     }, 0)
     return () => window.clearTimeout(timer)
   }, [load])
+
+  useEffect(() => {
+    if (!canAssign) return
+    void apiClient.listAssignableEmployees().then(setEmployees).catch(() => undefined)
+  }, [canAssign])
+
+  useEffect(() => {
+    const email = form.email.trim()
+    const phone = form.phone.trim()
+    const hasLookupContact = email.includes('@') || phone.replace(/\D+/g, '').length >= 7
+    let active = true
+    const timer = window.setTimeout(() => {
+      if (!showForm || !hasLookupContact) {
+        if (active) setDuplicates({ leads: [], students: [] })
+        return
+      }
+      void apiClient
+        .findLeadDuplicates({
+          email: email.includes('@') ? email : undefined,
+          phone: phone.replace(/\D+/g, '').length >= 7 ? phone : undefined,
+          excludeId: editingId ?? undefined,
+        })
+        .then((res) => {
+          if (active) setDuplicates(res)
+        })
+        .catch(() => {
+          if (active) setDuplicates({ leads: [], students: [] })
+        })
+    }, 350)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [showForm, form.email, form.phone, editingId])
 
   useEffect(() => {
     if (!recordToOpen?.id) return
@@ -269,6 +343,42 @@ export default function LeadsEnquiries({
     }
   }
 
+  async function handleBulkApply() {
+    if (selectedIds.length === 0) return
+    if (!bulkStatus && bulkAssigneeId === '') {
+      setError('Select a new status or assignee to apply.')
+      return
+    }
+    setBulkBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload: { leadIds: string[]; status?: string; assignedEmployeeId?: string | null } = {
+        leadIds: selectedIds,
+      }
+      if (bulkStatus) payload.status = bulkStatus
+      if (bulkAssigneeId === '__unassigned__') {
+        payload.assignedEmployeeId = null
+      } else if (bulkAssigneeId) {
+        payload.assignedEmployeeId = bulkAssigneeId
+      }
+      const res = await apiClient.bulkUpdateLeads(payload)
+      setSelectedIds([])
+      setBulkStatus('')
+      setBulkAssigneeId('')
+      setNotice(
+        `Updated ${res.updatedCount} enquir${res.updatedCount === 1 ? 'y' : 'ies'}${
+          res.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : ''
+        }.`,
+      )
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Bulk update failed.')
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   return (
     <div className="leads-page pel-module-shell">
       <header className="leads-header">
@@ -291,6 +401,43 @@ export default function LeadsEnquiries({
 
       {error && <div className="pel-inline-alert is-error" role="alert">{error}</div>}
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
+
+      <div
+        aria-label="Enquiry pipeline filters"
+        role="tablist"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}
+      >
+        {PIPELINE_FILTERS.map((item) => {
+          const count =
+            item.key === ''
+              ? summary.total
+              : item.key === 'uncontacted'
+                ? summary.uncontacted
+                : item.key === 'followUpDue'
+                  ? summary.followUpDue
+                  : item.key === 'interested'
+                    ? summary.interested
+                    : item.key === 'qualified'
+                      ? summary.qualified
+                      : summary.closed
+          const active = pipelineFilter === item.key
+          return (
+            <button
+              aria-selected={active}
+              className={`pel-tab-btn${active ? ' is-active' : ''}`}
+              key={item.key || 'all'}
+              onClick={() => {
+                setPage(1)
+                setPipelineFilter(item.key)
+              }}
+              role="tab"
+              type="button"
+            >
+              {item.label} <span style={{ opacity: 0.75, marginLeft: 4 }}>({count})</span>
+            </button>
+          )
+        })}
+      </div>
 
       <section className="pel-filter-bar">
         <input
@@ -329,6 +476,21 @@ export default function LeadsEnquiries({
             <option key={source} value={source}>{source}</option>
           ))}
         </select>
+        {canAssign && (
+          <select
+            aria-label="Filter by assigned employee"
+            onChange={(e) => {
+              setPage(1)
+              setAssigneeFilter(e.target.value)
+            }}
+            value={assigneeFilter}
+          >
+            <option value="">All assignees</option>
+            {employees.filter((e) => e.status === 'ACTIVE').map((emp) => (
+              <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Sort enquiries"
           onChange={(e) => {
@@ -348,6 +510,61 @@ export default function LeadsEnquiries({
         </select>
       </section>
 
+      {canManage && selectedIds.length > 0 && (
+        <div
+          className="pel-inline-alert"
+          role="region"
+          aria-label="Bulk actions"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 14,
+          }}
+        >
+          <strong>{selectedIds.length} selected</strong>
+          <select
+            aria-label="Bulk status update"
+            onChange={(e) => setBulkStatus(e.target.value)}
+            value={bulkStatus}
+          >
+            <option value="">Set status…</option>
+            {leadStatuses.filter((s) => s !== 'Converted').map((status) => (
+              <option key={status} value={status}>{status}</option>
+            ))}
+          </select>
+          {canAssign && (
+            <select
+              aria-label="Bulk assign employee"
+              onChange={(e) => setBulkAssigneeId(e.target.value)}
+              value={bulkAssigneeId}
+            >
+              <option value="">Assign to…</option>
+              <option value="__unassigned__">Unassigned</option>
+              {employees.filter((e) => e.status === 'ACTIVE').map((emp) => (
+                <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
+              ))}
+            </select>
+          )}
+          <button
+            className="pel-primary-action"
+            disabled={bulkBusy}
+            onClick={() => void handleBulkApply()}
+            type="button"
+          >
+            {bulkBusy ? 'Applying…' : 'Apply updates'}
+          </button>
+          <button
+            className="pel-secondary-action"
+            onClick={() => setSelectedIds([])}
+            type="button"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
       <section className="pel-table-card">
         {loading ? (
           <div className="pel-empty-state"><strong>Loading enquiries…</strong></div>
@@ -362,10 +579,31 @@ export default function LeadsEnquiries({
               <table className="pel-data-table">
                 <thead>
                   <tr>
+                    {canManage && (
+                      <th style={{ width: 34 }}>
+                        <input
+                          aria-label="Select all enquiries on this page"
+                          checked={
+                            leads.filter((l) => !l.convertedStudentId).length > 0 &&
+                            leads
+                              .filter((l) => !l.convertedStudentId)
+                              .every((l) => selectedIds.includes(l.id))
+                          }
+                          onChange={(e) => {
+                            const eligibleIds = leads
+                              .filter((l) => !l.convertedStudentId)
+                              .map((l) => l.id)
+                            setSelectedIds(e.target.checked ? eligibleIds : [])
+                          }}
+                          type="checkbox"
+                        />
+                      </th>
+                    )}
                     <th>Reference</th>
                     <th>Name</th>
                     <th>Destination</th>
                     <th>Source</th>
+                    <th>Assigned</th>
                     <th>Follow-up</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -374,6 +612,23 @@ export default function LeadsEnquiries({
                 <tbody>
                   {leads.map((lead) => (
                     <tr key={lead.id}>
+                      {canManage && (
+                        <td>
+                          <input
+                            aria-label={`Select ${lead.fullName}`}
+                            checked={selectedIds.includes(lead.id)}
+                            disabled={Boolean(lead.convertedStudentId)}
+                            onChange={(e) => {
+                              setSelectedIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, lead.id]
+                                  : prev.filter((id) => id !== lead.id),
+                              )
+                            }}
+                            type="checkbox"
+                          />
+                        </td>
+                      )}
                       <td><code>{lead.reference}</code></td>
                       <td>
                         <strong>{lead.fullName}</strong>
@@ -384,6 +639,11 @@ export default function LeadsEnquiries({
                         <small>{lead.intendedDegree} · {lead.preferredSubject}</small>
                       </td>
                       <td>{lead.source}</td>
+                      <td>
+                        {lead.assignedEmployee
+                          ? `${lead.assignedEmployee.firstName} ${lead.assignedEmployee.lastName}`
+                          : 'Unassigned'}
+                      </td>
                       <td>
                         {lead.followUpDate ? (() => {
                           const dueTone = getDueDateToneClass(
@@ -495,7 +755,7 @@ export default function LeadsEnquiries({
                   entityType="lead"
                   label={selected.fullName}
                   onArchived={() => {
-                    setNotice(`Archived "${selected.fullName}".`)
+                    setNotice(`"${selected.fullName}" moved to Trash. You can restore it from Settings → Trash.`)
                     setSelected(null)
                     void load()
                   }}
@@ -589,6 +849,20 @@ export default function LeadsEnquiries({
               <h2>{editingId ? 'Edit enquiry' : 'New enquiry'}</h2>
               <button className="pel-icon-button" onClick={() => setShowForm(false)} type="button">×</button>
             </div>
+            {(duplicates.leads.length > 0 || duplicates.students.length > 0) && (
+              <div
+                className="pel-inline-alert"
+                role="status"
+                style={{ marginBottom: 14, borderColor: 'rgba(217, 119, 6, 0.45)' }}
+              >
+                <strong>Possible duplicate contact found:</strong>{' '}
+                {[
+                  ...duplicates.leads.map((l) => `Enquiry ${l.reference} (${l.fullName})`),
+                  ...duplicates.students.map((s) => `Student ${s.reference} (${s.fullName})`),
+                ].join(', ')}
+                . You can still save if this is a distinct record.
+              </div>
+            )}
             <div className="pel-form-grid">
               <label className="pel-field"><span>Full name *</span><input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></label>
               <label className="pel-field"><span>Email *</span><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>

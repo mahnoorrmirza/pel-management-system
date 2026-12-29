@@ -104,9 +104,10 @@ export class AuthController {
   })
   @ApiOkResponse({ description: "Password changed successfully." })
   @ApiBadRequestResponse({
-    description: "New password does not meet requirements.",
+    description:
+      "Current password is incorrect or new password does not meet requirements.",
   })
-  @ApiUnauthorizedResponse({ description: "Current password is incorrect." })
+  @ApiUnauthorizedResponse({ description: "Invalid or expired session." })
   changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,

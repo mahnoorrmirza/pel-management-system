@@ -90,4 +90,10 @@ export class WorkspaceController {
   ) {
     return this.workspaceService.recordRecentView(user, dto);
   }
+
+  @Delete("recent")
+  @ApiOperation({ summary: "Clear all recently viewed records for the signed-in user" })
+  clearRecentViews(@CurrentUser() user: AuthenticatedUser) {
+    return this.workspaceService.clearRecentViews(user);
+  }
 }

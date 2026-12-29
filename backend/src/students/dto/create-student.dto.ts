@@ -17,6 +17,20 @@ import {
 import { StudentAcademicRecordDto } from "./student-academic-record.dto";
 
 export class CreateStudentDto {
+  @ApiPropertyOptional({
+    maxLength: 32,
+    description:
+      "Optional manual student serial/reference number (e.g. PEL-2026-0005). Leave blank to auto-generate.",
+  })
+  @IsOptional()
+  @TransformString()
+  @IsString()
+  @Matches(/^$|^[A-Za-z0-9][A-Za-z0-9._/-]{1,31}$/, {
+    message:
+      "Student ID must be 2-32 characters using letters, numbers, dots, underscores, slashes, or hyphens.",
+  })
+  reference?: string;
+
   @ApiProperty({ maxLength: 200 })
   @TransformString()
   @IsString()

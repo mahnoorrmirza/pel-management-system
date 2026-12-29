@@ -3,10 +3,83 @@ import Icon from './Icon'
 import GlobalSearch from '../features/global-search/GlobalSearch'
 import NotificationCenter from '../features/global-search/NotificationCenter'
 import { ThemeToggle } from './ThemeToggle'
-import { PacmanModal } from './PacmanModal'
-import { UiButton } from './ui/Ui'
+import { getSessionRemainingSeconds } from '../auth/useSessionSecurity'
 import type { SearchPage } from '../features/global-search/types'
 import '../features/global-search/Module10.css'
+
+function formatRemaining(seconds: number): string {
+  const clamped = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(clamped / 3600)
+  const mins = Math.floor((clamped % 3600) / 60)
+  const secs = clamped % 60
+  if (hours > 0) {
+    return `${hours}h ${String(mins).padStart(2, '0')}m`
+  }
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
+function SessionTimer({ compact = false }: { compact?: boolean }) {
+  const [remaining, setRemaining] = useState(() => getSessionRemainingSeconds())
+
+  useEffect(() => {
+    const tick = () => setRemaining(getSessionRemainingSeconds())
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  if (!remaining) return null
+  const isLow =
+    remaining.inactivitySeconds <= 5 * 60 || remaining.absoluteSeconds <= 10 * 60
+  const effectiveLabel = formatRemaining(remaining.inactivitySeconds)
+  const absoluteLabel = formatRemaining(remaining.absoluteSeconds)
+
+  if (compact) {
+    return (
+      <div
+        className="pel-muted-note"
+        style={{
+          padding: '6px 12px',
+          fontSize: 12,
+          borderBottom: '1px solid var(--border, rgba(15, 23, 42, 0.08))',
+          color: isLow ? 'var(--bad, #b91c1c)' : undefined,
+        }}
+      >
+        Idle timeout: <strong>{effectiveLabel}</strong>
+        <br />
+        Session limit: <strong>{absoluteLabel}</strong>
+      </div>
+    )
+  }
+
+  return (
+    <span
+      aria-label={`Session time remaining: ${effectiveLabel} until idle timeout, ${absoluteLabel} until session limit`}
+      title={`Idle timeout in ${effectiveLabel} · Max session remaining: ${absoluteLabel}`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '4px 9px',
+        borderRadius: 999,
+        fontSize: 12,
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+        border: isLow
+          ? '1px solid rgba(185, 28, 28, 0.35)'
+          : '1px solid rgba(15, 23, 42, 0.12)',
+        background: isLow
+          ? 'rgba(185, 28, 28, 0.08)'
+          : 'rgba(15, 23, 42, 0.04)',
+        color: isLow ? 'var(--bad, #b91c1c)' : 'inherit',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <span aria-hidden="true">⏱</span>
+      {effectiveLabel}
+    </span>
+  )
+}
 
 type TopBarProps = {
   onMenuClick: () => void
@@ -32,7 +105,6 @@ function TopBar({
   onLogout,
 }: TopBarProps) {
   const [profileOpen, setProfileOpen] = useState(false)
-  const [pacmanOpen, setPacmanOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
   const initials = profileName
     .trim()
@@ -76,17 +148,8 @@ function TopBar({
       />
 
       <div className="topbar-actions">
+        <SessionTimer />
         <ThemeToggle />
-        <UiButton
-          aria-label="Open Pac-Man overlay"
-          className="ui-button-icon"
-          onClick={() => setPacmanOpen(true)}
-          title="Pac-Man"
-          type="button"
-          variant="ghost"
-        >
-          <Icon name="pacman" size={19} />
-        </UiButton>
         <NotificationCenter onOpenRecord={onOpenRecord} />
         <span aria-hidden="true" className="topbar-divider" />
         <div className="profile-menu" ref={profileRef}>
@@ -117,6 +180,7 @@ function TopBar({
                 <strong>{profileName}</strong>
                 <span>{profileSubtitle}</span>
               </div>
+              <SessionTimer compact />
               <button
                 onClick={() => {
                   setProfileOpen(false)
@@ -142,7 +206,6 @@ function TopBar({
           )}
         </div>
       </div>
-      <PacmanModal onClose={() => setPacmanOpen(false)} open={pacmanOpen} />
     </header>
   )
 }

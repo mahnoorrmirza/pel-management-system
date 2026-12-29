@@ -9,6 +9,7 @@ import {
 import { Prisma, StudentStatus, UserStatus } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { isMissingDocumentArchiveColumnError } from "../common/prisma-schema-compat";
 import { ReferenceSequenceService } from "../common/reference-sequence.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -102,6 +103,23 @@ const studentDetailSelect = {
       dueAt: true,
     },
     orderBy: [{ dueAt: "asc" }],
+  },
+} satisfies Prisma.StudentSelect;
+
+const studentDetailSelectWithoutDocArchive = {
+  ...studentDetailSelect,
+  documents: {
+    select: {
+      id: true,
+      category: true,
+      originalName: true,
+      mimeType: true,
+      sizeBytes: true,
+      status: true,
+      applicationId: true,
+      createdAt: true,
+    },
+    orderBy: [{ createdAt: "desc" }],
   },
 } satisfies Prisma.StudentSelect;
 
@@ -247,31 +265,152 @@ export class StudentsService {
             "view",
           )) as Prisma.StudentWhereInput);
 
-    const student = await this.prisma.student.findFirst({
-      where: {
-        id: studentId,
-        organizationId,
-        archivedAt: null,
-        ...scopeWhere,
-      },
-      select: studentDetailSelect,
-    });
+    const baseWhere: Prisma.StudentWhereInput = {
+      id: studentId,
+      organizationId,
+      archivedAt: null,
+      ...scopeWhere,
+    };
+
+    let student;
+    try {
+      student = await this.prisma.student.findFirst({
+        where: baseWhere,
+        select: studentDetailSelect,
+      });
+    } catch (error) {
+      if (!isMissingDocumentArchiveColumnError(error)) {
+        throw error;
+      }
+      student = await this.prisma.student.findFirst({
+        where: baseWhere,
+        select: studentDetailSelectWithoutDocArchive,
+      });
+    }
 
     if (!student) {
       throw new NotFoundException("Student not found");
     }
 
+    const journeyFilters: Prisma.AuditLogWhereInput[] = [
+      { entityType: "Student", entityId: student.id },
+    ];
+    if (student.sourceLeadId) {
+      journeyFilters.push({
+        entityType: "Lead",
+        entityId: student.sourceLeadId,
+      });
+    }
+
+    const appIds = new Set(student.applications.map((app) => app.id));
+    const docIds = new Set(student.documents.map((doc) => doc.id));
+    const taskIds = new Set(student.tasks.map((task) => task.id));
+    const followUpIds = new Set<string>();
+
+    // Collect full journey IDs (including tasks/follow-ups linked via applications or originating enquiry,
+    // and archived records so Trash/restore history stays visible in Activity).
+    const safeFindMany = async (
+      fn: (() => Promise<Array<{ id: string }>>) | undefined,
+    ): Promise<Array<{ id: string }>> => {
+      if (!fn) return [];
+      try {
+        return await fn();
+      } catch (error) {
+        if (isMissingDocumentArchiveColumnError(error)) return [];
+        throw error;
+      }
+    };
+
+    const [allApps, allDocs] = await Promise.all([
+      safeFindMany(() =>
+        this.prisma.application.findMany({
+          where: { organizationId, studentId: student.id },
+          select: { id: true },
+        }),
+      ),
+      safeFindMany(() =>
+        this.prisma.document.findMany({
+          where: { organizationId, studentId: student.id },
+          select: { id: true },
+        }),
+      ),
+    ]);
+    for (const app of allApps) appIds.add(app.id);
+    for (const doc of allDocs) docIds.add(doc.id);
+
+    const appIdList = Array.from(appIds);
+    const taskOrConditions: Prisma.TaskWhereInput[] = [{ studentId: student.id }];
+    if (student.sourceLeadId) {
+      taskOrConditions.push({ leadId: student.sourceLeadId });
+    }
+    if (appIdList.length > 0) {
+      taskOrConditions.push({ applicationId: { in: appIdList } });
+    }
+
+    const followUpOrConditions: Prisma.FollowUpWhereInput[] = [
+      { studentId: student.id },
+    ];
+    if (student.sourceLeadId) {
+      followUpOrConditions.push({ leadId: student.sourceLeadId });
+    }
+
+    const [allTasks, allFollowUps] = await Promise.all([
+      safeFindMany(() =>
+        this.prisma.task.findMany({
+          where: { organizationId, OR: taskOrConditions },
+          select: { id: true },
+        }),
+      ),
+      safeFindMany(() =>
+        this.prisma.followUp.findMany({
+          where: { organizationId, OR: followUpOrConditions },
+          select: { id: true },
+        }),
+      ),
+    ]);
+    for (const task of allTasks) taskIds.add(task.id);
+    for (const followUp of allFollowUps) followUpIds.add(followUp.id);
+
+    if (appIdList.length > 0) {
+      journeyFilters.push({
+        entityType: "Application",
+        entityId: { in: appIdList },
+      });
+    }
+    const docIdList = Array.from(docIds);
+    if (docIdList.length > 0) {
+      journeyFilters.push({
+        entityType: "Document",
+        entityId: { in: docIdList },
+      });
+    }
+    const taskIdList = Array.from(taskIds);
+    if (taskIdList.length > 0) {
+      journeyFilters.push({
+        entityType: "Task",
+        entityId: { in: taskIdList },
+      });
+    }
+    const followUpIdList = Array.from(followUpIds);
+    if (followUpIdList.length > 0) {
+      journeyFilters.push({
+        entityType: "FollowUp",
+        entityId: { in: followUpIdList },
+      });
+    }
+
     const activity = await this.prisma.auditLog.findMany({
       where: {
         organizationId,
-        entityType: "Student",
-        entityId: student.id,
+        OR: journeyFilters,
       },
-      orderBy: [{ createdAt: "desc" }],
-      take: 25,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
       select: {
         id: true,
         action: true,
+        entityType: true,
+        entityId: true,
         metadata: true,
         createdAt: true,
         actor: { select: { id: true, firstName: true, lastName: true } },
@@ -294,8 +433,10 @@ export class StudentsService {
     const sanitizedCustomFields = await this.sanitizeCustomFields(
       actor.organizationId,
       dto.customFields,
+      true,
     );
 
+    const manualReference = dto.reference?.trim() || "";
     const viewScope = this.scope.resolveScope(actor, "students", "view");
     const effectiveAssigneeId =
       dto.assignedEmployeeId ?? (viewScope === "assigned" ? actor.id : null);
@@ -310,11 +451,28 @@ export class StudentsService {
           );
         }
 
-        const reference = await this.sequences.next(
-          transaction,
-          actor.organizationId,
-          "student",
-        );
+        let reference: string;
+        if (manualReference) {
+          const existingRef = await transaction.student.findFirst({
+            where: {
+              organizationId: actor.organizationId,
+              reference: manualReference,
+            },
+            select: { id: true },
+          });
+          if (existingRef) {
+            throw new ConflictException(
+              `Student ID "${manualReference}" is already in use in this organization.`,
+            );
+          }
+          reference = manualReference;
+        } else {
+          reference = await this.sequences.next(
+            transaction,
+            actor.organizationId,
+            "student",
+          );
+        }
         const created = await transaction.student.create({
           data: {
             organizationId: actor.organizationId,
@@ -416,6 +574,12 @@ export class StudentsService {
     const { academicHistory, customFields, ...profile } = dto;
     const data: Prisma.StudentUncheckedUpdateInput = {};
 
+    if (profile.reference !== undefined) {
+      const trimmedRef = profile.reference.trim();
+      if (trimmedRef) {
+        data.reference = trimmedRef;
+      }
+    }
     if (profile.fullName !== undefined) data.fullName = profile.fullName;
     if (profile.email !== undefined) data.email = profile.email;
     if (profile.phone !== undefined) data.phone = profile.phone;
@@ -451,6 +615,7 @@ export class StudentsService {
       const sanitized = await this.sanitizeCustomFields(
         actor.organizationId,
         customFields,
+        false,
       );
       data.customFields =
         sanitized === null
@@ -480,6 +645,22 @@ export class StudentsService {
           throw new NotFoundException("Student not found");
         }
         previousAssigneeId = current.assignedEmployeeId;
+
+        if (typeof data.reference === "string") {
+          const conflicting = await transaction.student.findFirst({
+            where: {
+              organizationId: actor.organizationId,
+              reference: data.reference,
+              id: { not: studentId },
+            },
+            select: { id: true },
+          });
+          if (conflicting) {
+            throw new ConflictException(
+              `Student ID "${data.reference}" is already in use in this organization.`,
+            );
+          }
+        }
 
         if (profile.assignedEmployeeId !== undefined) {
           if (
@@ -589,21 +770,130 @@ export class StudentsService {
   private async sanitizeCustomFields(
     organizationId: string,
     input: Record<string, unknown> | null | undefined,
+    isCreate: boolean,
   ): Promise<Record<string, unknown> | null | undefined> {
-    if (input === undefined || input === null) {
-      return input;
+    if (input === null) {
+      if (!isCreate) return null;
+      input = {};
     }
     const defs = await this.prisma.customFieldDefinition.findMany({
       where: { organizationId, entityType: "STUDENT", isActive: true },
-      select: { key: true, label: true, required: true },
+      select: {
+        key: true,
+        label: true,
+        fieldType: true,
+        options: true,
+        required: true,
+      },
     });
-    const allowedKeys = new Set(defs.map((d) => d.key));
+    if (input === undefined && !isCreate) {
+      return undefined;
+    }
+
+    const source = input ?? {};
+    const defMap = new Map(defs.map((d) => [d.key, d]));
     const cleaned: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(input)) {
-      if (allowedKeys.has(key)) {
-        cleaned[key] = value;
+
+    for (const [key, rawValue] of Object.entries(source)) {
+      const def = defMap.get(key);
+      if (!def) continue;
+
+      if (rawValue === undefined || rawValue === null || rawValue === "") {
+        continue;
+      }
+
+      if (def.fieldType === "CHECKBOX") {
+        cleaned[key] = Boolean(rawValue);
+        continue;
+      }
+
+      if (def.fieldType === "NUMBER") {
+        const num = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
+        if (!Number.isFinite(num)) {
+          throw new BadRequestException(`${def.label} must be a valid number.`);
+        }
+        cleaned[key] = num;
+        continue;
+      }
+
+      if (def.fieldType === "DATE") {
+        const text = String(rawValue).trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00.000Z`))) {
+          throw new BadRequestException(`${def.label} must be a valid date (YYYY-MM-DD).`);
+        }
+        cleaned[key] = text;
+        continue;
+      }
+
+      if (def.fieldType === "EMAIL") {
+        const text = String(rawValue).trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+          throw new BadRequestException(`${def.label} must be a valid email address.`);
+        }
+        cleaned[key] = text;
+        continue;
+      }
+
+      if (def.fieldType === "URL") {
+        const text = String(rawValue).trim();
+        try {
+          const parsed = new URL(text);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            throw new Error("Invalid protocol");
+          }
+        } catch {
+          throw new BadRequestException(`${def.label} must be a valid http:// or https:// URL.`);
+        }
+        cleaned[key] = text;
+        continue;
+      }
+
+      if (def.fieldType === "SELECT") {
+        const text = String(rawValue).trim();
+        const allowedOptions = Array.isArray(def.options)
+          ? def.options.filter((opt): opt is string => typeof opt === "string")
+          : [];
+        if (allowedOptions.length > 0 && !allowedOptions.includes(text)) {
+          throw new BadRequestException(`${def.label} must match one of the configured options.`);
+        }
+        cleaned[key] = text;
+        continue;
+      }
+
+      if (def.fieldType === "MULTI_SELECT") {
+        const items = Array.isArray(rawValue)
+          ? rawValue.map((item) => String(item).trim()).filter(Boolean)
+          : [];
+        const allowedOptions = Array.isArray(def.options)
+          ? def.options.filter((opt): opt is string => typeof opt === "string")
+          : [];
+        if (allowedOptions.length > 0 && items.some((item) => !allowedOptions.includes(item))) {
+          throw new BadRequestException(`${def.label} contains an option that is not configured.`);
+        }
+        if (items.length > 0) {
+          cleaned[key] = Array.from(new Set(items));
+        }
+        continue;
+      }
+
+      cleaned[key] = String(rawValue).trim();
+    }
+
+    for (const def of defs) {
+      if (!def.required) continue;
+      if (!isCreate && !(def.key in source)) continue;
+      const value = cleaned[def.key];
+      const isMissing =
+        value === undefined ||
+        value === null ||
+        value === "" ||
+        (def.fieldType === "CHECKBOX" && value !== true) ||
+        (Array.isArray(value) && value.length === 0);
+      if (isMissing) {
+        throw new BadRequestException(`${def.label} is required.`);
       }
     }
+
     return cleaned;
   }
 

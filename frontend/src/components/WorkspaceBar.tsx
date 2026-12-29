@@ -143,7 +143,7 @@ export function ArchiveActionButton({
             </div>
             <p>
               <strong>{label}</strong> will be moved to <strong>Trash</strong>. Linked records
-              are preserved, and you can restore it at any time from the Trash page.
+              are preserved, and you can restore it at any time from <strong>Settings → Trash</strong>.
             </p>
             {error && (
               <div className="pel-inline-alert is-error" role="alert">
@@ -185,6 +185,9 @@ export function WorkspaceQuickPanel({
   const [favorites, setFavorites] = useState<FavoriteApiRecord[]>([])
   const [recent, setRecent] = useState<RecentRecordViewApiRecord[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false)
+  const [clearingRecent, setClearingRecent] = useState(false)
+  const [clearError, setClearError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -201,6 +204,22 @@ export function WorkspaceQuickPanel({
       active = false
     }
   }, [])
+
+  async function handleConfirmClearRecent() {
+    setClearingRecent(true)
+    setClearError('')
+    try {
+      await apiClient.clearRecentRecords()
+      setRecent([])
+      setConfirmClearOpen(false)
+    } catch (err) {
+      setClearError(
+        err instanceof Error ? err.message : 'Could not clear recently viewed records.',
+      )
+    } finally {
+      setClearingRecent(false)
+    }
+  }
 
   if (!loaded) return null
 
@@ -249,7 +268,24 @@ export function WorkspaceQuickPanel({
             <h2>Recently viewed</h2>
             <p>Pick up right where you left off</p>
           </div>
+          {recent.length > 0 && (
+            <button
+              className="text-button"
+              onClick={() => {
+                setClearError('')
+                setConfirmClearOpen(true)
+              }}
+              type="button"
+            >
+              Clear
+            </button>
+          )}
         </div>
+        {clearError && !confirmClearOpen && (
+          <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 10 }}>
+            {clearError}
+          </div>
+        )}
         {recent.length === 0 ? (
           <p className="pel-muted-note">Records you open will appear here.</p>
         ) : (
@@ -269,8 +305,18 @@ export function WorkspaceQuickPanel({
                   >
                     <span>
                       <strong>{item.label}</strong>
-                      <small>
-                        {item.entityType} · {new Date(item.viewedAt).toLocaleDateString()}
+                      <small title={new Date(item.viewedAt).toLocaleString()}>
+                        {item.entityType} · {(() => {
+                          const ts = Date.parse(item.viewedAt)
+                          if (!Number.isFinite(ts)) return 'Recently'
+                          const diffMins = Math.round((ts - Date.now()) / 60000)
+                          const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+                          if (Math.abs(diffMins) < 1) return 'Just now'
+                          if (Math.abs(diffMins) < 60) return rtf.format(diffMins, 'minute')
+                          const diffHours = Math.round(diffMins / 60)
+                          if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour')
+                          return rtf.format(Math.round(diffHours / 24), 'day')
+                        })()}
                       </small>
                     </span>
                     <span aria-hidden="true">→</span>
@@ -281,6 +327,58 @@ export function WorkspaceQuickPanel({
           </ul>
         )}
       </div>
+      {confirmClearOpen && (
+        <div
+          aria-label="Clear recently viewed records"
+          aria-modal="true"
+          className="pel-modal-backdrop"
+          role="dialog"
+        >
+          <div className="pel-modal-panel" style={{ maxWidth: 420 }}>
+            <div className="pel-modal-header">
+              <div>
+                <p className="pel-panel-eyebrow">RECENTLY VIEWED</p>
+                <h2>Clear recently viewed?</h2>
+              </div>
+              <button
+                aria-label="Close dialog"
+                className="pel-icon-button"
+                onClick={() => setConfirmClearOpen(false)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+            <p>
+              This removes all records from your personal Recently viewed list. The underlying
+              students, enquiries, applications, documents, and tasks are not affected.
+            </p>
+            {clearError && (
+              <div className="pel-inline-alert is-error" role="alert">
+                {clearError}
+              </div>
+            )}
+            <div className="pel-modal-actions">
+              <button
+                className="pel-secondary-action"
+                disabled={clearingRecent}
+                onClick={() => setConfirmClearOpen(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="pel-danger-action"
+                disabled={clearingRecent}
+                onClick={() => void handleConfirmClearRecent()}
+                type="button"
+              >
+                {clearingRecent ? 'Clearing…' : 'Clear list'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
