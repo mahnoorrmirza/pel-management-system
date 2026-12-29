@@ -151,6 +151,7 @@ export default function ReportsAnalytics() {
           <div className="pel-roles-grid" style={{ marginTop: 18 }}>
             <BreakdownCard title="Applications by status" items={report.applicationsByStatus} />
             <BreakdownCard title="Applications by country" items={report.applicationsByCountry} />
+            <BreakdownCard title="Enquiries by status" items={report.leadsByStatus} />
             <BreakdownCard title="Enquiries by source" items={report.leadsBySource} />
             <BreakdownCard title="Visa progress" items={report.applicationsByVisaStatus} />
             <BreakdownCard title="Documents by status" items={report.documentsByStatus} />

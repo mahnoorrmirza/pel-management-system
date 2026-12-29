@@ -52,6 +52,7 @@ export function getStatusTone(value: string): StatusTone {
     normalized.includes('conditional') ||
     normalized.includes('interview') ||
     normalized.includes('invited') ||
+    normalized.includes('interested') ||
     normalized.includes('draft') ||
     normalized.includes('meeting')
   ) {

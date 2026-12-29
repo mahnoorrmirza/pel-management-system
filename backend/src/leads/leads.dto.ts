@@ -18,6 +18,8 @@ import {
 
 export const LEAD_PIPELINE_FILTERS = [
   "uncontacted",
+  "contacted",
+  "followUpNeeded",
   "followUpDue",
   "interested",
   "qualified",
@@ -134,6 +136,7 @@ export class CreateLeadDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(1)
   @MaxLength(100)
   status?: string;
 
@@ -218,6 +221,7 @@ export class UpdateLeadDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(1)
   @MaxLength(100)
   status?: string;
 
@@ -247,6 +251,7 @@ export class CreateLeadFollowUpDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(1)
   @MaxLength(100)
   status?: string;
 }

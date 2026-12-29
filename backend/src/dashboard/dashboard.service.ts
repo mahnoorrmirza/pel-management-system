@@ -109,6 +109,16 @@ const ACTIVITY_DESCRIPTIONS: Record<
     subject: "Enquiry",
     tone: "blue",
   },
+  "lead.status_changed": {
+    action: "updated an enquiry status",
+    subject: "Enquiry",
+    tone: "blue",
+  },
+  "lead.bulk_updated": {
+    action: "bulk updated enquiries",
+    subject: "Enquiry",
+    tone: "blue",
+  },
   "lead.follow_up_logged": {
     action: "recorded a follow-up",
     subject: "Enquiry",
@@ -390,7 +400,7 @@ export class DashboardService {
         archivedAt: null,
         ...scopeWhere,
         convertedStudentId: null,
-        status: { notIn: ["Lost", "Converted"] },
+        status: "New",
       },
     });
     return { status: "available", value: count };
@@ -715,13 +725,22 @@ export class DashboardService {
           (typeof meta?.university === "string" && meta.university) ||
           (typeof meta?.originalName === "string" && meta.originalName) ||
           null;
+        const transition =
+          typeof meta?.previousStatus === "string" && typeof meta?.newStatus === "string"
+            ? `${meta.previousStatus} → ${meta.newStatus}`
+            : null;
+        const actionText = transition
+          ? record.action === "lead.converted"
+            ? `${description.action} (${transition})`
+            : `changed enquiry status (${transition})`
+          : description.action;
         return [
           {
             id: record.id,
             person: record.actor
               ? `${record.actor.firstName} ${record.actor.lastName}`
               : "System",
-            action: description.action,
+            action: actionText,
             subject: subjectDetail
               ? `${description.subject} · ${subjectDetail}`
               : description.subject,

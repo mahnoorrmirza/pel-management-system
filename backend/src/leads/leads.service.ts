@@ -78,12 +78,25 @@ function getEndOfTodayUtc(): Date {
   );
 }
 
+export const DEFAULT_LEAD_STATUSES = [
+  "New",
+  "Contacted",
+  "Follow-up Needed",
+  "Interested",
+  "Qualified",
+  "Converted",
+  "Lost",
+] as const;
+
 function buildPipelineCondition(pipeline: LeadPipelineFilter): Prisma.LeadWhereInput {
   if (pipeline === "uncontacted") {
-    return {
-      OR: [{ status: "New" }, { contactHistory: { none: {} } }],
-      NOT: { status: { in: ["Converted", "Lost"] } },
-    };
+    return { status: "New" };
+  }
+  if (pipeline === "contacted") {
+    return { status: "Contacted" };
+  }
+  if (pipeline === "followUpNeeded") {
+    return { status: "Follow-up Needed" };
   }
   if (pipeline === "followUpDue") {
     return {
@@ -92,9 +105,7 @@ function buildPipelineCondition(pipeline: LeadPipelineFilter): Prisma.LeadWhereI
     };
   }
   if (pipeline === "interested") {
-    return {
-      status: { in: ["Interested", "Contacted", "Follow-up Needed"] },
-    };
+    return { status: "Interested" };
   }
   if (pipeline === "qualified") {
     return { status: "Qualified" };
@@ -194,14 +205,55 @@ export class LeadsService {
       ...scopeWhere,
     };
 
-    const [total, uncontacted, followUpDue, interested, qualified, closed] =
+    const statusCounts: Record<string, number> = {};
+    for (const status of DEFAULT_LEAD_STATUSES) {
+      statusCounts[status] = 0;
+    }
+
+    const hasGroupBy = typeof this.prisma.lead.groupBy === "function";
+    const [grouped, followUpDue] = await Promise.all([
+      hasGroupBy
+        ? this.prisma.lead.groupBy({
+            by: ["status"],
+            where: baseWhere,
+            _count: { _all: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.lead.count({
+        where: { AND: [baseWhere, buildPipelineCondition("followUpDue")] },
+      }),
+    ]);
+
+    if (grouped) {
+      let total = 0;
+      for (const row of grouped) {
+        statusCounts[row.status] = row._count._all;
+        total += row._count._all;
+      }
+      return {
+        total,
+        uncontacted: statusCounts["New"] ?? 0,
+        contacted: statusCounts["Contacted"] ?? 0,
+        followUpNeeded: statusCounts["Follow-up Needed"] ?? 0,
+        followUpDue,
+        interested: statusCounts["Interested"] ?? 0,
+        qualified: statusCounts["Qualified"] ?? 0,
+        closed: (statusCounts["Converted"] ?? 0) + (statusCounts["Lost"] ?? 0),
+        statusCounts,
+      };
+    }
+
+    const [total, uncontacted, contacted, followUpNeeded, interested, qualified, closed] =
       await Promise.all([
         this.prisma.lead.count({ where: baseWhere }),
         this.prisma.lead.count({
           where: { AND: [baseWhere, buildPipelineCondition("uncontacted")] },
         }),
         this.prisma.lead.count({
-          where: { AND: [baseWhere, buildPipelineCondition("followUpDue")] },
+          where: { AND: [baseWhere, buildPipelineCondition("contacted")] },
+        }),
+        this.prisma.lead.count({
+          where: { AND: [baseWhere, buildPipelineCondition("followUpNeeded")] },
         }),
         this.prisma.lead.count({
           where: { AND: [baseWhere, buildPipelineCondition("interested")] },
@@ -214,7 +266,23 @@ export class LeadsService {
         }),
       ]);
 
-    return { total, uncontacted, followUpDue, interested, qualified, closed };
+    statusCounts["New"] = uncontacted;
+    statusCounts["Contacted"] = contacted;
+    statusCounts["Follow-up Needed"] = followUpNeeded;
+    statusCounts["Interested"] = interested;
+    statusCounts["Qualified"] = qualified;
+
+    return {
+      total,
+      uncontacted,
+      contacted,
+      followUpNeeded,
+      followUpDue,
+      interested,
+      qualified,
+      closed,
+      statusCounts,
+    };
   }
 
   async findDuplicates(
@@ -318,7 +386,7 @@ export class LeadsService {
 
     const updateData: Prisma.LeadUncheckedUpdateInput = {};
     if (dto.status !== undefined) {
-      const nextStatus = dto.status.trim();
+      const nextStatus = await this.assertValidStatus(actor.organizationId, dto.status);
       if (nextStatus === "Converted") {
         throw new BadRequestException(
           "Use the Convert action to convert enquiries into students.",
@@ -435,6 +503,15 @@ export class LeadsService {
     const assigneeId = dto.assignedEmployeeId ?? actor.id;
     await this.assertValidAssignee(actor, assigneeId);
 
+    const initialStatus = dto.status
+      ? await this.assertValidStatus(actor.organizationId, dto.status)
+      : "New";
+    if (initialStatus === "Converted") {
+      throw new BadRequestException(
+        "Use the Convert action to convert enquiries into students.",
+      );
+    }
+
     const followUpDate = toDate(dto.followUpDate);
 
     const result = await this.prisma.$transaction(async (transaction) => {
@@ -459,7 +536,7 @@ export class LeadsService {
           academicScore: dto.academicScore.trim(),
           englishProficiency: dto.englishProficiency?.trim() || null,
           source: dto.source.trim(),
-          status: dto.status?.trim() || "New",
+          status: initialStatus,
           assignedEmployeeId: assigneeId,
           createdByUserId: actor.id,
           followUpDate,
@@ -535,6 +612,7 @@ export class LeadsService {
         id: true,
         reference: true,
         fullName: true,
+        status: true,
         assignedEmployeeId: true,
         followUpTaskId: true,
         convertedStudentId: true,
@@ -546,6 +624,21 @@ export class LeadsService {
 
     if (dto.assignedEmployeeId !== undefined && dto.assignedEmployeeId !== null) {
       await this.assertValidAssignee(actor, dto.assignedEmployeeId);
+    }
+
+    let nextStatus: string | undefined;
+    if (dto.status !== undefined) {
+      nextStatus = await this.assertValidStatus(actor.organizationId, dto.status, existing.status);
+      if (existing.convertedStudentId && nextStatus !== "Converted") {
+        throw new BadRequestException(
+          "Converted enquiries cannot be moved to another status.",
+        );
+      }
+      if (!existing.convertedStudentId && nextStatus === "Converted") {
+        throw new BadRequestException(
+          "Use the Convert action to convert enquiries into students.",
+        );
+      }
     }
 
     const nextFollowUpDate =
@@ -583,7 +676,7 @@ export class LeadsService {
             ? { englishProficiency: dto.englishProficiency?.trim() || null }
             : {}),
           ...(dto.source !== undefined ? { source: dto.source.trim() } : {}),
-          ...(dto.status !== undefined ? { status: dto.status.trim() } : {}),
+          ...(nextStatus !== undefined ? { status: nextStatus } : {}),
           ...(dto.assignedEmployeeId !== undefined
             ? { assignedEmployeeId: dto.assignedEmployeeId }
             : {}),
@@ -647,19 +740,44 @@ export class LeadsService {
         });
       }
 
-      await transaction.auditLog.create({
-        data: {
-          organizationId: actor.organizationId,
-          actorUserId: actor.id,
-          action: "lead.updated",
-          entityType: "Lead",
-          entityId: existing.id,
-          metadata: {
-            reference: existing.reference,
-            updatedFields: Object.keys(dto),
-          } satisfies Prisma.InputJsonObject,
-        },
-      });
+      const statusChanged = nextStatus !== undefined && nextStatus !== existing.status;
+      const otherUpdatedFields = Object.keys(dto).filter((key) => key !== "status");
+
+      if (statusChanged && nextStatus) {
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "lead.status_changed",
+            entityType: "Lead",
+            entityId: existing.id,
+            metadata: {
+              reference: existing.reference,
+              previousStatus: existing.status,
+              newStatus: nextStatus,
+            } satisfies Prisma.InputJsonObject,
+          },
+        });
+      }
+
+      if (otherUpdatedFields.length > 0 || !statusChanged) {
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "lead.updated",
+            entityType: "Lead",
+            entityId: existing.id,
+            metadata: {
+              reference: existing.reference,
+              updatedFields: Object.keys(dto),
+              ...(statusChanged && nextStatus
+                ? { previousStatus: existing.status, newStatus: nextStatus }
+                : {}),
+            } satisfies Prisma.InputJsonObject,
+          },
+        });
+      }
 
       return transaction.lead.findFirstOrThrow({
         where: { id: existing.id, organizationId: actor.organizationId },
@@ -709,12 +827,29 @@ export class LeadsService {
         id: true,
         reference: true,
         fullName: true,
+        status: true,
         assignedEmployeeId: true,
         followUpTaskId: true,
+        convertedStudentId: true,
       },
     });
     if (!existing) {
       throw new NotFoundException("Enquiry not found");
+    }
+
+    let nextStatus: string | undefined;
+    if (dto.status !== undefined) {
+      nextStatus = await this.assertValidStatus(actor.organizationId, dto.status, existing.status);
+      if (existing.convertedStudentId && nextStatus !== "Converted") {
+        throw new BadRequestException(
+          "Converted enquiries cannot be moved to another status.",
+        );
+      }
+      if (!existing.convertedStudentId && nextStatus === "Converted") {
+        throw new BadRequestException(
+          "Use the Convert action to convert enquiries into students.",
+        );
+      }
     }
 
     const followUpDate = toDate(dto.followUpDate);
@@ -744,11 +879,13 @@ export class LeadsService {
         followUpTaskId = synced.id;
       }
 
+      const statusChanged = nextStatus !== undefined && nextStatus !== existing.status;
+
       await transaction.lead.update({
         where: { id_organizationId: { id: existing.id, organizationId: actor.organizationId } },
         data: {
           ...(followUpDate ? { followUpDate, followUpTaskId } : {}),
-          ...(dto.status ? { status: dto.status.trim() } : {}),
+          ...(nextStatus !== undefined ? { status: nextStatus } : {}),
         },
       });
 
@@ -762,6 +899,24 @@ export class LeadsService {
           nextFollowUpAt: followUpDate,
         },
       });
+
+      if (statusChanged && nextStatus) {
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "lead.status_changed",
+            entityType: "Lead",
+            entityId: existing.id,
+            metadata: {
+              reference: existing.reference,
+              previousStatus: existing.status,
+              newStatus: nextStatus,
+              source: "follow_up",
+            } satisfies Prisma.InputJsonObject,
+          },
+        });
+      }
 
       await transaction.auditLog.create({
         data: {
@@ -926,6 +1081,8 @@ export class LeadsService {
             leadReference: lead.reference,
             studentId: student.id,
             studentReference: student.reference,
+            previousStatus: lead.status,
+            newStatus: "Converted",
           } satisfies Prisma.InputJsonObject,
         },
       });
@@ -1018,5 +1175,43 @@ export class LeadsService {
       );
     }
     await this.scope.assertCanAssignTo(actor, employeeId, "leads.assign");
+  }
+
+  private async assertValidStatus(
+    organizationId: string,
+    rawStatus: string,
+    currentStatus?: string,
+  ): Promise<string> {
+    const normalized = rawStatus.trim();
+    if (!normalized) {
+      throw new BadRequestException("Enquiry status cannot be empty.");
+    }
+
+    const allowed = new Set<string>(DEFAULT_LEAD_STATUSES);
+    if (currentStatus) {
+      allowed.add(currentStatus);
+    }
+
+    if (typeof this.prisma.systemOption?.findMany === "function") {
+      const configured = await this.prisma.systemOption.findMany({
+        where: {
+          organizationId,
+          group: "LEAD_STATUSES",
+          isActive: true,
+        },
+        select: { value: true },
+      });
+      for (const option of configured) {
+        allowed.add(option.value);
+      }
+    }
+
+    if (!allowed.has(normalized)) {
+      throw new BadRequestException(
+        `Invalid enquiry status "${normalized}". Valid statuses are: ${Array.from(allowed).join(", ")}.`,
+      );
+    }
+
+    return normalized;
   }
 }

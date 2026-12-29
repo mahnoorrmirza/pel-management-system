@@ -1085,7 +1085,14 @@ export function createApiClient({
       source?: string
       intendedDestination?: string
       assignedEmployeeId?: string
-      pipeline?: 'uncontacted' | 'followUpDue' | 'interested' | 'qualified' | 'closed'
+      pipeline?:
+        | 'uncontacted'
+        | 'contacted'
+        | 'followUpNeeded'
+        | 'followUpDue'
+        | 'interested'
+        | 'qualified'
+        | 'closed'
       sortBy?: string
       sortOrder?: 'asc' | 'desc'
     } = {}) {
@@ -1095,10 +1102,13 @@ export function createApiClient({
       return request<{
         total: number
         uncontacted: number
+        contacted?: number
+        followUpNeeded?: number
         followUpDue: number
         interested: number
         qualified: number
         closed: number
+        statusCounts?: Record<string, number>
       }>('leads/summary')
     },
     findLeadDuplicates(query: { email?: string; phone?: string; excludeId?: string }) {

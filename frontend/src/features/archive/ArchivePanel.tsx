@@ -126,10 +126,6 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
     setNotice('')
     try {
       const result = await apiClient.restoreRecord(item.entityType, item.id)
-      setRows((prev) =>
-        prev.filter((row) => !(row.entityType === item.entityType && row.id === item.id)),
-      )
-      setMeta((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }))
       if (result?.parentArchived) {
         setNotice(
           `Restored "${item.title}". Note: its parent student is still in Trash — restore that student too so this record appears in active views.`,
@@ -137,8 +133,14 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
       } else {
         setNotice(`Restored "${item.title}" to its original list.`)
       }
+      if (rows.length === 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1))
+      } else {
+        await load()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not restore record.')
+      await load()
     } finally {
       setBusyId('')
     }
@@ -155,21 +157,21 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
         pendingDelete.id,
       )
       const label = pendingDelete.title
-      setRows((prev) =>
-        prev.filter(
-          (row) => !(row.entityType === pendingDelete.entityType && row.id === pendingDelete.id),
-        ),
-      )
-      setMeta((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }))
       setPendingDelete(null)
       setNotice(
         res.fileCleanupWarning
           ? `Permanently deleted "${label}". Note: the stored file could not be removed automatically and should be checked on the server.`
           : `Permanently deleted "${label}".`,
       )
+      if (rows.length === 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1))
+      } else {
+        await load()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not permanently delete record.')
       setPendingDelete(null)
+      await load()
     } finally {
       setDeleting(false)
     }
@@ -331,7 +333,9 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
                           <small>{item.subtitle}</small>
                           {item.parentArchived && (
                             <small style={{ color: 'var(--color-warning, #b45309)', display: 'block', marginTop: 2 }}>
-                              Parent student is also in Trash
+                              {item.entityType === 'task'
+                                ? 'Linked student or application is also in Trash'
+                                : 'Parent student is also in Trash'}
                             </small>
                           )}
                         </td>
@@ -439,7 +443,13 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
               This action cannot be undone.
             </p>
             <p className="pel-muted-note">
-              Linked records are never automatically cascade-deleted. If other records still reference this item, deletion will be safely blocked.
+              {pendingDelete.entityType === 'application'
+                ? 'This application can be deleted independently of its student. Optional links from documents or tasks will be detached without deleting those records.'
+                : pendingDelete.entityType === 'task'
+                  ? 'This task can be deleted independently of its student or application. Shared follow-ups remain attached to their student or enquiry; task-only follow-ups are removed.'
+                  : pendingDelete.entityType === 'student'
+                    ? 'Any linked applications, documents, or tasks must be permanently deleted first. Converted enquiry links and shared follow-ups are safely unlinked without deleting unrelated records.'
+                    : 'Linked records are never automatically cascade-deleted. If required dependent records still reference this item, deletion will be safely blocked.'}
             </p>
             <div className="pel-modal-actions">
               <button

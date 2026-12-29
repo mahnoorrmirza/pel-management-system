@@ -432,6 +432,8 @@ export class ArchiveService {
               status: true,
               archivedAt: true,
               archivedByUserId: true,
+              student: { select: { fullName: true, archivedAt: true } },
+              application: { select: { reference: true, archivedAt: true } },
             },
             orderBy: { archivedAt: "desc" },
             take: fetchLimit,
@@ -441,15 +443,19 @@ export class ArchiveService {
 
         for (const row of rows) {
           if (!row.archivedAt) continue;
+          const contextParts = [row.category, row.status];
+          if (row.student?.fullName) contextParts.push(row.student.fullName);
+          if (row.application?.reference) contextParts.push(row.application.reference);
           results.push({
             entityType: "task",
             id: row.id,
             reference: row.category,
             title: row.title,
-            subtitle: `${row.category} · ${row.status}`,
+            subtitle: contextParts.join(" · "),
             archivedAt: row.archivedAt,
             archivedByUserId: row.archivedByUserId,
             archivedByName: null,
+            parentArchived: Boolean(row.student?.archivedAt || row.application?.archivedAt),
           });
         }
       } else {
@@ -831,7 +837,7 @@ export class ArchiveService {
       const moduleName = AUDIT_MODULE[entityType];
       const entityLabel = ENTITY_LABEL[entityType];
       let storageKey: string | undefined;
-      let metadata: Record<string, string | boolean> = {
+      let metadata: Record<string, string | number | boolean> = {
         fromEmptyTrash,
       };
 
@@ -842,29 +848,93 @@ export class ArchiveService {
         });
         if (!existing) return { status: "not_found" };
 
-        const [apps, docs, tasks, followUps, convertedLeads] = await Promise.all([
-          tx.application.count({ where: { organizationId, studentId: id } }),
-          tx.document.count({ where: { organizationId, studentId: id } }),
-          tx.task.count({ where: { organizationId, studentId: id } }),
-          tx.followUp.count({ where: { organizationId, studentId: id } }),
-          tx.lead.count({ where: { organizationId, convertedStudentId: id } }),
+        const [
+          activeApps,
+          trashedApps,
+          activeTasks,
+          trashedTasks,
+        ] = await Promise.all([
+          tx.application.count({ where: { organizationId, studentId: id, archivedAt: null } }),
+          tx.application.count({ where: { organizationId, studentId: id, archivedAt: { not: null } } }),
+          tx.task.count({ where: { organizationId, studentId: id, archivedAt: null } }),
+          tx.task.count({ where: { organizationId, studentId: id, archivedAt: { not: null } } }),
         ]);
 
-        const blockers: string[] = [];
-        if (apps > 0) blockers.push(`${apps} application(s)`);
-        if (docs > 0) blockers.push(`${docs} document(s)`);
-        if (tasks > 0) blockers.push(`${tasks} task(s)`);
-        if (followUps > 0) blockers.push(`${followUps} follow-up(s)`);
-        if (convertedLeads > 0) blockers.push(`${convertedLeads} converted enquiry record(s)`);
-        if (blockers.length > 0) {
+        let activeDocs = 0;
+        let trashedDocs = 0;
+        let unknownDocs = 0;
+        try {
+          [activeDocs, trashedDocs] = await Promise.all([
+            tx.document.count({ where: { organizationId, studentId: id, archivedAt: null } }),
+            tx.document.count({ where: { organizationId, studentId: id, archivedAt: { not: null } } }),
+          ]);
+        } catch (error) {
+          if (!isMissingDocumentArchiveColumnError(error)) {
+            throw error;
+          }
+          unknownDocs = await tx.document.count({
+            where: { organizationId, studentId: id },
+          });
+        }
+
+        const activeBlockers: string[] = [];
+        const trashedBlockers: string[] = [];
+        if (activeApps > 0) activeBlockers.push(`${activeApps} active application(s)`);
+        if (activeDocs > 0) activeBlockers.push(`${activeDocs} active document(s)`);
+        if (activeTasks > 0) activeBlockers.push(`${activeTasks} active task(s)`);
+        if (trashedApps > 0) trashedBlockers.push(`${trashedApps} application(s) in Trash`);
+        if (trashedDocs > 0) trashedBlockers.push(`${trashedDocs} document(s) in Trash`);
+        if (trashedTasks > 0) trashedBlockers.push(`${trashedTasks} task(s) in Trash`);
+        if (unknownDocs > 0) activeBlockers.push(`${unknownDocs} linked document(s)`);
+
+        if (activeBlockers.length > 0 || trashedBlockers.length > 0) {
+          const details: string[] = [];
+          if (activeBlockers.length > 0) {
+            details.push(`still has ${activeBlockers.join(", ")} (move to Trash or unlink first)`);
+          }
+          if (trashedBlockers.length > 0) {
+            details.push(
+              `still has ${trashedBlockers.join(", ")} (permanently delete those from Settings → Trash first)`,
+            );
+          }
           return {
             status: "blocked",
-            reason: `Cannot permanently delete student ${existing.reference} because it is still linked to ${blockers.join(", ")}. Remove or unlink those records first.`,
+            reason: `Cannot permanently delete student ${existing.reference} because it ${details.join(" and ")}.`,
           };
         }
 
+        // Safely break non-archivable / back-pointer references inside the same transaction
+        // so deleting an eligible student never deadlocks or leaves orphaned records.
+        const unlinkedLeads = await tx.lead.updateMany({
+          where: { organizationId, convertedStudentId: id },
+          data: { convertedStudentId: null },
+        });
+        const unlinkedFollowUps = await tx.followUp.updateMany({
+          where: {
+            organizationId,
+            studentId: id,
+            OR: [{ leadId: { not: null } }, { taskId: { not: null } }],
+          },
+          data: { studentId: null },
+        });
+        const deletedFollowUps = await tx.followUp.deleteMany({
+          where: {
+            organizationId,
+            studentId: id,
+            leadId: null,
+            taskId: null,
+          },
+        });
+
         await tx.student.delete({ where: { id_organizationId: { id, organizationId } } });
-        metadata = { ...metadata, reference: existing.reference, fullName: existing.fullName };
+        metadata = {
+          ...metadata,
+          reference: existing.reference,
+          fullName: existing.fullName,
+          unlinkedConvertedLeads: unlinkedLeads.count,
+          unlinkedFollowUps: unlinkedFollowUps.count,
+          deletedFollowUps: deletedFollowUps.count,
+        };
       } else if (entityType === "lead") {
         const existing = await tx.lead.findFirst({
           where: { id, organizationId, archivedAt: { not: null } },
@@ -891,26 +961,44 @@ export class ArchiveService {
       } else if (entityType === "application") {
         const existing = await tx.application.findFirst({
           where: { id, organizationId, archivedAt: { not: null } },
-          select: { id: true, reference: true, university: true },
+          select: { id: true, reference: true, university: true, studentId: true },
         });
         if (!existing) return { status: "not_found" };
 
-        const [docs, tasks] = await Promise.all([
-          tx.document.count({ where: { organizationId, applicationId: id } }),
-          tx.task.count({ where: { organizationId, applicationId: id } }),
-        ]);
-        const blockers: string[] = [];
-        if (docs > 0) blockers.push(`${docs} document(s)`);
-        if (tasks > 0) blockers.push(`${tasks} task(s)`);
-        if (blockers.length > 0) {
-          return {
-            status: "blocked",
-            reason: `Cannot permanently delete application ${existing.reference} because it is still linked to ${blockers.join(", ")}. Remove or unlink those records first.`,
-          };
-        }
+        // Applications can always be permanently deleted independently of their parent student.
+        // Optional document/task links are safely detached without deleting those records.
+        const unlinkedDocs = await tx.document.updateMany({
+          where: { organizationId, applicationId: id },
+          data: { applicationId: null },
+        });
+
+        // If an active task only referenced this application, preserve its context by linking it to the student.
+        const reattachedTasks = await tx.task.updateMany({
+          where: {
+            organizationId,
+            applicationId: id,
+            archivedAt: null,
+            studentId: null,
+            leadId: null,
+          },
+          data: {
+            studentId: existing.studentId,
+            applicationId: null,
+          },
+        });
+        const unlinkedTasks = await tx.task.updateMany({
+          where: { organizationId, applicationId: id },
+          data: { applicationId: null },
+        });
 
         await tx.application.delete({ where: { id_organizationId: { id, organizationId } } });
-        metadata = { ...metadata, reference: existing.reference, university: existing.university };
+        metadata = {
+          ...metadata,
+          reference: existing.reference,
+          university: existing.university,
+          unlinkedDocuments: unlinkedDocs.count,
+          unlinkedTasks: reattachedTasks.count + unlinkedTasks.count,
+        };
       } else if (entityType === "task") {
         const existing = await tx.task.findFirst({
           where: { id, organizationId, archivedAt: { not: null } },
@@ -918,16 +1006,32 @@ export class ArchiveService {
         });
         if (!existing) return { status: "not_found" };
 
-        const followUps = await tx.followUp.count({ where: { organizationId, taskId: id } });
-        if (followUps > 0) {
-          return {
-            status: "blocked",
-            reason: `Cannot permanently delete task "${existing.title}" because it is still linked to ${followUps} follow-up(s).`,
-          };
-        }
+        // Tasks can always be permanently deleted independently of their linked student or application.
+        // Preserve follow-ups still attached to a student/enquiry; remove task-only follow-ups so none are orphaned.
+        const unlinkedFollowUps = await tx.followUp.updateMany({
+          where: {
+            organizationId,
+            taskId: id,
+            OR: [{ studentId: { not: null } }, { leadId: { not: null } }],
+          },
+          data: { taskId: null },
+        });
+        const deletedFollowUps = await tx.followUp.deleteMany({
+          where: {
+            organizationId,
+            taskId: id,
+            studentId: null,
+            leadId: null,
+          },
+        });
 
         await tx.task.delete({ where: { id_organizationId: { id, organizationId } } });
-        metadata = { ...metadata, title: existing.title };
+        metadata = {
+          ...metadata,
+          title: existing.title,
+          unlinkedFollowUps: unlinkedFollowUps.count,
+          deletedFollowUps: deletedFollowUps.count,
+        };
       } else {
         const existing = await tx.document.findFirst({
           where: { id, organizationId, archivedAt: { not: null } },

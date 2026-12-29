@@ -245,8 +245,15 @@ test("permanentlyDeleteRecord enforces Admin-only access, dependency checks, cle
       },
     },
     task: { count: async () => 0 },
-    followUp: { count: async () => 0 },
-    lead: { count: async () => 0 },
+    followUp: {
+      count: async () => 0,
+      updateMany: async () => ({ count: 0 }),
+      deleteMany: async () => ({ count: 0 }),
+    },
+    lead: {
+      count: async () => 0,
+      updateMany: async () => ({ count: 0 }),
+    },
     userFavorite: {
       deleteMany: async () => {
         deletedModels.push("userFavorite");
@@ -451,3 +458,372 @@ test("restoreRecord rejects active records and warns when parent student is stil
     ForbiddenException,
   );
 });
+
+test("permanent delete resolves circular dependency across student, application, and task without leaving orphans", async () => {
+  const archivedAt = new Date("2026-12-27T09:00:00.000Z");
+
+  const state = {
+    students: [
+      { id: "stu-trash", organizationId: orgId, reference: "PEL-2026-0101", fullName: "Trash Student", archivedAt },
+      { id: "stu-other", organizationId: orgId, reference: "PEL-2026-0102", fullName: "Unrelated Student", archivedAt: null as Date | null },
+    ],
+    applications: [
+      { id: "app-trash", organizationId: orgId, reference: "APP-101", university: "Uni A", program: "MSc", studentId: "stu-trash", archivedAt },
+      { id: "app-other", organizationId: orgId, reference: "APP-102", university: "Uni B", program: "BSc", studentId: "stu-other", archivedAt: null as Date | null },
+    ],
+    documents: [
+      { id: "doc-opt-link", organizationId: orgId, originalName: "cv.pdf", studentId: "stu-trash", applicationId: "app-trash", storageKey: "k1", archivedAt },
+      { id: "doc-other", organizationId: orgId, originalName: "id.pdf", studentId: "stu-other", applicationId: "app-other", storageKey: "k2", archivedAt: null as Date | null },
+    ],
+    tasks: [
+      { id: "task-trash", organizationId: orgId, title: "Chase offer", category: "Application", status: "Pending", studentId: "stu-trash", applicationId: "app-trash", leadId: null as string | null, archivedAt },
+      { id: "task-app-only-active", organizationId: orgId, title: "Upload LOR", category: "Application", status: "Pending", studentId: null as string | null, applicationId: "app-trash", leadId: null as string | null, archivedAt: null as Date | null },
+      { id: "task-other", organizationId: orgId, title: "Other task", category: "General", status: "Pending", studentId: "stu-other", applicationId: "app-other", leadId: null as string | null, archivedAt: null as Date | null },
+    ],
+    leads: [
+      { id: "lead-converted", organizationId: orgId, reference: "ENQ-101", fullName: "Trash Student", convertedStudentId: "stu-trash" as string | null },
+      { id: "lead-other", organizationId: orgId, reference: "ENQ-102", fullName: "Other Lead", convertedStudentId: "stu-other" as string | null },
+    ],
+    followUps: [
+      { id: "fu-task-only", organizationId: orgId, studentId: null as string | null, taskId: "task-trash" as string | null, leadId: null as string | null },
+      { id: "fu-shared-task-student", organizationId: orgId, studentId: "stu-trash" as string | null, taskId: "task-trash" as string | null, leadId: null as string | null },
+      { id: "fu-student-only", organizationId: orgId, studentId: "stu-trash" as string | null, taskId: null as string | null, leadId: null as string | null },
+      { id: "fu-shared-student-lead", organizationId: orgId, studentId: "stu-trash" as string | null, taskId: null as string | null, leadId: "lead-converted" as string | null },
+      { id: "fu-other", organizationId: orgId, studentId: "stu-other" as string | null, taskId: "task-other" as string | null, leadId: null as string | null },
+    ],
+  };
+
+  const auditLogs: Array<{ action: string; entityType: string; entityId: string; metadata: Record<string, unknown> }> = [];
+
+  const matchesNullableDate = (value: Date | null, cond: unknown) => {
+    if (cond === undefined) return true;
+    if (cond === null) return value === null;
+    if (typeof cond === "object" && cond !== null && "not" in cond && (cond as { not: unknown }).not === null) {
+      return value !== null;
+    }
+    return value === cond;
+  };
+
+  const matchesFollowUp = (row: typeof state.followUps[number], where: Record<string, unknown>): boolean => {
+    if (where.organizationId && row.organizationId !== where.organizationId) return false;
+    for (const key of ["studentId", "taskId", "leadId"] as const) {
+      if (!(key in where)) continue;
+      const cond = where[key];
+      if (cond === null && row[key] !== null) return false;
+      if (typeof cond === "string" && row[key] !== cond) return false;
+      if (typeof cond === "object" && cond !== null && "not" in cond && (cond as { not: unknown }).not === null) {
+        if (row[key] === null) return false;
+      }
+    }
+    if (Array.isArray(where.OR)) {
+      return (where.OR as Record<string, unknown>[]).some((clause) => matchesFollowUp(row, clause));
+    }
+    return true;
+  };
+
+  const prisma = {
+    user: { findMany: async () => [] },
+    student: {
+      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+        state.students.find(
+          (s) =>
+            s.id === where.id &&
+            s.organizationId === where.organizationId &&
+            matchesNullableDate(s.archivedAt, where.archivedAt),
+        ) ?? null,
+      delete: async ({ where }: { where: { id_organizationId: { id: string } } }) => {
+        state.students = state.students.filter((s) => s.id !== where.id_organizationId.id);
+      },
+    },
+    application: {
+      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+        state.applications.find(
+          (a) =>
+            a.id === where.id &&
+            a.organizationId === where.organizationId &&
+            matchesNullableDate(a.archivedAt, where.archivedAt),
+        ) ?? null,
+      count: async ({ where }: { where: Record<string, unknown> }) =>
+        state.applications.filter(
+          (a) =>
+            a.organizationId === where.organizationId &&
+            a.studentId === where.studentId &&
+            matchesNullableDate(a.archivedAt, where.archivedAt),
+        ).length,
+      delete: async ({ where }: { where: { id_organizationId: { id: string } } }) => {
+        state.applications = state.applications.filter((a) => a.id !== where.id_organizationId.id);
+      },
+    },
+    document: {
+      count: async ({ where }: { where: Record<string, unknown> }) =>
+        state.documents.filter(
+          (d) =>
+            d.organizationId === where.organizationId &&
+            d.studentId === where.studentId &&
+            matchesNullableDate(d.archivedAt, where.archivedAt),
+        ).length,
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        let count = 0;
+        for (const d of state.documents) {
+          if (d.organizationId === where.organizationId && d.applicationId === where.applicationId) {
+            if ("applicationId" in data) d.applicationId = data.applicationId as string;
+            count += 1;
+          }
+        }
+        return { count };
+      },
+      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+        state.documents.find(
+          (d) =>
+            d.id === where.id &&
+            d.organizationId === where.organizationId &&
+            matchesNullableDate(d.archivedAt, where.archivedAt),
+        ) ?? null,
+      delete: async ({ where }: { where: { id_organizationId: { id: string } } }) => {
+        state.documents = state.documents.filter((d) => d.id !== where.id_organizationId.id);
+      },
+    },
+    task: {
+      count: async ({ where }: { where: Record<string, unknown> }) =>
+        state.tasks.filter(
+          (t) =>
+            t.organizationId === where.organizationId &&
+            t.studentId === where.studentId &&
+            matchesNullableDate(t.archivedAt, where.archivedAt),
+        ).length,
+      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+        state.tasks.find(
+          (t) =>
+            t.id === where.id &&
+            t.organizationId === where.organizationId &&
+            matchesNullableDate(t.archivedAt, where.archivedAt),
+        ) ?? null,
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        let count = 0;
+        for (const t of state.tasks) {
+          if (t.organizationId !== where.organizationId) continue;
+          if ("applicationId" in where && t.applicationId !== where.applicationId) continue;
+          if ("archivedAt" in where && !matchesNullableDate(t.archivedAt, where.archivedAt)) continue;
+          if ("studentId" in where && t.studentId !== where.studentId) continue;
+          if ("leadId" in where && t.leadId !== where.leadId) continue;
+          if ("studentId" in data) t.studentId = data.studentId as string | null;
+          if ("applicationId" in data) t.applicationId = data.applicationId as string | null;
+          count += 1;
+        }
+        return { count };
+      },
+      delete: async ({ where }: { where: { id_organizationId: { id: string } } }) => {
+        state.tasks = state.tasks.filter((t) => t.id !== where.id_organizationId.id);
+      },
+    },
+    lead: {
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        let count = 0;
+        for (const l of state.leads) {
+          if (l.organizationId === where.organizationId && l.convertedStudentId === where.convertedStudentId) {
+            l.convertedStudentId = data.convertedStudentId as string | null;
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    followUp: {
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        let count = 0;
+        for (const fu of state.followUps) {
+          if (matchesFollowUp(fu, where)) {
+            if ("studentId" in data) fu.studentId = data.studentId as string | null;
+            if ("taskId" in data) fu.taskId = data.taskId as string | null;
+            count += 1;
+          }
+        }
+        return { count };
+      },
+      deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
+        const before = state.followUps.length;
+        state.followUps = state.followUps.filter((fu) => !matchesFollowUp(fu, where));
+        return { count: before - state.followUps.length };
+      },
+    },
+    userFavorite: { deleteMany: async () => ({ count: 0 }) },
+    recentRecordView: { deleteMany: async () => ({ count: 0 }) },
+    auditLog: {
+      create: async ({ data }: { data: { action: string; entityType: string; entityId: string; metadata: Record<string, unknown> } }) => {
+        auditLogs.push(data);
+        return {};
+      },
+    },
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(prisma),
+  } as unknown as PrismaService;
+
+  const storage = { delete: async () => {} } as unknown as DocumentStorageService;
+  const service = new ArchiveService(prisma, new AccessScopeService(prisma), storage);
+
+  // 1. Deleting student while children exist fails with actionable active-vs-trashed message
+  await assert.rejects(
+    () => service.permanentlyDeleteRecord(adminActor, "student", "stu-trash"),
+    (err: unknown) =>
+      err instanceof ConflictException &&
+      err.message.includes("1 application(s) in Trash") &&
+      err.message.includes("1 document(s) in Trash") &&
+      err.message.includes("1 task(s) in Trash"),
+  );
+
+  // 2. Permanently delete application independently while parent student is still in Trash
+  const appDel = await service.permanentlyDeleteRecord(adminActor, "application", "app-trash");
+  assert.deepEqual(appDel, { deleted: true, entityType: "application", id: "app-trash" });
+  assert.equal(state.applications.some((a) => a.id === "app-trash"), false);
+  assert.equal(state.students.some((s) => s.id === "stu-trash"), true, "parent student must remain until explicitly deleted");
+  // Optional document link detached without deleting the document
+  assert.equal(state.documents.find((d) => d.id === "doc-opt-link")?.applicationId, null);
+  // Active app-only task reattached to parent student so it is not orphaned
+  assert.equal(state.tasks.find((t) => t.id === "task-app-only-active")?.studentId, "stu-trash");
+  assert.equal(state.tasks.find((t) => t.id === "task-app-only-active")?.applicationId, null);
+  // Trashed task had applicationId cleared
+  assert.equal(state.tasks.find((t) => t.id === "task-trash")?.applicationId, null);
+
+  // 3. Permanently delete trashed task independently while linked student is still in Trash
+  const taskDel = await service.permanentlyDeleteRecord(adminActor, "task", "task-trash");
+  assert.deepEqual(taskDel, { deleted: true, entityType: "task", id: "task-trash" });
+  assert.equal(state.tasks.some((t) => t.id === "task-trash"), false);
+  // Task-only follow-up removed; shared student+task follow-up preserved with taskId cleared
+  assert.equal(state.followUps.some((f) => f.id === "fu-task-only"), false);
+  const sharedTaskStudentFu = state.followUps.find((f) => f.id === "fu-shared-task-student");
+  assert.ok(sharedTaskStudentFu);
+  assert.equal(sharedTaskStudentFu.taskId, null);
+  assert.equal(sharedTaskStudentFu.studentId, "stu-trash");
+
+  // 4. Student still cannot be deleted while active task and trashed document remain
+  await assert.rejects(
+    () => service.permanentlyDeleteRecord(adminActor, "student", "stu-trash"),
+    (err: unknown) =>
+      err instanceof ConflictException &&
+      err.message.includes("1 active task(s)") &&
+      err.message.includes("1 document(s) in Trash"),
+  );
+
+  // Remove remaining doc and trash+delete the reattached task, then student deletes cleanly
+  await service.permanentlyDeleteRecord(adminActor, "document", "doc-opt-link");
+  const activeTask = state.tasks.find((t) => t.id === "task-app-only-active")!;
+  activeTask.archivedAt = archivedAt;
+  await service.permanentlyDeleteRecord(adminActor, "task", "task-app-only-active");
+
+  const stuDel = await service.permanentlyDeleteRecord(adminActor, "student", "stu-trash");
+  assert.deepEqual(stuDel, { deleted: true, entityType: "student", id: "stu-trash" });
+  assert.equal(state.students.some((s) => s.id === "stu-trash"), false);
+  // Converted lead preserved with convertedStudentId unlinked
+  assert.equal(state.leads.find((l) => l.id === "lead-converted")?.convertedStudentId, null);
+  // Student-only follow-up removed; shared lead follow-up preserved with studentId unlinked
+  assert.equal(state.followUps.some((f) => f.id === "fu-student-only"), false);
+  const sharedLeadFu = state.followUps.find((f) => f.id === "fu-shared-student-lead");
+  assert.ok(sharedLeadFu);
+  assert.equal(sharedLeadFu.studentId, null);
+  assert.equal(sharedLeadFu.leadId, "lead-converted");
+
+  // 5. Unrelated records completely untouched
+  assert.equal(state.students.some((s) => s.id === "stu-other"), true);
+  assert.equal(state.applications.some((a) => a.id === "app-other"), true);
+  assert.equal(state.documents.find((d) => d.id === "doc-other")?.applicationId, "app-other");
+  assert.equal(state.tasks.find((t) => t.id === "task-other")?.studentId, "stu-other");
+  assert.equal(state.leads.find((l) => l.id === "lead-other")?.convertedStudentId, "stu-other");
+  assert.equal(state.followUps.some((f) => f.id === "fu-other"), true);
+  assert.equal(auditLogs.at(-1)?.metadata.unlinkedConvertedLeads, 1);
+  assert.equal(auditLogs.at(-1)?.metadata.unlinkedFollowUps, 2);
+  assert.equal(auditLogs.at(-1)?.metadata.deletedFollowUps, 1);
+});
+
+test("listArchived exposes parentArchived for tasks linked to trashed student or application", async () => {
+  const prisma = {
+    user: { findMany: async () => [] },
+    task: {
+      count: async () => 1,
+      findMany: async () => [
+        {
+          id: "task-1",
+          title: "Submit passport",
+          category: "Visa",
+          status: "Pending",
+          archivedAt: new Date("2026-12-27T12:00:00.000Z"),
+          archivedByUserId: null,
+          student: { fullName: "Aisha Khan", archivedAt: new Date("2026-12-27T10:00:00.000Z") },
+          application: { reference: "APP-001", archivedAt: null },
+        },
+      ],
+    },
+  } as unknown as PrismaService;
+
+  const service = new ArchiveService(
+    prisma,
+    new AccessScopeService(prisma),
+    { delete: async () => {} } as unknown as DocumentStorageService,
+  );
+  const res = await service.listArchived(adminActor, { entityType: "task" });
+  assert.equal(res.data[0].parentArchived, true);
+  assert.equal(res.data[0].subtitle, "Visa · Pending · Aisha Khan · APP-001");
+});
+
+test("student permanent delete falls back cleanly when Document.archivedAt migration is pending", async () => {
+  const prisma = {
+    student: {
+      findFirst: async () => ({ id: "stu-1", reference: "PEL-2026-0001", fullName: "Legacy Student" }),
+    },
+    application: { count: async () => 0 },
+    task: { count: async () => 0 },
+    document: {
+      count: async ({ where }: { where: Record<string, unknown> }) => {
+        if ("archivedAt" in where) {
+          throw new Error("Unknown column 'Document.archivedAt' in 'where clause'");
+        }
+        return 2;
+      },
+    },
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(prisma),
+  } as unknown as PrismaService;
+
+  const service = new ArchiveService(
+    prisma,
+    new AccessScopeService(prisma),
+    { delete: async () => {} } as unknown as DocumentStorageService,
+  );
+  await assert.rejects(
+    () => service.permanentlyDeleteRecord(adminActor, "student", "stu-1"),
+    (err: unknown) =>
+      err instanceof ConflictException && err.message.includes("2 linked document(s)"),
+  );
+});
+
+test("permanent delete transaction failure propagates without logging audit entry", async () => {
+  let auditCreated = false;
+  const prisma = {
+    application: {
+      findFirst: async () => ({ id: "app-1", reference: "APP-1", university: "Uni", studentId: "stu-1" }),
+      delete: async () => {
+        throw new Error("DB write failed");
+      },
+    },
+    document: { updateMany: async () => ({ count: 0 }) },
+    task: { updateMany: async () => ({ count: 0 }) },
+    userFavorite: { deleteMany: async () => ({ count: 0 }) },
+    recentRecordView: { deleteMany: async () => ({ count: 0 }) },
+    auditLog: {
+      create: async () => {
+        auditCreated = true;
+        return {};
+      },
+    },
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(prisma),
+  } as unknown as PrismaService;
+
+  const service = new ArchiveService(
+    prisma,
+    new AccessScopeService(prisma),
+    { delete: async () => {} } as unknown as DocumentStorageService,
+  );
+  await assert.rejects(
+    () => service.permanentlyDeleteRecord(adminActor, "application", "app-1"),
+    /DB write failed/,
+  );
+  assert.equal(auditCreated, false);
+});
+

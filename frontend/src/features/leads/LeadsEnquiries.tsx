@@ -1,5 +1,5 @@
 import { apiClient, type EmployeeApiRecord, type LeadApiRecord } from '../../api/apiClient'
-import { useEffect, useState, useCallback, type FormEvent } from 'react'
+import { useEffect, useState, useCallback, useMemo, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import {
   ArchiveActionButton,
@@ -21,23 +21,77 @@ type LeadsEnquiriesProps = {
 const DEFAULT_LEAD_STATUSES = [
   'New',
   'Contacted',
-  'Interested',
   'Follow-up Needed',
+  'Interested',
   'Qualified',
   'Converted',
   'Lost',
 ]
 
-type PipelineKey = '' | 'uncontacted' | 'followUpDue' | 'interested' | 'qualified' | 'closed'
+const LEAD_STATUS_DEFINITIONS: Record<string, string> = {
+  New: 'Incoming enquiry awaiting first outreach.',
+  Contacted: 'Initial outreach completed; awaiting a reply or next step.',
+  'Follow-up Needed': 'Requires another call, message, or scheduled check-in.',
+  Interested: 'Prospective student has expressed clear interest in studying abroad.',
+  Qualified: 'Meets core criteria and is ready for student conversion.',
+  Converted: 'Converted into a student record via Convert to student.',
+  Lost: 'Closed without converting into a student.',
+}
 
-const PIPELINE_FILTERS: { key: PipelineKey; label: string }[] = [
-  { key: '', label: 'All enquiries' },
-  { key: 'uncontacted', label: 'Uncontacted' },
-  { key: 'followUpDue', label: 'Follow-up due' },
-  { key: 'interested', label: 'Interested' },
-  { key: 'qualified', label: 'Qualified' },
-  { key: 'closed', label: 'Closed' },
-]
+type LeadActivityItem = {
+  id: string
+  action: string
+  metadata: unknown
+  createdAt: string
+  actor: { id: string; firstName: string; lastName: string; email: string } | null
+}
+
+function formatLeadActivity(item: LeadActivityItem): string {
+  const meta =
+    item.metadata && typeof item.metadata === 'object'
+      ? (item.metadata as Record<string, unknown>)
+      : null
+  const prev = typeof meta?.previousStatus === 'string' ? meta.previousStatus : null
+  const next = typeof meta?.newStatus === 'string' ? meta.newStatus : null
+
+  if (item.action === 'lead.status_changed' && prev && next) {
+    return `Changed status from ${prev} to ${next}${meta?.source === 'follow_up' ? ' (during follow-up)' : ''}.`
+  }
+  if (item.action === 'lead.created') {
+    return 'Created enquiry.'
+  }
+  if (item.action === 'lead.follow_up_logged') {
+    return 'Logged a follow-up note.'
+  }
+  if (item.action === 'lead.converted') {
+    const ref = typeof meta?.studentReference === 'string' ? ` as ${meta.studentReference}` : ''
+    return `Converted enquiry to student${ref}${prev && next ? ` (${prev} → ${next})` : ''}.`
+  }
+  if (item.action === 'lead.updated') {
+    const fields = Array.isArray(meta?.updatedFields)
+      ? meta.updatedFields.filter((f): f is string => typeof f === 'string')
+      : []
+    const detail = fields.length > 0 ? ` (${fields.join(', ')})` : ''
+    return `Updated enquiry details${detail}.`
+  }
+  if (item.action === 'leads.archived') {
+    return 'Moved enquiry to Trash.'
+  }
+  if (item.action === 'leads.restored') {
+    return 'Restored enquiry from Trash.'
+  }
+  return item.action
+}
+
+type PipelineKey =
+  | ''
+  | 'uncontacted'
+  | 'contacted'
+  | 'followUpNeeded'
+  | 'followUpDue'
+  | 'interested'
+  | 'qualified'
+  | 'closed'
 
 const DEFAULT_LEAD_SOURCES = [
   'Walk-in',
@@ -78,12 +132,30 @@ export default function LeadsEnquiries({
   const canManage = isAdmin || perms.includes('leads.manage')
   const canAssign = isAdmin || perms.includes('leads.assign')
   const canConvert = isAdmin || perms.includes('leads.convert')
+  const canViewActivity =
+    isAdmin ||
+    perms.includes('activity.view.all') ||
+    perms.includes('activity.view.team') ||
+    perms.includes('activity.view.self')
 
   const configuredStatuses = getActiveOptions('LEAD_STATUSES')
-  const baseLeadStatuses = configuredStatuses.length > 0 ? configuredStatuses : DEFAULT_LEAD_STATUSES
-  const leadStatuses = baseLeadStatuses.includes('Interested')
-    ? baseLeadStatuses
-    : [...baseLeadStatuses, 'Interested']
+  const leadStatuses = useMemo(() => {
+    const merged: string[] = []
+    for (const status of DEFAULT_LEAD_STATUSES) {
+      if (!merged.includes(status)) merged.push(status)
+    }
+    for (const status of configuredStatuses) {
+      if (status && !merged.includes(status)) merged.push(status)
+    }
+    return merged
+  }, [configuredStatuses])
+
+  // Converted is strictly managed by the Convert to student workflow, never free-form selection.
+  const editableLeadStatuses = useMemo(
+    () => leadStatuses.filter((status) => status !== 'Converted'),
+    [leadStatuses],
+  )
+
   const configuredSources = getActiveOptions('LEAD_SOURCES')
   const leadSources = configuredSources.length > 0 ? configuredSources : DEFAULT_LEAD_SOURCES
   const countryOptions = getActiveOptions('COUNTRIES')
@@ -91,13 +163,26 @@ export default function LeadsEnquiries({
 
   const [leads, setLeads] = useState<LeadApiRecord[]>([])
   const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
-  const [summary, setSummary] = useState({
+  const [summary, setSummary] = useState<{
+    total: number
+    uncontacted: number
+    contacted: number
+    followUpNeeded: number
+    followUpDue: number
+    interested: number
+    qualified: number
+    closed: number
+    statusCounts: Record<string, number>
+  }>({
     total: 0,
     uncontacted: 0,
+    contacted: 0,
+    followUpNeeded: 0,
     followUpDue: 0,
     interested: 0,
     qualified: 0,
     closed: 0,
+    statusCounts: {},
   })
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -119,8 +204,15 @@ export default function LeadsEnquiries({
   const [bulkBusy, setBulkBusy] = useState(false)
 
   const [selected, setSelected] = useState<LeadApiRecord | null>(null)
+  const [statusUpdating, setStatusUpdating] = useState(false)
+  const [detailError, setDetailError] = useState('')
+  const [detailNotice, setDetailNotice] = useState('')
+  const [leadActivity, setLeadActivity] = useState<LeadActivityItem[]>([])
+  const [activityLoading, setActivityLoading] = useState(false)
+
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingOriginalStatus, setEditingOriginalStatus] = useState<string | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const [duplicates, setDuplicates] = useState<{
@@ -130,6 +222,7 @@ export default function LeadsEnquiries({
 
   const [followUpNote, setFollowUpNote] = useState('')
   const [followUpNextDate, setFollowUpNextDate] = useState('')
+  const [followUpStatus, setFollowUpStatus] = useState('')
   const [convertOpen, setConvertOpen] = useState(false)
   const [convertDob, setConvertDob] = useState('')
 
@@ -160,13 +253,54 @@ export default function LeadsEnquiries({
       setLeads(res.data)
       setTotal(res.pagination.total)
       setTotalPages(Math.max(1, res.pagination.totalPages))
-      if (sumRes) setSummary(sumRes)
+      if (sumRes) {
+        setSummary({
+          total: sumRes.total,
+          uncontacted: sumRes.uncontacted,
+          contacted: sumRes.contacted ?? sumRes.statusCounts?.Contacted ?? 0,
+          followUpNeeded:
+            sumRes.followUpNeeded ?? sumRes.statusCounts?.['Follow-up Needed'] ?? 0,
+          followUpDue: sumRes.followUpDue,
+          interested: sumRes.interested,
+          qualified: sumRes.qualified,
+          closed: sumRes.closed,
+          statusCounts: sumRes.statusCounts ?? {
+            New: sumRes.uncontacted,
+            Contacted: sumRes.contacted ?? 0,
+            'Follow-up Needed': sumRes.followUpNeeded ?? 0,
+            Interested: sumRes.interested,
+            Qualified: sumRes.qualified,
+          },
+        })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Give it another try.')
     } finally {
       setLoading(false)
     }
   }, [page, localSearch, statusFilter, sourceFilter, assigneeFilter, pipelineFilter, sortBy, sortOrder])
+
+  const loadLeadActivity = useCallback(
+    async (leadId: string) => {
+      if (!canViewActivity) {
+        return
+      }
+      setActivityLoading(true)
+      try {
+        const res = await apiClient.listActivity({
+          entityType: 'Lead',
+          entityId: leadId,
+          pageSize: 20,
+        })
+        setLeadActivity(res.data)
+      } catch {
+        setLeadActivity([])
+      } finally {
+        setActivityLoading(false)
+      }
+    },
+    [canViewActivity],
+  )
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -213,28 +347,47 @@ export default function LeadsEnquiries({
     if (!recordToOpen?.id) return
     void apiClient
       .getLead(recordToOpen.id)
-      .then((lead) => setSelected(lead))
+      .then((lead) => {
+        setDetailError('')
+        setDetailNotice('')
+        setSelected(lead)
+      })
       .catch(() => undefined)
   }, [recordToOpen?.id, recordToOpen?.token])
 
   useEffect(() => {
-    if (!selected?.id) return
+    const leadId = selected?.id
+    if (!leadId) return
+    const timer = window.setTimeout(() => {
+      void loadLeadActivity(leadId)
+    }, 0)
     void apiClient
       .recordRecentView({
         entityType: 'Lead',
-        entityId: selected.id,
+        entityId: leadId,
         label: selected.fullName,
       })
       .catch(() => undefined)
-  }, [selected?.id, selected?.fullName])
+    return () => window.clearTimeout(timer)
+  }, [selected?.id, selected?.fullName, loadLeadActivity])
 
   async function ensureEmployeesLoaded() {
     if (!canAssign || employees.length > 0) return
     setEmployees(await apiClient.listAssignableEmployees())
   }
 
+  function openDetail(lead: LeadApiRecord) {
+    setDetailError('')
+    setDetailNotice('')
+    setFollowUpNote('')
+    setFollowUpNextDate('')
+    setFollowUpStatus('')
+    setSelected(lead)
+  }
+
   function openCreate() {
     setEditingId(null)
+    setEditingOriginalStatus(null)
     setForm(EMPTY_FORM)
     setShowForm(true)
     void ensureEmployeesLoaded()
@@ -242,6 +395,7 @@ export default function LeadsEnquiries({
 
   function openEdit(lead: LeadApiRecord) {
     setEditingId(lead.id)
+    setEditingOriginalStatus(lead.status)
     setForm({
       fullName: lead.fullName,
       phone: lead.phone,
@@ -263,12 +417,38 @@ export default function LeadsEnquiries({
     void ensureEmployeesLoaded()
   }
 
+  async function handleQuickStatusChange(nextStatus: string) {
+    if (!selected || !canManage || selected.convertedStudentId) return
+    if (!nextStatus || nextStatus === selected.status) return
+
+    setStatusUpdating(true)
+    setDetailError('')
+    setDetailNotice('')
+    setError('')
+    try {
+      const previousStatus = selected.status
+      const updated = await apiClient.updateLead(selected.id, { status: nextStatus })
+      setSelected(updated)
+      setLeads((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
+      setDetailNotice(`Status updated from ${previousStatus} to ${updated.status}.`)
+      setNotice(`Updated ${updated.reference} status to ${updated.status}.`)
+      await Promise.all([load(), loadLeadActivity(updated.id)])
+    } catch (err) {
+      setDetailError(err instanceof Error ? err.message : 'Could not update status.')
+    } finally {
+      setStatusUpdating(false)
+    }
+  }
+
   async function handleSave(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     setError('')
     setNotice('')
+    setDetailError('')
+    setDetailNotice('')
     try {
+      const statusChanged = !editingId || form.status !== editingOriginalStatus
       const payload: Record<string, unknown> = {
         fullName: form.fullName,
         phone: form.phone,
@@ -280,10 +460,10 @@ export default function LeadsEnquiries({
         currentEducation: form.currentEducation,
         academicScore: form.academicScore,
         source: form.source,
-        status: form.status,
         englishProficiency: form.englishProficiency || undefined,
         followUpDate: form.followUpDate || null,
         notes: form.notes || undefined,
+        ...(statusChanged ? { status: form.status } : {}),
         ...(canAssign ? { assignedEmployeeId: form.assignedEmployeeId || null } : {}),
       }
       const saved = editingId
@@ -291,8 +471,17 @@ export default function LeadsEnquiries({
         : await apiClient.createLead(payload)
       setShowForm(false)
       setSelected(saved)
-      setNotice('Changes saved.')
-      await load()
+      setNotice(
+        editingId && form.status !== editingOriginalStatus
+          ? `Changes saved. Status updated to ${saved.status}.`
+          : 'Changes saved.',
+      )
+      setDetailNotice(
+        editingId && form.status !== editingOriginalStatus
+          ? `Status updated from ${editingOriginalStatus} to ${saved.status}.`
+          : 'Enquiry details saved.',
+      )
+      await Promise.all([load(), loadLeadActivity(saved.id)])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save enquiry.')
     } finally {
@@ -305,18 +494,28 @@ export default function LeadsEnquiries({
     if (!selected || !followUpNote.trim()) return
     setSaving(true)
     setError('')
+    setDetailError('')
+    setDetailNotice('')
     try {
       const updated = await apiClient.addLeadFollowUp(selected.id, {
         note: followUpNote.trim(),
         followUpDate: followUpNextDate || undefined,
+        ...(followUpStatus ? { status: followUpStatus } : {}),
       })
+      const statusNote =
+        followUpStatus && followUpStatus !== selected.status
+          ? ` Status updated to ${updated.status}.`
+          : ''
       setSelected(updated)
+      setLeads((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
       setFollowUpNote('')
       setFollowUpNextDate('')
-      setNotice('Follow-up logged and task synced.')
-      await load()
+      setFollowUpStatus('')
+      setDetailNotice(`Follow-up logged and task synced.${statusNote}`)
+      setNotice(`Follow-up logged and task synced.${statusNote}`)
+      await Promise.all([load(), loadLeadActivity(updated.id)])
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not log follow-up.')
+      setDetailError(err instanceof Error ? err.message : 'Could not log follow-up.')
     } finally {
       setSaving(false)
     }
@@ -327,6 +526,7 @@ export default function LeadsEnquiries({
     if (!selected || !convertDob) return
     setSaving(true)
     setError('')
+    setDetailError('')
     try {
       const result = await apiClient.convertLead(selected.id, {
         dateOfBirth: convertDob,
@@ -334,10 +534,11 @@ export default function LeadsEnquiries({
       setSelected(result.lead)
       setConvertOpen(false)
       setConvertDob('')
+      setDetailNotice(`Converted to student ${result.student.reference}.`)
       setNotice(`Converted to student ${result.student.reference}.`)
-      await load()
+      await Promise.all([load(), loadLeadActivity(result.lead.id)])
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not convert enquiry.')
+      setDetailError(err instanceof Error ? err.message : 'Could not convert enquiry.')
     } finally {
       setSaving(false)
     }
@@ -349,6 +550,7 @@ export default function LeadsEnquiries({
       setError('Select a new status or assignee to apply.')
       return
     }
+    const touchedSelected = selected && selectedIds.includes(selected.id) ? selected.id : null
     setBulkBusy(true)
     setError('')
     setNotice('')
@@ -372,12 +574,35 @@ export default function LeadsEnquiries({
         }.`,
       )
       await load()
+      if (touchedSelected) {
+        const refreshed = await apiClient.getLead(touchedSelected).catch(() => null)
+        if (refreshed) {
+          setSelected(refreshed)
+          await loadLeadActivity(refreshed.id)
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bulk update failed.')
     } finally {
       setBulkBusy(false)
     }
   }
+
+  const getStatusCount = (status: string): number => {
+    if (status in summary.statusCounts) {
+      return summary.statusCounts[status] ?? 0
+    }
+    if (status === 'New') return summary.uncontacted
+    if (status === 'Contacted') return summary.contacted
+    if (status === 'Follow-up Needed') return summary.followUpNeeded
+    if (status === 'Interested') return summary.interested
+    if (status === 'Qualified') return summary.qualified
+    return 0
+  }
+
+  const statusFormOptions = editingId && editingOriginalStatus === 'Converted'
+    ? ['Converted']
+    : editableLeadStatuses
 
   return (
     <div className="leads-page pel-module-shell">
@@ -403,40 +628,57 @@ export default function LeadsEnquiries({
       {notice && <div className="pel-inline-alert is-success" role="status">{notice}</div>}
 
       <div
-        aria-label="Enquiry pipeline filters"
+        aria-label="Enquiry status filters"
         role="tablist"
         style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}
       >
-        {PIPELINE_FILTERS.map((item) => {
-          const count =
-            item.key === ''
-              ? summary.total
-              : item.key === 'uncontacted'
-                ? summary.uncontacted
-                : item.key === 'followUpDue'
-                  ? summary.followUpDue
-                  : item.key === 'interested'
-                    ? summary.interested
-                    : item.key === 'qualified'
-                      ? summary.qualified
-                      : summary.closed
-          const active = pipelineFilter === item.key
+        <button
+          aria-selected={statusFilter === '' && pipelineFilter === ''}
+          className={`pel-tab-btn${statusFilter === '' && pipelineFilter === '' ? ' is-active' : ''}`}
+          onClick={() => {
+            setPage(1)
+            setStatusFilter('')
+            setPipelineFilter('')
+          }}
+          role="tab"
+          type="button"
+        >
+          All enquiries <span style={{ opacity: 0.75, marginLeft: 4 }}>({summary.total})</span>
+        </button>
+        {leadStatuses.map((status) => {
+          const active = statusFilter === status && pipelineFilter === ''
           return (
             <button
               aria-selected={active}
               className={`pel-tab-btn${active ? ' is-active' : ''}`}
-              key={item.key || 'all'}
+              key={status}
               onClick={() => {
                 setPage(1)
-                setPipelineFilter(item.key)
+                setPipelineFilter('')
+                setStatusFilter(status)
               }}
               role="tab"
+              title={LEAD_STATUS_DEFINITIONS[status] ?? undefined}
               type="button"
             >
-              {item.label} <span style={{ opacity: 0.75, marginLeft: 4 }}>({count})</span>
+              {status} <span style={{ opacity: 0.75, marginLeft: 4 }}>({getStatusCount(status)})</span>
             </button>
           )
         })}
+        <button
+          aria-selected={pipelineFilter === 'followUpDue'}
+          className={`pel-tab-btn${pipelineFilter === 'followUpDue' ? ' is-active' : ''}`}
+          onClick={() => {
+            setPage(1)
+            setStatusFilter('')
+            setPipelineFilter('followUpDue')
+          }}
+          role="tab"
+          title="Open enquiries whose scheduled follow-up date is today or overdue."
+          type="button"
+        >
+          Follow-up due <span style={{ opacity: 0.75, marginLeft: 4 }}>({summary.followUpDue})</span>
+        </button>
       </div>
 
       <section className="pel-filter-bar">
@@ -454,6 +696,7 @@ export default function LeadsEnquiries({
           aria-label="Filter by status"
           onChange={(e) => {
             setPage(1)
+            setPipelineFilter('')
             setStatusFilter(e.target.value)
           }}
           value={statusFilter}
@@ -530,7 +773,7 @@ export default function LeadsEnquiries({
             value={bulkStatus}
           >
             <option value="">Set status…</option>
-            {leadStatuses.filter((s) => s !== 'Converted').map((status) => (
+            {editableLeadStatuses.map((status) => (
               <option key={status} value={status}>{status}</option>
             ))}
           </select>
@@ -663,7 +906,7 @@ export default function LeadsEnquiries({
                         </span>
                       </td>
                       <td>
-                        <button className="pel-link-btn" onClick={() => setSelected(lead)} type="button">
+                        <button className="pel-link-btn" onClick={() => openDetail(lead)} type="button">
                           View
                         </button>
                         {canManage && !lead.convertedStudentId && (
@@ -700,12 +943,51 @@ export default function LeadsEnquiries({
               </div>
               <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
             </div>
+
+            {detailError && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
+                {detailError}
+              </div>
+            )}
+            {detailNotice && (
+              <div className="pel-inline-alert is-success" role="status" style={{ marginBottom: 12 }}>
+                {detailNotice}
+              </div>
+            )}
+
             <div className="pel-detail-grid">
               <div>
                 <span>Status</span>
-                <strong>
-                  <span className={getStatusBadgeClass(selected.status)}>{selected.status}</span>
-                </strong>
+                {canManage && !selected.convertedStudentId ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <select
+                        aria-label="Enquiry status"
+                        disabled={statusUpdating}
+                        onChange={(e) => void handleQuickStatusChange(e.target.value)}
+                        value={selected.status}
+                      >
+                        {selected.status && !editableLeadStatuses.includes(selected.status) && (
+                          <option value={selected.status}>{selected.status}</option>
+                        )}
+                        {editableLeadStatuses.map((status) => (
+                          <option key={status} value={status}>{status}</option>
+                        ))}
+                      </select>
+                      <span className={getStatusBadgeClass(selected.status)}>
+                        {statusUpdating ? 'Saving…' : selected.status}
+                      </span>
+                    </div>
+                    <small className="pel-muted-note">
+                      {LEAD_STATUS_DEFINITIONS[selected.status] ?? 'Custom status.'}
+                      {canConvert ? ' Use Convert to student for Converted.' : ''}
+                    </small>
+                  </div>
+                ) : (
+                  <strong>
+                    <span className={getStatusBadgeClass(selected.status)}>{selected.status}</span>
+                  </strong>
+                )}
               </div>
               <div><span>Source</span><strong>{selected.source}</strong></div>
               <div><span>Destination</span><strong>{selected.intendedDestination}</strong></div>
@@ -773,7 +1055,7 @@ export default function LeadsEnquiries({
                   rows={2}
                   value={followUpNote}
                 />
-                <div className="pel-inline-row">
+                <div className="pel-inline-row" style={{ flexWrap: 'wrap' }}>
                   <label>
                     Next follow-up date
                     <input
@@ -781,6 +1063,19 @@ export default function LeadsEnquiries({
                       type="date"
                       value={followUpNextDate}
                     />
+                  </label>
+                  <label>
+                    Update status (optional)
+                    <select
+                      aria-label="Follow-up status update"
+                      onChange={(e) => setFollowUpStatus(e.target.value)}
+                      value={followUpStatus}
+                    >
+                      <option value="">Keep current ({selected.status})</option>
+                      {editableLeadStatuses.map((status) => (
+                        <option key={status} value={status}>{status}</option>
+                      ))}
+                    </select>
                   </label>
                   <button className="pel-primary-action" disabled={saving} type="submit">
                     Log &amp; sync task
@@ -808,6 +1103,29 @@ export default function LeadsEnquiries({
                 </ul>
               )}
             </div>
+
+            {canViewActivity && (
+              <div className="pel-history-list">
+                <h3>Activity history</h3>
+                {activityLoading ? (
+                  <p className="pel-muted-note">Loading activity…</p>
+                ) : leadActivity.length === 0 ? (
+                  <p className="pel-muted-note">No status or record activity recorded yet.</p>
+                ) : (
+                  <ul>
+                    {leadActivity.map((item) => (
+                      <li key={item.id}>
+                        <strong>
+                          {item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : 'System'}
+                        </strong>
+                        <p>{formatLeadActivity(item)}</p>
+                        <small>{formatDateTime(item.createdAt)}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -908,11 +1226,15 @@ export default function LeadsEnquiries({
               <label className="pel-field">
                 <span>Status *</span>
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                  {form.status && !leadStatuses.includes(form.status) && (
+                  {form.status && !statusFormOptions.includes(form.status) && (
                     <option value={form.status}>{form.status}</option>
                   )}
-                  {leadStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                  {statusFormOptions.map((status) => <option key={status} value={status}>{status}</option>)}
                 </select>
+                <small className="pel-muted-note">
+                  {LEAD_STATUS_DEFINITIONS[form.status] ?? 'Custom status.'}
+                  {form.status !== 'Converted' ? ' To mark as Converted, use Convert to student.' : ''}
+                </small>
               </label>
               <label className="pel-field"><span>Follow-up date</span><input type="date" value={form.followUpDate} onChange={(e) => setForm({ ...form, followUpDate: e.target.value })} /></label>
               {canAssign && (
