@@ -245,9 +245,9 @@ test("Dashboard New Enquiries metric counts only status New and formats lead.sta
       },
       findMany: async () => [],
     },
-    application: { groupBy: async () => [], findMany: async () => [] },
+    application: { groupBy: async () => [], findMany: async () => [], count: async () => 0 },
     applicationDeadline: { findMany: async () => [] },
-    task: { findMany: async () => [] },
+    task: { findMany: async () => [], count: async () => 0 },
     auditLog: {
       findMany: async () => [
         {

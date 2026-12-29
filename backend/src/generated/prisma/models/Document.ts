@@ -49,6 +49,8 @@ export type DocumentMinAggregateOutputType = {
   status: $Enums.DocumentStatus | null
   description: string | null
   uploadedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -68,6 +70,8 @@ export type DocumentMaxAggregateOutputType = {
   status: $Enums.DocumentStatus | null
   description: string | null
   uploadedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -87,6 +91,8 @@ export type DocumentCountAggregateOutputType = {
   status: number
   description: number
   uploadedByUserId: number
+  archivedAt: number
+  archivedByUserId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -116,6 +122,8 @@ export type DocumentMinAggregateInputType = {
   status?: true
   description?: true
   uploadedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -135,6 +143,8 @@ export type DocumentMaxAggregateInputType = {
   status?: true
   description?: true
   uploadedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -154,6 +164,8 @@ export type DocumentCountAggregateInputType = {
   status?: true
   description?: true
   uploadedByUserId?: true
+  archivedAt?: true
+  archivedByUserId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -260,6 +272,8 @@ export type DocumentGroupByOutputType = {
   status: $Enums.DocumentStatus
   description: string | null
   uploadedByUserId: string | null
+  archivedAt: Date | null
+  archivedByUserId: string | null
   createdAt: Date
   updatedAt: Date
   _count: DocumentCountAggregateOutputType | null
@@ -302,6 +316,8 @@ export type DocumentWhereInput = {
   status?: Prisma.EnumDocumentStatusFilter<"Document"> | $Enums.DocumentStatus
   description?: Prisma.StringNullableFilter<"Document"> | string | null
   uploadedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -327,6 +343,8 @@ export type DocumentOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   uploadedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -357,6 +375,8 @@ export type DocumentWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumDocumentStatusFilter<"Document"> | $Enums.DocumentStatus
   description?: Prisma.StringNullableFilter<"Document"> | string | null
   uploadedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -382,6 +402,8 @@ export type DocumentOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   uploadedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.DocumentCountOrderByAggregateInput
@@ -409,6 +431,8 @@ export type DocumentScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumDocumentStatusWithAggregatesFilter<"Document"> | $Enums.DocumentStatus
   description?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   uploadedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Document"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Document"> | Date | string
 }
@@ -424,6 +448,8 @@ export type DocumentCreateInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -449,6 +475,8 @@ export type DocumentUncheckedCreateInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -466,6 +494,8 @@ export type DocumentUpdateInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -491,6 +521,8 @@ export type DocumentUncheckedUpdateInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -512,6 +544,8 @@ export type DocumentCreateManyInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -527,6 +561,8 @@ export type DocumentUpdateManyMutationInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -546,6 +582,8 @@ export type DocumentUncheckedUpdateManyInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -586,6 +624,8 @@ export type DocumentCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   description?: Prisma.SortOrder
   uploadedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -609,6 +649,8 @@ export type DocumentMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   description?: Prisma.SortOrder
   uploadedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -628,6 +670,8 @@ export type DocumentMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   description?: Prisma.SortOrder
   uploadedByUserId?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  archivedByUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -860,6 +904,8 @@ export type DocumentCreateWithoutOrganizationInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   student: Prisma.StudentCreateNestedOneWithoutDocumentsInput
@@ -883,6 +929,8 @@ export type DocumentUncheckedCreateWithoutOrganizationInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -933,6 +981,8 @@ export type DocumentScalarWhereInput = {
   status?: Prisma.EnumDocumentStatusFilter<"Document"> | $Enums.DocumentStatus
   description?: Prisma.StringNullableFilter<"Document"> | string | null
   uploadedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
+  archivedAt?: Prisma.DateTimeNullableFilter<"Document"> | Date | string | null
+  archivedByUserId?: Prisma.StringNullableFilter<"Document"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Document"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Document"> | Date | string
 }
@@ -948,6 +998,8 @@ export type DocumentCreateWithoutUploadedByInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -970,6 +1022,8 @@ export type DocumentUncheckedCreateWithoutUploadedByInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -1013,6 +1067,8 @@ export type DocumentCreateWithoutStudentInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -1035,6 +1091,8 @@ export type DocumentUncheckedCreateWithoutStudentInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -1078,6 +1136,8 @@ export type DocumentCreateWithoutApplicationInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -1100,6 +1160,8 @@ export type DocumentUncheckedCreateWithoutApplicationInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -1143,6 +1205,8 @@ export type DocumentCreateWithoutStatusHistoryInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -1167,6 +1231,8 @@ export type DocumentUncheckedCreateWithoutStatusHistoryInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   reviewNotes?: Prisma.DocumentReviewNoteUncheckedCreateNestedManyWithoutDocumentInput
@@ -1199,6 +1265,8 @@ export type DocumentUpdateWithoutStatusHistoryInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1223,6 +1291,8 @@ export type DocumentUncheckedUpdateWithoutStatusHistoryInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewNotes?: Prisma.DocumentReviewNoteUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1239,6 +1309,8 @@ export type DocumentCreateWithoutReviewNotesInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutDocumentsInput
@@ -1263,6 +1335,8 @@ export type DocumentUncheckedCreateWithoutReviewNotesInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedCreateNestedManyWithoutDocumentInput
@@ -1295,6 +1369,8 @@ export type DocumentUpdateWithoutReviewNotesInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1319,6 +1395,8 @@ export type DocumentUncheckedUpdateWithoutReviewNotesInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1338,6 +1416,8 @@ export type DocumentCreateManyOrganizationInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1353,6 +1433,8 @@ export type DocumentUpdateWithoutOrganizationInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   student?: Prisma.StudentUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1376,6 +1458,8 @@ export type DocumentUncheckedUpdateWithoutOrganizationInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1396,6 +1480,8 @@ export type DocumentUncheckedUpdateManyWithoutOrganizationInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1413,6 +1499,8 @@ export type DocumentCreateManyUploadedByInput = {
   storageKey: string
   status?: $Enums.DocumentStatus
   description?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1428,6 +1516,8 @@ export type DocumentUpdateWithoutUploadedByInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1450,6 +1540,8 @@ export type DocumentUncheckedUpdateWithoutUploadedByInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1469,6 +1561,8 @@ export type DocumentUncheckedUpdateManyWithoutUploadedByInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1486,6 +1580,8 @@ export type DocumentCreateManyStudentInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1501,6 +1597,8 @@ export type DocumentUpdateWithoutStudentInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1523,6 +1621,8 @@ export type DocumentUncheckedUpdateWithoutStudentInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1542,6 +1642,8 @@ export type DocumentUncheckedUpdateManyWithoutStudentInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1559,6 +1661,8 @@ export type DocumentCreateManyApplicationInput = {
   status?: $Enums.DocumentStatus
   description?: string | null
   uploadedByUserId?: string | null
+  archivedAt?: Date | string | null
+  archivedByUserId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1574,6 +1678,8 @@ export type DocumentUpdateWithoutApplicationInput = {
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutDocumentsNestedInput
@@ -1596,6 +1702,8 @@ export type DocumentUncheckedUpdateWithoutApplicationInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   statusHistory?: Prisma.DocumentStatusHistoryUncheckedUpdateManyWithoutDocumentNestedInput
@@ -1615,6 +1723,8 @@ export type DocumentUncheckedUpdateManyWithoutApplicationInput = {
   status?: Prisma.EnumDocumentStatusFieldUpdateOperationsInput | $Enums.DocumentStatus
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploadedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  archivedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1674,6 +1784,8 @@ export type DocumentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   status?: boolean
   description?: boolean
   uploadedByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -1702,11 +1814,13 @@ export type DocumentSelectScalar = {
   status?: boolean
   description?: boolean
   uploadedByUserId?: boolean
+  archivedAt?: boolean
+  archivedByUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "studentId" | "applicationId" | "category" | "originalName" | "mimeType" | "sizeBytes" | "sha256" | "storageProvider" | "storageKey" | "status" | "description" | "uploadedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
+export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "studentId" | "applicationId" | "category" | "originalName" | "mimeType" | "sizeBytes" | "sha256" | "storageProvider" | "storageKey" | "status" | "description" | "uploadedByUserId" | "archivedAt" | "archivedByUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
 export type DocumentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   student?: boolean | Prisma.StudentDefaultArgs<ExtArgs>
@@ -1742,6 +1856,8 @@ export type $DocumentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     status: $Enums.DocumentStatus
     description: string | null
     uploadedByUserId: string | null
+    archivedAt: Date | null
+    archivedByUserId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["document"]>
@@ -2133,6 +2249,8 @@ export interface DocumentFieldRefs {
   readonly status: Prisma.FieldRef<"Document", 'DocumentStatus'>
   readonly description: Prisma.FieldRef<"Document", 'String'>
   readonly uploadedByUserId: Prisma.FieldRef<"Document", 'String'>
+  readonly archivedAt: Prisma.FieldRef<"Document", 'DateTime'>
+  readonly archivedByUserId: Prisma.FieldRef<"Document", 'String'>
   readonly createdAt: Prisma.FieldRef<"Document", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Document", 'DateTime'>
 }

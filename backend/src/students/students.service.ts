@@ -439,7 +439,11 @@ export class StudentsService {
     const manualReference = dto.reference?.trim() || "";
     const viewScope = this.scope.resolveScope(actor, "students", "view");
     const effectiveAssigneeId =
-      dto.assignedEmployeeId ?? (viewScope === "assigned" ? actor.id : null);
+      dto.assignedEmployeeId === undefined
+        ? viewScope === "assigned"
+          ? actor.id
+          : null
+        : dto.assignedEmployeeId;
 
     try {
       const result = await this.prisma.$transaction(async (transaction) => {
@@ -639,12 +643,22 @@ export class StudentsService {
             archivedAt: null,
             ...scopeWhere,
           },
-          select: { id: true, assignedEmployeeId: true },
+          select: {
+            id: true,
+            reference: true,
+            assignedEmployeeId: true,
+            assignedEmployee: {
+              select: { id: true, firstName: true, lastName: true },
+            },
+          },
         });
         if (!current) {
           throw new NotFoundException("Student not found");
         }
         previousAssigneeId = current.assignedEmployeeId;
+        const previousAssigneeName = current.assignedEmployee
+          ? `${current.assignedEmployee.firstName} ${current.assignedEmployee.lastName}`.trim()
+          : "Unassigned";
 
         if (typeof data.reference === "string") {
           const conflicting = await transaction.student.findFirst({
@@ -662,9 +676,16 @@ export class StudentsService {
           }
         }
 
-        if (profile.assignedEmployeeId !== undefined) {
+        const assigneeChanged =
+          profile.assignedEmployeeId !== undefined &&
+          profile.assignedEmployeeId !== current.assignedEmployeeId;
+        let newAssigneeName: string | null = null;
+
+        if (!assigneeChanged) {
+          // Do not overwrite or re-validate an unchanged assignment during unrelated edits.
+          delete data.assignedEmployeeId;
+        } else if (profile.assignedEmployeeId === null) {
           if (
-            profile.assignedEmployeeId === null &&
             !this.scope.isAdministrator(actor) &&
             !actor.permissions.includes("students.assign")
           ) {
@@ -672,15 +693,15 @@ export class StudentsService {
               "You do not have permission to unassign students",
             );
           }
-          if (profile.assignedEmployeeId === null) {
-            data.assignedEmployeeId = null;
-          } else {
-            await this.assertAssigneeAvailable(
-              transaction,
-              actor,
-              profile.assignedEmployeeId,
-            );
-          }
+          data.assignedEmployeeId = null;
+          newAssigneeName = "Unassigned";
+        } else if (profile.assignedEmployeeId !== undefined) {
+          const assignee = await this.assertAssigneeAvailable(
+            transaction,
+            actor,
+            profile.assignedEmployeeId,
+          );
+          newAssigneeName = `${assignee.firstName} ${assignee.lastName}`.trim();
         }
 
         if (Object.keys(data).length > 0) {
@@ -710,6 +731,25 @@ export class StudentsService {
               ),
             });
           }
+        }
+
+        if (assigneeChanged) {
+          await transaction.auditLog.create({
+            data: {
+              organizationId: actor.organizationId,
+              actorUserId: actor.id,
+              action: "student.reassigned",
+              entityType: "Student",
+              entityId: studentId,
+              metadata: {
+                reference: current.reference,
+                previousAssigneeId: current.assignedEmployeeId,
+                previousAssigneeName,
+                newAssigneeId: profile.assignedEmployeeId ?? null,
+                newAssigneeName: newAssigneeName ?? "Unassigned",
+              } satisfies Prisma.InputJsonObject,
+            },
+          });
         }
 
         await transaction.auditLog.create({
@@ -901,7 +941,7 @@ export class StudentsService {
     transaction: Prisma.TransactionClient,
     actor: AuthenticatedUser,
     employeeId: string,
-  ): Promise<void> {
+  ): Promise<{ id: string; firstName: string; lastName: string }> {
     const employee = await transaction.user.findFirst({
       where: {
         id: employeeId,
@@ -909,7 +949,7 @@ export class StudentsService {
         status: UserStatus.ACTIVE,
         deactivatedAt: null,
       },
-      select: { id: true },
+      select: { id: true, firstName: true, lastName: true },
     });
     if (!employee) {
       throw new BadRequestException(
@@ -918,5 +958,6 @@ export class StudentsService {
     }
 
     await this.scope.assertCanAssignTo(actor, employeeId, "students.assign");
+    return employee;
   }
 }

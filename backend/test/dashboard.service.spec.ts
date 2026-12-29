@@ -119,6 +119,8 @@ test("dashboard summary scopes metrics, breakdown, deadlines, tasks, and activit
           {
             id: "activity-id",
             action: "student.created",
+            entityType: "Student",
+            entityId: "student-id",
             createdAt: new Date("2026-12-01T10:00:00.000Z"),
             actor: { firstName: "Example", lastName: "Viewer" },
           },
@@ -174,6 +176,8 @@ test("dashboard summary scopes metrics, breakdown, deadlines, tasks, and activit
       person: "Example Viewer",
       action: "registered a student",
       subject: "Student",
+      entityType: "Student",
+      entityId: "student-id",
       occurredAt: "2026-12-01T10:00:00.000Z",
       tone: "green",
     },
@@ -194,7 +198,11 @@ test("employee dashboard metrics and activity are restricted to assigned records
         studentQuery = query;
         return [];
       },
+      findMany: async () => [],
     } as never,
+    lead: { findMany: async () => [] } as never,
+    application: { findMany: async () => [] } as never,
+    task: { findMany: async () => [] } as never,
     auditLog: {
       findMany: async (query: unknown) => {
         activityQuery = query;
@@ -210,9 +218,9 @@ test("employee dashboard metrics and activity are restricted to assigned records
     where: { organizationId, archivedAt: null, assignedEmployeeId: actorId },
     _count: { _all: true },
   });
-  assert.equal(
-    (activityQuery as { where: { actorUserId: string } }).where.actorUserId,
-    actorId,
+  assert.deepEqual(
+    (activityQuery as { where: { OR: unknown[] } }).where.OR,
+    [{ actorUserId: actorId }],
   );
   assert.equal(summary.metrics.activeApplications.status, "not_authorized");
   assert.equal(summary.applicationOverview.status, "not_authorized");

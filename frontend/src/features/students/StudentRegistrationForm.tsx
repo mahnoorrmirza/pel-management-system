@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import type { CustomFieldApiRecord, EmployeeApiRecord } from '../../api/apiClient'
+import type {
+  AssignableEmployeeApiRecord,
+  CustomFieldApiRecord,
+} from '../../api/apiClient'
+import { useAuth } from '../../auth/AuthContext'
+import { formatAssignedLabel } from '../../components/ui/ownershipLabel'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { educationLevels, studentStatuses } from './studentOptions'
 import type { StudentFormValues } from './types'
@@ -8,7 +13,7 @@ type StudentRegistrationFormProps = {
   onCancel: () => void
   onSave: (values: StudentFormValues) => void | Promise<void>
   initialValues?: StudentFormValues
-  employees?: EmployeeApiRecord[]
+  employees?: AssignableEmployeeApiRecord[]
   canAssign?: boolean
   isEditing?: boolean
   isSaving?: boolean
@@ -65,6 +70,7 @@ function StudentRegistrationForm({
   isSaving = false,
   error = null,
 }: StudentRegistrationFormProps) {
+  const { state } = useAuth()
   const { getActiveOptions, getActiveStudentFields } = useWorkspaceSettings()
   const [values, setValues] = useState<StudentFormValues>({
     ...emptyValues,
@@ -435,10 +441,21 @@ function StudentRegistrationForm({
                     aria-readonly="true"
                     name="assignedEmployee"
                     readOnly
-                    value={
-                      values.assignedEmployee ||
-                      (!isEditing ? 'Assigned to you' : 'Unassigned')
-                    }
+                    value={(() => {
+                      const perms = state.user?.permissions ?? []
+                      const defaultsToSelf =
+                        !isEditing &&
+                        !values.assignedEmployeeId &&
+                        !perms.includes('students.view.all') &&
+                        !perms.includes('students.view.team') &&
+                        perms.includes('students.view.assigned')
+                      if (defaultsToSelf) return 'Assigned to you'
+                      return formatAssignedLabel(
+                        values.assignedEmployeeId,
+                        values.assignedEmployee,
+                        state.user?.id,
+                      )
+                    })()}
                   />
                 )}
               </label>

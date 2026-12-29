@@ -714,8 +714,10 @@ test("permanent delete resolves circular dependency across student, application,
   assert.equal(state.students.some((s) => s.id === "stu-trash"), false);
   // Converted lead preserved with convertedStudentId unlinked
   assert.equal(state.leads.find((l) => l.id === "lead-converted")?.convertedStudentId, null);
-  // Student-only follow-up removed; shared lead follow-up preserved with studentId unlinked
+  // Student-only follow-ups (including formerly shared task+student follow-up after task deletion) removed;
+  // shared lead follow-up preserved with studentId unlinked.
   assert.equal(state.followUps.some((f) => f.id === "fu-student-only"), false);
+  assert.equal(state.followUps.some((f) => f.id === "fu-shared-task-student"), false);
   const sharedLeadFu = state.followUps.find((f) => f.id === "fu-shared-student-lead");
   assert.ok(sharedLeadFu);
   assert.equal(sharedLeadFu.studentId, null);
@@ -729,8 +731,8 @@ test("permanent delete resolves circular dependency across student, application,
   assert.equal(state.leads.find((l) => l.id === "lead-other")?.convertedStudentId, "stu-other");
   assert.equal(state.followUps.some((f) => f.id === "fu-other"), true);
   assert.equal(auditLogs.at(-1)?.metadata.unlinkedConvertedLeads, 1);
-  assert.equal(auditLogs.at(-1)?.metadata.unlinkedFollowUps, 2);
-  assert.equal(auditLogs.at(-1)?.metadata.deletedFollowUps, 1);
+  assert.equal(auditLogs.at(-1)?.metadata.unlinkedFollowUps, 1);
+  assert.equal(auditLogs.at(-1)?.metadata.deletedFollowUps, 2);
 });
 
 test("listArchived exposes parentArchived for tasks linked to trashed student or application", async () => {

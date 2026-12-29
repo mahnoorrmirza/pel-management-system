@@ -152,6 +152,7 @@ test("updateCustomField validates existing fieldType and options for SELECT/MULT
 
 test("leads.update cancels linked follow-up task when followUpDate is cleared", async () => {
   let updatedTaskData: Record<string, unknown> | undefined;
+  let cancelledHistoryData: Record<string, unknown> | undefined;
   let updatedLeadData: Record<string, unknown> | undefined;
   const prisma = {
     lead: {
@@ -187,6 +188,12 @@ test("leads.update cancels linked follow-up task when followUpDate is cleared", 
         return {};
       },
     },
+    taskStatusHistory: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        cancelledHistoryData = data;
+        return {};
+      },
+    },
     auditLog: { create: async () => ({}) },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
   } as unknown as PrismaService;
@@ -200,6 +207,7 @@ test("leads.update cancels linked follow-up task when followUpDate is cleared", 
   } as never);
 
   assert.equal(updatedTaskData?.status, "CANCELLED");
+  assert.equal(cancelledHistoryData?.status, "CANCELLED");
   assert.equal(updatedLeadData?.followUpTaskId, null);
 });
 
@@ -360,8 +368,11 @@ test("document storage enforces magic-byte validation and blocks spoofed executa
   }
 });
 
-test("document remove surfaces fileCleanupWarning when storage deletion fails and checks student update scope", async () => {
+test("document remove soft-deletes into Trash, preserves stored file, and checks student update scope", async () => {
   let studentWhereUsed: unknown;
+  let updatedData: Record<string, unknown> | undefined;
+  let storageDeleteCalled = false;
+  let auditAction: string | undefined;
   const prisma = {
     document: {
       findFirst: async ({ where }: { where: Record<string, unknown> }) => {
@@ -373,15 +384,23 @@ test("document remove surfaces fileCleanupWarning when storage deletion fails an
           originalName: "doc.pdf",
         };
       },
-      delete: async () => ({}),
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        updatedData = data;
+        return {};
+      },
     },
-    auditLog: { create: async () => ({}) },
+    auditLog: {
+      create: async ({ data }: { data: { action: string } }) => {
+        auditAction = data.action;
+        return {};
+      },
+    },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
   } as unknown as PrismaService;
 
-  const failingStorage = {
+  const storage = {
     delete: async () => {
-      throw new Error("EACCES: permission denied");
+      storageDeleteCalled = true;
     },
   } as unknown as DocumentStorageService;
 
@@ -392,11 +411,14 @@ test("document remove surfaces fileCleanupWarning when storage deletion fails an
   const result = await new DocumentsService(
     prisma,
     new AccessScopeService(prisma),
-    failingStorage,
+    storage,
   ).remove(employee, otherId);
 
-  assert.equal(result.deleted, true);
-  assert.equal(result.fileCleanupWarning, true);
+  assert.deepEqual(result, { deleted: true, archived: true, id: otherId });
+  assert.ok(updatedData?.archivedAt instanceof Date);
+  assert.equal(updatedData?.archivedByUserId, managerId);
+  assert.equal(auditAction, "documents.archived");
+  assert.equal(storageDeleteCalled, false, "soft-delete must preserve stored file for Trash restore");
   assert.ok(
     JSON.stringify(studentWhereUsed).includes(`"assignedEmployeeId":"${managerId}"`),
     "remove() must enforce students update scope",

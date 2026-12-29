@@ -108,6 +108,38 @@ export class AccessScopeService {
     );
   }
 
+  canAssignOrgWide(
+    actor: AuthenticatedUser,
+    assignPermissionKey: string,
+  ): boolean {
+    if (this.isAdministrator(actor)) {
+      return true;
+    }
+    if (!actor.permissions.includes(assignPermissionKey)) {
+      return false;
+    }
+    if (actor.permissions.includes("employees.view.all")) {
+      return true;
+    }
+    const module = assignPermissionKey.split(".")[0];
+    if (
+      actor.permissions.includes(`${module}.view.all`) ||
+      actor.permissions.includes(`${module}.update.all`)
+    ) {
+      return true;
+    }
+    // Employees explicitly granted `tasks.assign` without a team-scoped task role
+    // can assign tasks to active peers in the same organization.
+    if (
+      assignPermissionKey === "tasks.assign" &&
+      !actor.permissions.includes("tasks.view.team") &&
+      !actor.permissions.includes("tasks.update.team")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   async assertCanAssignTo(
     actor: AuthenticatedUser,
     targetEmployeeId: string,
@@ -120,6 +152,9 @@ export class AccessScopeService {
       throw new ForbiddenException(
         "You do not have permission to assign records to other team members.",
       );
+    }
+    if (this.canAssignOrgWide(actor, assignPermissionKey)) {
+      return;
     }
     const teamIds = await this.getTeamUserIds(actor);
     if (!teamIds.includes(targetEmployeeId)) {

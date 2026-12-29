@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -241,8 +242,13 @@ export class TasksService {
   }
 
   async create(actor: AuthenticatedUser, dto: CreateTaskDto) {
-    const assigneeId = dto.assignedEmployeeId ?? actor.id;
-    await this.assertValidAssignee(actor, assigneeId);
+    // Only default to creator when assignedEmployeeId is omitted; preserve explicit null (Unassigned)
+    // and never inherit a related student's assignee.
+    const assigneeId =
+      dto.assignedEmployeeId === undefined ? actor.id : dto.assignedEmployeeId;
+    if (assigneeId !== null) {
+      await this.assertValidAssignee(actor, assigneeId);
+    }
     await this.assertLinkedEntitiesExist(actor, dto);
 
     const status = dto.status ?? TaskStatus.PENDING;
@@ -286,7 +292,11 @@ export class TasksService {
           action: "task.created",
           entityType: "Task",
           entityId: created.id,
-          metadata: { title: created.title } satisfies Prisma.InputJsonObject,
+          metadata: {
+            title: created.title,
+            assignedEmployeeId: assigneeId,
+            createdByUserId: actor.id,
+          } satisfies Prisma.InputJsonObject,
         },
       });
 
@@ -311,18 +321,52 @@ export class TasksService {
         archivedAt: null,
         ...scopeWhere,
       },
-      select: { id: true, title: true, status: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        assignedEmployeeId: true,
+        createdByUserId: true,
+        assignedEmployee: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+      },
     });
     if (!existing) {
       throw new NotFoundException("Task not found");
     }
 
-    if (dto.assignedEmployeeId !== undefined && dto.assignedEmployeeId !== null) {
-      await this.assertValidAssignee(actor, dto.assignedEmployeeId);
+    const assigneeChanged =
+      dto.assignedEmployeeId !== undefined &&
+      dto.assignedEmployeeId !== existing.assignedEmployeeId;
+
+    let newAssigneeName: string | null = null;
+    if (assigneeChanged) {
+      if (dto.assignedEmployeeId === null) {
+        if (
+          !this.scope.isAdministrator(actor) &&
+          !actor.permissions.includes("tasks.assign") &&
+          existing.assignedEmployeeId !== actor.id
+        ) {
+          throw new ForbiddenException(
+            "You do not have permission to unassign tasks.",
+          );
+        }
+        newAssigneeName = "Unassigned";
+      } else if (dto.assignedEmployeeId !== undefined) {
+        const assignee = await this.assertValidAssignee(
+          actor,
+          dto.assignedEmployeeId,
+        );
+        newAssigneeName = `${assignee.firstName} ${assignee.lastName}`.trim();
+      }
     }
     await this.assertLinkedEntitiesExist(actor, dto);
 
     const statusChanged = dto.status !== undefined && dto.status !== existing.status;
+    const previousAssigneeName = existing.assignedEmployee
+      ? `${existing.assignedEmployee.firstName} ${existing.assignedEmployee.lastName}`.trim()
+      : "Unassigned";
 
     return this.prisma.$transaction(async (transaction) => {
       await transaction.task.update({
@@ -353,20 +397,46 @@ export class TasksService {
           ...(dto.applicationId !== undefined
             ? { applicationId: dto.applicationId }
             : {}),
-          ...(dto.assignedEmployeeId !== undefined
+          ...(assigneeChanged
             ? { assignedEmployeeId: dto.assignedEmployeeId }
             : {}),
         },
       });
 
-      if (statusChanged && dto.status) {
+      const reassignmentNote = assigneeChanged
+        ? `Reassigned from ${previousAssigneeName} to ${newAssigneeName ?? "Unassigned"}`
+        : null;
+
+      if (statusChanged || reassignmentNote) {
+        const noteParts = [dto.statusNote?.trim() || null, reassignmentNote].filter(
+          (part): part is string => Boolean(part),
+        );
         await transaction.taskStatusHistory.create({
           data: {
             organizationId: actor.organizationId,
             taskId: existing.id,
-            status: dto.status,
-            note: dto.statusNote?.trim() || null,
+            status: dto.status ?? existing.status,
+            note: noteParts.length > 0 ? noteParts.join(" · ") : null,
             changedById: actor.id,
+          },
+        });
+      }
+
+      if (assigneeChanged) {
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "task.reassigned",
+            entityType: "Task",
+            entityId: existing.id,
+            metadata: {
+              title: existing.title,
+              previousAssigneeId: existing.assignedEmployeeId,
+              previousAssigneeName,
+              newAssigneeId: dto.assignedEmployeeId ?? null,
+              newAssigneeName: newAssigneeName ?? "Unassigned",
+            } satisfies Prisma.InputJsonObject,
           },
         });
       }
@@ -684,7 +754,7 @@ export class TasksService {
         status: UserStatus.ACTIVE,
         deactivatedAt: null,
       },
-      select: { id: true },
+      select: { id: true, firstName: true, lastName: true },
     });
     if (!employee) {
       throw new BadRequestException(
@@ -692,5 +762,6 @@ export class TasksService {
       );
     }
     await this.scope.assertCanAssignTo(actor, employeeId, "tasks.assign");
+    return employee;
   }
 }

@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -45,6 +46,18 @@ export class EmployeesController {
   })
   list(@CurrentUser() user: AuthenticatedUser) {
     return this.employeesService.list(user);
+  }
+
+  @Get("assignable")
+  @ApiOperation({
+    summary:
+      "List active same-organization employees available for assignment or assignee filtering",
+  })
+  listAssignable(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("permission") permission?: string,
+  ) {
+    return this.employeesService.listAssignable(user, permission);
   }
 
   @Post()

@@ -1,10 +1,15 @@
-import { apiClient, type EmployeeApiRecord, type LeadApiRecord } from '../../api/apiClient'
+import {
+  apiClient,
+  type AssignableEmployeeApiRecord,
+  type LeadApiRecord,
+} from '../../api/apiClient'
 import { useEffect, useState, useCallback, useMemo, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import {
   ArchiveActionButton,
   FavoriteToggleButton,
 } from '../../components/WorkspaceBar'
+import { formatAssignedLabel } from '../../components/ui/ownershipLabel'
 import {
   getDueDateToneClass,
   getStatusBadgeClass,
@@ -162,7 +167,7 @@ export default function LeadsEnquiries({
   const degreeOptions = getActiveOptions('DEGREE_LEVELS')
 
   const [leads, setLeads] = useState<LeadApiRecord[]>([])
-  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [employees, setEmployees] = useState<AssignableEmployeeApiRecord[]>([])
   const [summary, setSummary] = useState<{
     total: number
     uncontacted: number
@@ -310,8 +315,7 @@ export default function LeadsEnquiries({
   }, [load])
 
   useEffect(() => {
-    if (!canAssign) return
-    void apiClient.listAssignableEmployees().then(setEmployees).catch(() => undefined)
+    void apiClient.listAssignableEmployees(canAssign ? 'leads.assign' : undefined).then(setEmployees).catch(() => undefined)
   }, [canAssign])
 
   useEffect(() => {
@@ -373,7 +377,7 @@ export default function LeadsEnquiries({
 
   async function ensureEmployeesLoaded() {
     if (!canAssign || employees.length > 0) return
-    setEmployees(await apiClient.listAssignableEmployees())
+    setEmployees(await apiClient.listAssignableEmployees('leads.assign'))
   }
 
   function openDetail(lead: LeadApiRecord) {
@@ -883,9 +887,11 @@ export default function LeadsEnquiries({
                       </td>
                       <td>{lead.source}</td>
                       <td>
-                        {lead.assignedEmployee
-                          ? `${lead.assignedEmployee.firstName} ${lead.assignedEmployee.lastName}`
-                          : 'Unassigned'}
+                        {formatAssignedLabel(
+                          lead.assignedEmployeeId,
+                          lead.assignedEmployee,
+                          state.user?.id,
+                        )}
                       </td>
                       <td>
                         {lead.followUpDate ? (() => {
@@ -998,9 +1004,11 @@ export default function LeadsEnquiries({
               <div>
                 <span>Assigned employee</span>
                 <strong>
-                  {selected.assignedEmployee
-                    ? `${selected.assignedEmployee.firstName} ${selected.assignedEmployee.lastName}`
-                    : 'Unassigned'}
+                  {formatAssignedLabel(
+                    selected.assignedEmployeeId,
+                    selected.assignedEmployee,
+                    state.user?.id,
+                  )}
                 </strong>
               </div>
               <div>

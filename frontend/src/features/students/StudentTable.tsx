@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext'
+import { formatAssignedLabel } from '../../components/ui/ownershipLabel'
 import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import { useWorkspaceSettings } from '../../settings/WorkspaceSettingsContext'
 import { getInitials } from './studentPresentation'
@@ -10,7 +12,9 @@ type StudentTableProps = {
 }
 
 function StudentTable({ students, onSelectStudent, isFiltered }: StudentTableProps) {
+  const { state } = useAuth()
   const { formatDate } = useWorkspaceSettings()
+  const currentUserId = state.user?.id ?? ''
 
   if (students.length === 0) {
     return (
@@ -67,7 +71,13 @@ function StudentTable({ students, onSelectStudent, isFiltered }: StudentTablePro
               </td>
               <td>{student.intendedDestination}</td>
               <td>{student.educationLevel}</td>
-              <td>{student.assignedEmployee || 'Unassigned'}</td>
+              <td>
+                {formatAssignedLabel(
+                  student.assignedEmployeeId,
+                  student.assignedEmployee,
+                  currentUserId,
+                )}
+              </td>
               <td>{formatDate(student.registrationDate)}</td>
               <td>
                 <span className={getStatusBadgeClass(student.status)}>

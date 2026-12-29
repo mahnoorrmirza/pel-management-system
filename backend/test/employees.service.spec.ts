@@ -447,7 +447,7 @@ test("creating a Manager account accepts MySQL UUIDv1 roleIds, rejects non-UUIDs
   const transaction = {
     user: {
       create: async () => ({ id: createdUserId, organizationId: actor.organizationId }),
-      findUniqueOrThrow: async () => ({
+      findFirstOrThrow: async () => ({
         id: createdUserId,
         organizationId: actor.organizationId,
         email: "amina.manager@example.com",

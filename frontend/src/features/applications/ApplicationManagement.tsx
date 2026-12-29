@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   apiClient,
   type ApplicationApiRecord,
-  type EmployeeApiRecord,
+  type AssignableEmployeeApiRecord,
   type StudentApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import { formatAssignedLabel } from '../../components/ui/ownershipLabel'
 import {
   ArchiveActionButton,
   FavoriteToggleButton,
@@ -79,7 +80,7 @@ export default function ApplicationManagement({
 
   const [applications, setApplications] = useState<ApplicationApiRecord[]>([])
   const [students, setStudents] = useState<StudentApiRecord[]>([])
-  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [employees, setEmployees] = useState<AssignableEmployeeApiRecord[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -160,7 +161,7 @@ export default function ApplicationManagement({
     if (canAssign && employees.length === 0) {
       tasks.push(
         apiClient
-          .listAssignableEmployees()
+          .listAssignableEmployees('applications.assign')
           .then(setEmployees)
           .catch(() => undefined),
       )
@@ -436,9 +437,11 @@ export default function ApplicationManagement({
               <div>
                 <span>Assigned employee</span>
                 <strong>
-                  {selected.assignedEmployee
-                    ? `${selected.assignedEmployee.firstName} ${selected.assignedEmployee.lastName}`
-                    : 'Unassigned'}
+                  {formatAssignedLabel(
+                    selected.assignedEmployeeId,
+                    selected.assignedEmployee,
+                    state.user?.id,
+                  )}
                 </strong>
               </div>
             </div>

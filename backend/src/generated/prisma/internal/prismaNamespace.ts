@@ -2607,6 +2607,8 @@ export const DocumentScalarFieldEnum = {
   status: 'status',
   description: 'description',
   uploadedByUserId: 'uploadedByUserId',
+  archivedAt: 'archivedAt',
+  archivedByUserId: 'archivedByUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3087,7 +3089,8 @@ export const DocumentOrderByRelevanceFieldEnum = {
   storageProvider: 'storageProvider',
   storageKey: 'storageKey',
   description: 'description',
-  uploadedByUserId: 'uploadedByUserId'
+  uploadedByUserId: 'uploadedByUserId',
+  archivedByUserId: 'archivedByUserId'
 } as const
 
 export type DocumentOrderByRelevanceFieldEnum = (typeof DocumentOrderByRelevanceFieldEnum)[keyof typeof DocumentOrderByRelevanceFieldEnum]

@@ -99,6 +99,11 @@ const ACTIVITY_DESCRIPTIONS: Record<
     subject: "Student",
     tone: "blue",
   },
+  "student.reassigned": {
+    action: "reassigned a student",
+    subject: "Student",
+    tone: "blue",
+  },
   "lead.created": {
     action: "logged a new enquiry",
     subject: "Enquiry",
@@ -161,6 +166,11 @@ const ACTIVITY_DESCRIPTIONS: Record<
   },
   "task.created": {
     action: "created a task",
+    subject: "Task",
+    tone: "blue",
+  },
+  "task.reassigned": {
+    action: "reassigned a task",
     subject: "Task",
     tone: "blue",
   },

@@ -144,6 +144,7 @@ function DashboardHome({
     return (
       <EmployeeDashboard
         allowedPages={allowedPages}
+        currentUserId={user.id}
         dashboardError={dashboardState.error}
         greetingName={greetingName}
         isRefreshing={dashboardState.isRefreshing}

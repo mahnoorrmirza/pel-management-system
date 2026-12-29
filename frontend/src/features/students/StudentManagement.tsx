@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   apiClient,
-  type EmployeeApiRecord,
+  type AssignableEmployeeApiRecord,
   type StudentApiRecord,
   type StudentDetailApiRecord,
   type StudentMutationPayload,
@@ -38,6 +38,7 @@ function getErrorMessage(error: unknown) {
 const STUDENT_ACTIVITY_LABELS: Record<string, string> = {
   'student.created': 'registered this student',
   'student.updated': 'updated the student profile',
+  'student.reassigned': 'reassigned this student',
   'students.archived': 'moved this student to Trash',
   'students.restored': 'restored this student from Trash',
   'lead.created': 'created the originating enquiry',
@@ -58,6 +59,7 @@ const STUDENT_ACTIVITY_LABELS: Record<string, string> = {
   'documents.restored': 'restored a document from Trash',
   'task.created': 'created a task',
   'task.updated': 'updated a task',
+  'task.reassigned': 'reassigned a task',
   'task.completed': 'completed a task',
   'tasks.archived': 'moved a task to Trash',
   'tasks.restored': 'restored a task from Trash',
@@ -188,11 +190,13 @@ function StudentManagement({
   const { state } = useAuth()
   const { getActiveOptions } = useWorkspaceSettings()
   const perms = state.user?.permissions ?? []
+  const currentUserId = state.user?.id ?? ''
   const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
   const canAssign = isAdmin || perms.includes('students.assign')
 
   const [students, setStudents] = useState<Student[]>([])
-  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [employees, setEmployees] = useState<AssignableEmployeeApiRecord[]>([])
+  const [filterEmployees, setFilterEmployees] = useState<AssignableEmployeeApiRecord[]>([])
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
@@ -202,6 +206,7 @@ function StudentManagement({
   const [refreshKey, setRefreshKey] = useState(0)
   const [destinationFilter, setDestinationFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
   const [sortOption, setSortOption] = useState<SortOption>('newest')
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
     recordToOpen?.id ?? null,
@@ -256,6 +261,7 @@ function StudentManagement({
             ? studentStatuses.find((status) => status === statusFilter)
             : undefined,
           intendedDestination: destinationFilter || undefined,
+          assignedEmployeeId: assigneeFilter || undefined,
           sortBy,
           sortOrder,
         })
@@ -274,6 +280,7 @@ function StudentManagement({
       active = false
     }
   }, [
+    assigneeFilter,
     destinationFilter,
     effectivePage,
     refreshKey,
@@ -281,6 +288,10 @@ function StudentManagement({
     sortOption,
     statusFilter,
   ])
+
+  useEffect(() => {
+    void apiClient.listAssignableEmployees().then(setFilterEmployees).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!selectedStudentId) return
@@ -322,7 +333,7 @@ function StudentManagement({
 
   async function ensureEmployeesLoaded() {
     if (!canAssign || employees.length > 0) return
-    const list = await apiClient.listAssignableEmployees()
+    const list = await apiClient.listAssignableEmployees('students.assign')
     setEmployees(list)
   }
 
@@ -366,9 +377,11 @@ function StudentManagement({
         if (!target?.backendId) {
           throw new Error('The student record has no backend ID and cannot be updated.')
         }
+        const assignmentChanged =
+          (values.assignedEmployeeId ?? null) !== (target.assignedEmployeeId ?? null)
         const updated = await apiClient.updateStudent(
           target.backendId,
-          toMutationPayload(values, true, canAssign),
+          toMutationPayload(values, true, canAssign && assignmentChanged),
         )
         const mappedUpdated = mapStudent(updated)
         selectedDetailRef.current = mappedUpdated
@@ -422,6 +435,7 @@ function StudentManagement({
   function clearFilters() {
     setDestinationFilter('')
     setStatusFilter('')
+    setAssigneeFilter('')
     onSearchQueryChange('')
     setPage(1)
   }
@@ -584,6 +598,29 @@ function StudentManagement({
                   ))}
                 </select>
               </label>
+              <label>
+                <span>Assigned to</span>
+                <select
+                  aria-label="Filter by assigned employee"
+                  onChange={(event) => {
+                    setAssigneeFilter(event.target.value)
+                    setPage(1)
+                  }}
+                  value={assigneeFilter}
+                >
+                  <option value="">All assignees</option>
+                  {currentUserId && (
+                    <option value={currentUserId}>Assigned to me</option>
+                  )}
+                  {filterEmployees
+                    .filter((emp) => emp.id !== currentUserId)
+                    .map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.firstName} {emp.lastName}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <label className="student-sort-filter">
                 <span>Sort by</span>
                 <select
@@ -608,7 +645,7 @@ function StudentManagement({
                   <option value="name-desc">Name: Z to A</option>
                 </select>
               </label>
-              {(destinationFilter || statusFilter || searchQuery) && (
+              {(destinationFilter || statusFilter || assigneeFilter || searchQuery) && (
                 <button
                   className="student-clear-filters"
                   onClick={clearFilters}
@@ -638,7 +675,7 @@ function StudentManagement({
               <>
                 <StudentTable
                   isFiltered={Boolean(
-                    searchQuery || destinationFilter || statusFilter,
+                    searchQuery || destinationFilter || statusFilter || assigneeFilter,
                   )}
                   onSelectStudent={(id) => setSelectedStudentId(id)}
                   students={students}

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { apiClient, type DocumentApiRecord } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
 import { ArchiveActionButton, FavoriteToggleButton } from '../../components/WorkspaceBar'
+import { formatAssignedLabel } from '../../components/ui/ownershipLabel'
 import {
   formatBadgeLabel,
   getStatusToneClass as statusTone,
@@ -72,6 +73,7 @@ function StudentProfile({
   } = useWorkspaceSettings()
 
   const perms = state.user?.permissions ?? []
+  const currentUserId = state.user?.id ?? ''
   const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
   const canViewDocs = isAdmin || perms.includes('documents.view')
   const canUploadDocs = isAdmin || perms.includes('documents.upload')
@@ -282,7 +284,16 @@ function StudentProfile({
       </header>
 
       <div className="pel-profile-summary-bar">
-        <span>Assigned to <strong>{student.assignedEmployee || 'Unassigned'}</strong></span>
+        <span>
+          Assigned to{' '}
+          <strong>
+            {formatAssignedLabel(
+              student.assignedEmployeeId,
+              student.assignedEmployee,
+              currentUserId,
+            )}
+          </strong>
+        </span>
         <span>
           {student.applications.length} application
           {student.applications.length === 1 ? '' : 's'}
@@ -673,8 +684,20 @@ function StudentProfile({
               {student.assignedEmployee ? getInitials(student.assignedEmployee) : '—'}
             </span>
             <div>
-              <strong>{student.assignedEmployee || 'Unassigned'}</strong>
-              <small>Assigned employee</small>
+              <strong>
+                {formatAssignedLabel(
+                  student.assignedEmployeeId,
+                  student.assignedEmployee,
+                  currentUserId,
+                )}
+              </strong>
+              <small>
+                {student.assignedEmployeeId &&
+                currentUserId &&
+                student.assignedEmployeeId === currentUserId
+                  ? student.assignedEmployee || 'Assigned employee'
+                  : 'Assigned employee'}
+              </small>
             </div>
           </div>
           <dl className="student-detail-grid">

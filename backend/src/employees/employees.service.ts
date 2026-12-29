@@ -76,6 +76,84 @@ export class EmployeesService {
     return employees.map((employee) => this.toEmployeeResponse(employee));
   }
 
+  async listAssignable(
+    actor: AuthenticatedUser,
+    assignPermissionKey?: string,
+  ) {
+    const allowedAssignKeys = new Set([
+      "tasks.assign",
+      "students.assign",
+      "leads.assign",
+      "applications.assign",
+    ]);
+    const validKey =
+      assignPermissionKey && allowedAssignKeys.has(assignPermissionKey)
+        ? assignPermissionKey
+        : undefined;
+
+    let scopeWhere: Prisma.UserWhereInput = { id: actor.id };
+    if (
+      isAdministrator(actor) ||
+      actor.permissions.includes("employees.view.all")
+    ) {
+      scopeWhere = {};
+    } else if (validKey) {
+      if (this.scope.canAssignOrgWide(actor, validKey)) {
+        scopeWhere = {};
+      } else if (actor.permissions.includes(validKey)) {
+        const teamIds = await this.scope.getTeamUserIds(actor);
+        scopeWhere = { id: { in: teamIds } };
+      } else {
+        scopeWhere = { id: actor.id };
+      }
+    } else if (
+      actor.permissions.some((key) =>
+        [
+          "students.view.all",
+          "leads.view.all",
+          "applications.view.all",
+          "tasks.view.all",
+        ].includes(key),
+      )
+    ) {
+      scopeWhere = {};
+    } else if (
+      actor.permissions.some((key) =>
+        [
+          "employees.view.team",
+          "students.view.team",
+          "leads.view.team",
+          "applications.view.team",
+          "tasks.view.team",
+        ].includes(key),
+      )
+    ) {
+      const teamIds = await this.scope.getTeamUserIds(actor);
+      scopeWhere = { id: { in: teamIds } };
+    }
+
+    const employees = await this.prisma.user.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        status: UserStatus.ACTIVE,
+        deactivatedAt: null,
+        ...scopeWhere,
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        jobTitle: true,
+        department: true,
+        status: true,
+      },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+    });
+
+    return employees;
+  }
+
   async findOne(
     actorOrOrganizationId: AuthenticatedUser | string,
     employeeId: string,

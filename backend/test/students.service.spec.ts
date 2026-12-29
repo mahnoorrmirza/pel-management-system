@@ -636,6 +636,9 @@ test("student creation auto-assigns to an assigned-scoped employee so detail and
     reference: `PEL-${year}-0002`,
     assignedEmployeeId: employeeId,
     createdByUserId: employeeId,
+    applications: [],
+    documents: [],
+    tasks: [],
   };
   const transaction = {
     $queryRaw: async () => [{ id: organizationId }],
@@ -664,6 +667,10 @@ test("student creation auto-assigns to an assigned-scoped employee so detail and
       },
       findMany: async () => [persisted],
     },
+    application: { findMany: async () => [] },
+    document: { findMany: async () => [] },
+    task: { findMany: async () => [] },
+    followUp: { findMany: async () => [] },
     auditLog: { findMany: async () => [] },
     $transaction: async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),

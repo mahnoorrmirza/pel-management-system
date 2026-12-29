@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   apiClient,
   type ApplicationApiRecord,
-  type EmployeeApiRecord,
+  type AssignableEmployeeApiRecord,
   type LeadApiRecord,
   type StudentApiRecord,
   type TaskApiRecord,
@@ -12,6 +12,10 @@ import {
   ArchiveActionButton,
   FavoriteToggleButton,
 } from '../../components/WorkspaceBar'
+import {
+  formatAssignedLabel,
+  formatPersonName,
+} from '../../components/ui/ownershipLabel'
 import {
   formatBadgeLabel,
   getDueDateToneClass,
@@ -65,14 +69,14 @@ const DEFAULT_CATEGORIES = [
   'General',
 ]
 
-function emptyTaskForm() {
+function emptyTaskForm(defaultAssigneeId = '') {
   return {
     title: '',
     category: 'General',
     priority: 'MEDIUM' as TaskApiRecord['priority'],
     status: 'PENDING' as TaskApiRecord['status'],
     dueAt: new Date().toISOString().slice(0, 10),
-    assignedEmployeeId: '',
+    assignedEmployeeId: defaultAssigneeId,
     studentId: '',
     leadId: '',
     applicationId: '',
@@ -88,18 +92,22 @@ export default function TaskManagement({
   const { state } = useAuth()
   const { getActiveOptions, formatDate, formatDateTime } = useWorkspaceSettings()
   const perms = state.user?.permissions ?? []
+  const currentUserId = state.user?.id ?? ''
   const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
   const canManage = isAdmin || perms.includes('tasks.manage')
+  const canAssign = isAdmin || perms.includes('tasks.assign')
 
   const configuredCategories = getActiveOptions('TASK_CATEGORIES')
   const categories = configuredCategories.length > 0 ? configuredCategories : DEFAULT_CATEGORIES
 
   const [view, setView] = useState<string>('open')
   const [priorityFilter, setPriorityFilter] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
   const [localSearch, setLocalSearch] = useState(searchQuery)
   const [tasks, setTasks] = useState<TaskApiRecord[]>([])
   const [followUps, setFollowUps] = useState<FollowUpRecord[]>([])
-  const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [assignableEmployees, setAssignableEmployees] = useState<AssignableEmployeeApiRecord[]>([])
+  const [filterEmployees, setFilterEmployees] = useState<AssignableEmployeeApiRecord[]>([])
   const [students, setStudents] = useState<StudentApiRecord[]>([])
   const [leads, setLeads] = useState<LeadApiRecord[]>([])
   const [applications, setApplications] = useState<ApplicationApiRecord[]>([])
@@ -113,8 +121,10 @@ export default function TaskManagement({
   const [selected, setSelected] = useState<TaskApiRecord | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const [editingTask, setEditingTask] = useState<TaskApiRecord | null>(null)
+  const [initialAssigneeId, setInitialAssigneeId] = useState('')
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState(emptyTaskForm())
+  const [form, setForm] = useState(() => emptyTaskForm(currentUserId))
 
   const [showFollowUpForm, setShowFollowUpForm] = useState(false)
   const [followUpForm, setFollowUpForm] = useState({
@@ -145,6 +155,7 @@ export default function TaskManagement({
         const res = await apiClient.listTasks({
           view,
           priority: priorityFilter || undefined,
+          assignedEmployeeId: assigneeFilter || undefined,
           search: localSearch.trim() || undefined,
           page,
           pageSize: 20,
@@ -158,7 +169,7 @@ export default function TaskManagement({
     } finally {
       setLoading(false)
     }
-  }, [view, priorityFilter, localSearch, page])
+  }, [view, priorityFilter, assigneeFilter, localSearch, page])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -166,6 +177,10 @@ export default function TaskManagement({
     }, 0)
     return () => window.clearTimeout(timer)
   }, [load])
+
+  useEffect(() => {
+    void apiClient.listAssignableEmployees().then(setFilterEmployees).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!recordToOpen?.id) return
@@ -185,8 +200,13 @@ export default function TaskManagement({
 
   async function ensurePickerData() {
     const jobs: Promise<void>[] = []
-    if (employees.length === 0) {
-      jobs.push(apiClient.listAssignableEmployees().then(setEmployees).catch(() => undefined))
+    if (canAssign && assignableEmployees.length === 0) {
+      jobs.push(
+        apiClient
+          .listAssignableEmployees('tasks.assign')
+          .then(setAssignableEmployees)
+          .catch(() => undefined),
+      )
     }
     if (students.length === 0) {
       jobs.push(
@@ -217,20 +237,25 @@ export default function TaskManagement({
 
   async function openCreate() {
     setEditingTaskId(null)
-    setForm(emptyTaskForm())
+    setEditingTask(null)
+    setInitialAssigneeId(currentUserId)
+    setForm(emptyTaskForm(currentUserId))
     setShowForm(true)
     await ensurePickerData()
   }
 
   async function openEdit(task: TaskApiRecord) {
     setEditingTaskId(task.id)
+    setEditingTask(task)
+    const currentAssigneeId = task.assignedEmployeeId ?? ''
+    setInitialAssigneeId(currentAssigneeId)
     setForm({
       title: task.title,
       category: task.category,
       priority: task.priority,
       status: task.status,
       dueAt: task.dueAt.slice(0, 10),
-      assignedEmployeeId: task.assignedEmployeeId ?? '',
+      assignedEmployeeId: currentAssigneeId,
       studentId: task.studentId ?? '',
       leadId: task.leadId ?? '',
       applicationId: task.applicationId ?? '',
@@ -277,11 +302,21 @@ export default function TaskManagement({
         dueAt: form.dueAt,
         description: form.description.trim() || null,
         notes: form.notes.trim() || null,
-        assignedEmployeeId: form.assignedEmployeeId || null,
         studentId: form.studentId || null,
         leadId: form.leadId || null,
         applicationId: form.applicationId || null,
-        ...(editingTaskId ? { status: form.status } : {}),
+        ...(editingTaskId
+          ? {
+              status: form.status,
+              ...(canAssign && form.assignedEmployeeId !== initialAssigneeId
+                ? { assignedEmployeeId: form.assignedEmployeeId || null }
+                : {}),
+            }
+          : {
+              assignedEmployeeId: canAssign
+                ? form.assignedEmployeeId || null
+                : currentUserId || null,
+            }),
       }
       if (editingTaskId) {
         const updated = await apiClient.updateTask(editingTaskId, payload)
@@ -293,7 +328,8 @@ export default function TaskManagement({
       }
       setShowForm(false)
       setEditingTaskId(null)
-      setForm(emptyTaskForm())
+      setEditingTask(null)
+      setForm(emptyTaskForm(currentUserId))
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save task.')
@@ -411,6 +447,26 @@ export default function TaskManagement({
             <option value="">All priorities</option>
             {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
+          <select
+            aria-label="Filter by assigned employee"
+            onChange={(e) => {
+              setPage(1)
+              setAssigneeFilter(e.target.value)
+            }}
+            value={assigneeFilter}
+          >
+            <option value="">All assignees</option>
+            {currentUserId && (
+              <option value={currentUserId}>Assigned to me</option>
+            )}
+            {filterEmployees
+              .filter((emp) => emp.id !== currentUserId)
+              .map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.firstName} {emp.lastName}
+                </option>
+              ))}
+          </select>
         </section>
         </>
       )}
@@ -502,9 +558,16 @@ export default function TaskManagement({
                         </td>
                         <td>{linked}</td>
                         <td>
-                          {task.assignedEmployee
-                            ? `${task.assignedEmployee.firstName} ${task.assignedEmployee.lastName}`
-                            : 'Unassigned'}
+                          <strong>
+                            {formatAssignedLabel(
+                              task.assignedEmployeeId,
+                              task.assignedEmployee,
+                              currentUserId,
+                            )}
+                          </strong>
+                          <small>
+                            Created by {formatPersonName(task.createdBy, 'System')}
+                          </small>
                         </td>
                         <td><span className={getStatusBadgeClass(task.priority)}>{task.priority}</span></td>
                         <td>
@@ -575,12 +638,18 @@ export default function TaskManagement({
             </div>
             <div className="pel-detail-grid">
               <div>
-                <span>Assignee</span>
+                <span>Assigned to</span>
                 <strong>
-                  {selected.assignedEmployee
-                    ? `${selected.assignedEmployee.firstName} ${selected.assignedEmployee.lastName}`
-                    : 'Unassigned'}
+                  {formatAssignedLabel(
+                    selected.assignedEmployeeId,
+                    selected.assignedEmployee,
+                    currentUserId,
+                  )}
                 </strong>
+              </div>
+              <div>
+                <span>Created by</span>
+                <strong>{formatPersonName(selected.createdBy, 'System')}</strong>
               </div>
               <div><span>Student</span><strong>{selected.student ? `${selected.student.fullName} (${selected.student.reference})` : '—'}</strong></div>
               <div><span>Enquiry</span><strong>{selected.lead ? `${selected.lead.fullName} (${selected.lead.reference})` : '—'}</strong></div>
@@ -708,13 +777,51 @@ export default function TaskManagement({
                 <input required type="date" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} />
               </label>
               <label className="pel-field">
-                <span>Assign to</span>
-                <select value={form.assignedEmployeeId} onChange={(e) => setForm({ ...form, assignedEmployeeId: e.target.value })}>
-                  <option value="">Myself</option>
-                  {employees.filter((e) => e.status === 'ACTIVE').map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
-                  ))}
-                </select>
+                <span>Assigned to</span>
+                {canAssign ? (
+                  <select
+                    aria-label="Assigned to"
+                    value={form.assignedEmployeeId}
+                    onChange={(e) => setForm({ ...form, assignedEmployeeId: e.target.value })}
+                  >
+                    <option value="">Unassigned</option>
+                    {currentUserId && state.user && (
+                      <option value={currentUserId}>
+                        {state.user.firstName} {state.user.lastName} (you)
+                      </option>
+                    )}
+                    {assignableEmployees
+                      .filter((emp) => emp.status === 'ACTIVE' && emp.id !== currentUserId)
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.firstName} {emp.lastName}
+                        </option>
+                      ))}
+                    {editingTask?.assignedEmployeeId &&
+                      editingTask.assignedEmployeeId !== currentUserId &&
+                      !assignableEmployees.some(
+                        (emp) => emp.id === editingTask.assignedEmployeeId,
+                      ) && (
+                        <option value={editingTask.assignedEmployeeId}>
+                          {formatPersonName(editingTask.assignedEmployee, 'Current assignee')}
+                        </option>
+                      )}
+                  </select>
+                ) : (
+                  <input
+                    aria-readonly="true"
+                    readOnly
+                    value={
+                      editingTask
+                        ? formatAssignedLabel(
+                            editingTask.assignedEmployeeId,
+                            editingTask.assignedEmployee,
+                            currentUserId,
+                          )
+                        : 'Assigned to you'
+                    }
+                  />
+                )}
               </label>
               <label className="pel-field">
                 <span>Link student</span>

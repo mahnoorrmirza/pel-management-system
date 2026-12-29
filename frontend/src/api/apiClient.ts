@@ -145,6 +145,7 @@ export interface StudentListQuery {
   search?: string
   status?: StudentStatus
   intendedDestination?: string
+  assignedEmployeeId?: string
   sortBy: 'createdAt' | 'fullName'
   sortOrder: 'asc' | 'desc'
 }
@@ -332,6 +333,16 @@ export interface EmployeeApiRecord {
   createdAt: string
   updatedAt: string
   roles: AuthenticatedRole[]
+}
+
+export interface AssignableEmployeeApiRecord {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  jobTitle: string | null
+  department: string | null
+  status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'
 }
 
 export interface RoleApiRecord {
@@ -703,6 +714,23 @@ function isEmployeeApiRecord(value: unknown): value is EmployeeApiRecord {
   )
 }
 
+function isAssignableEmployeeApiRecord(
+  value: unknown,
+): value is AssignableEmployeeApiRecord {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.firstName === 'string' &&
+    typeof value.lastName === 'string' &&
+    typeof value.email === 'string' &&
+    (typeof value.jobTitle === 'string' || value.jobTitle === null || value.jobTitle === undefined) &&
+    (typeof value.department === 'string' || value.department === null || value.department === undefined) &&
+    (value.status === 'INVITED' ||
+      value.status === 'ACTIVE' ||
+      value.status === 'DEACTIVATED')
+  )
+}
+
 function isStudentListResponse(value: unknown): value is StudentListResponse {
   if (!isRecord(value) || !isRecord(value.pagination)) return false
   const { page, pageSize, total, totalPages } = value.pagination
@@ -1042,6 +1070,7 @@ export function createApiClient({
         search: query.search,
         status: query.status,
         intendedDestination: query.intendedDestination,
+        assignedEmployeeId: query.assignedEmployeeId,
       })
       const response = await request<unknown>(`students${qs}`)
       if (!isStudentListResponse(response)) {
@@ -1606,12 +1635,34 @@ export function createApiClient({
       )
     },
 
-    // Assignable employees helper (returns empty array if forbidden)
-    async listAssignableEmployees(): Promise<EmployeeApiRecord[]> {
+    // Assignable active same-organization employees helper
+    async listAssignableEmployees(
+      permission?: string,
+    ): Promise<AssignableEmployeeApiRecord[]> {
+      try {
+        const res = await request<unknown>(
+          `employees/assignable${toQueryString({ permission })}`,
+        )
+        if (Array.isArray(res) && res.every(isAssignableEmployeeApiRecord)) {
+          return res.filter((emp) => emp.status === 'ACTIVE')
+        }
+      } catch {
+        // Fallback for older backends that do not yet expose /employees/assignable.
+      }
       try {
         const res = await request<unknown>('employees')
         if (!Array.isArray(res) || !res.every(isEmployeeApiRecord)) return []
         return res
+          .filter((emp) => emp.status === 'ACTIVE')
+          .map((emp) => ({
+            id: emp.id,
+            firstName: emp.firstName,
+            lastName: emp.lastName,
+            email: emp.email,
+            jobTitle: emp.jobTitle,
+            department: emp.department,
+            status: emp.status,
+          }))
       } catch {
         return []
       }

@@ -9,12 +9,14 @@ import { getSessionGreeting } from '../auth/dashboardGreeting'
 import { PAGE_LABELS } from '../auth/navigation'
 import type { DashboardSummary, Statistic } from '../data/dashboardData'
 import type { SearchPage } from '../features/global-search/types'
+import { formatAssignedLabel } from './ui/ownershipLabel'
 import ActivityFeed from './ActivityFeed'
 import StatCard from './StatCard'
 import { WorkspaceQuickPanel } from './WorkspaceBar'
 
 type EmployeeDashboardProps = {
   summary: DashboardSummary | null
+  currentUserId: string
   isRefreshing: boolean
   dashboardError: string | null
   allowedPages: Set<string>
@@ -58,6 +60,7 @@ function priorityTone(priority: string): string {
 
 export default function EmployeeDashboard({
   summary,
+  currentUserId,
   isRefreshing,
   dashboardError,
   allowedPages,
@@ -71,6 +74,7 @@ export default function EmployeeDashboard({
   const [myTasks, setMyTasks] = useState<TaskApiRecord[]>([])
   const [completedTaskCount, setCompletedTaskCount] = useState<number | null>(null)
   const [pendingTaskCount, setPendingTaskCount] = useState<number | null>(null)
+  const [overdueTaskCount, setOverdueTaskCount] = useState<number | null>(null)
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
   const [workLoadError, setWorkLoadError] = useState<string | null>(null)
   const [workLoaded, setWorkLoaded] = useState(false)
@@ -82,6 +86,7 @@ export default function EmployeeDashboard({
   const greeting = useMemo(() => getSessionGreeting(greetingName), [greetingName])
 
   const loadPersonalWork = useCallback(async () => {
+    if (!currentUserId) return
     setWorkLoadError(null)
     try {
       const requests: Promise<unknown>[] = []
@@ -91,6 +96,7 @@ export default function EmployeeDashboard({
         keys.push('students')
         requests.push(
           apiClient.listStudents({
+            assignedEmployeeId: currentUserId,
             page: 1,
             pageSize: 5,
             sortBy: 'createdAt',
@@ -102,15 +108,27 @@ export default function EmployeeDashboard({
         keys.push('openTasks')
         requests.push(
           apiClient.listTasks({
+            view: 'open',
+            assignedEmployeeId: currentUserId,
             page: 1,
             pageSize: 12,
             sortOrder: 'asc',
           }),
         )
+        keys.push('overdueTasks')
+        requests.push(
+          apiClient.listTasks({
+            view: 'overdue',
+            assignedEmployeeId: currentUserId,
+            page: 1,
+            pageSize: 1,
+          }),
+        )
         keys.push('doneTasks')
         requests.push(
           apiClient.listTasks({
-            status: 'COMPLETED',
+            view: 'completed',
+            assignedEmployeeId: currentUserId,
             page: 1,
             pageSize: 1,
           }),
@@ -138,15 +156,19 @@ export default function EmployeeDashboard({
         }
         if (key === 'students') {
           const res = result.value as { data: StudentApiRecord[]; pagination: { total: number } }
-          setMyStudents(res.data)
+          setMyStudents(
+            res.data.filter((student) => student.assignedEmployeeId === currentUserId),
+          )
           setMyStudentsTotal(res.pagination.total)
         } else if (key === 'openTasks') {
           const res = result.value as { data: TaskApiRecord[]; pagination: { total: number } }
-          const active = res.data.filter(
-            (task) => task.status === 'PENDING' || task.status === 'IN_PROGRESS',
+          setMyTasks(
+            res.data.filter((task) => task.assignedEmployeeId === currentUserId),
           )
-          setMyTasks(active)
-          setPendingTaskCount(active.length < res.data.length ? active.length : res.pagination.total)
+          setPendingTaskCount(res.pagination.total)
+        } else if (key === 'overdueTasks') {
+          const res = result.value as { pagination: { total: number } }
+          setOverdueTaskCount(res.pagination.total)
         } else if (key === 'doneTasks') {
           const res = result.value as { pagination: { total: number } }
           setCompletedTaskCount(res.pagination.total)
@@ -157,7 +179,7 @@ export default function EmployeeDashboard({
     } finally {
       setWorkLoaded(true)
     }
-  }, [canViewStudents, canViewTasks])
+  }, [canViewStudents, canViewTasks, currentUserId])
 
   useEffect(() => {
     void Promise.resolve().then(() => loadPersonalWork())
@@ -178,6 +200,7 @@ export default function EmployeeDashboard({
         setMyTasks((prev) => prev.filter((item) => item.id !== taskId))
         setPendingTaskCount((prev) => (prev !== null ? Math.max(0, prev - 1) : null))
         setCompletedTaskCount((prev) => (prev !== null ? prev + 1 : 1))
+        void loadPersonalWork()
         onRefresh()
       } catch (err) {
         setWorkLoadError(
@@ -189,34 +212,22 @@ export default function EmployeeDashboard({
         setCompletingTaskId(null)
       }
     },
-    [completingTaskId, onRefresh],
+    [completingTaskId, loadPersonalWork, onRefresh],
   )
 
-  const overdueCount = useMemo(() => {
-    if (summary?.tasksDue.status === 'available') {
-      return summary.tasksDue.overdueCount
-    }
-    return myTasks.filter((task) => isOverdueDate(task.dueAt)).length
-  }, [summary, myTasks])
+  const overdueCount = overdueTaskCount ?? 0
 
   const activeApplicationsValue =
     summary?.metrics.activeApplications.status === 'available'
       ? summary.metrics.activeApplications.value
       : null
 
-  const assignedStudentsCount =
-    myStudentsTotal ??
-    (summary?.metrics.totalStudents.status === 'available'
-      ? summary.metrics.totalStudents.value
-      : null)
+  const assignedStudentsCount = myStudentsTotal
 
-  const isInitialLoading = summary === null && isRefreshing
+  const isInitialLoading =
+    (summary === null && isRefreshing) || (!workLoaded && (canViewStudents || canViewTasks))
 
-  const pendingCountDisplay =
-    pendingTaskCount ??
-    (summary?.tasksDue.status === 'available'
-      ? summary.tasksDue.todayCount + summary.tasksDue.overdueCount
-      : null)
+  const pendingCountDisplay = pendingTaskCount
 
   const doneCount = completedTaskCount ?? 0
   const openForProgress = pendingCountDisplay ?? 0
@@ -230,13 +241,13 @@ export default function EmployeeDashboard({
       statistic: {
         label: 'Assigned students',
         icon: 'students',
-        availability:
-          assignedStudentsCount !== null || isInitialLoading ? 'available' : 'no-access',
-        value: isInitialLoading
-          ? '—'
-          : assignedStudentsCount !== null
-            ? String(assignedStudentsCount)
-            : 'No access',
+        availability: canViewStudents || isInitialLoading ? 'available' : 'no-access',
+        value:
+          !canViewStudents
+            ? 'No access'
+            : isInitialLoading || assignedStudentsCount === null
+              ? '—'
+              : String(assignedStudentsCount),
         note: 'Students assigned to you',
       },
     },
@@ -252,7 +263,7 @@ export default function EmployeeDashboard({
           : activeApplicationsValue !== null
             ? String(activeApplicationsValue)
             : 'No access',
-        note: 'Applications you’re moving forward',
+        note: 'Applications visible in your scope',
       },
     },
     {
@@ -260,14 +271,14 @@ export default function EmployeeDashboard({
       statistic: {
         label: 'Pending tasks',
         icon: 'enquiries',
-        availability:
-          pendingCountDisplay !== null || isInitialLoading ? 'available' : 'no-access',
-        value: isInitialLoading
-          ? '—'
-          : pendingCountDisplay !== null
-            ? String(pendingCountDisplay)
-            : 'No access',
-        note: 'Open tasks on your list',
+        availability: canViewTasks || isInitialLoading ? 'available' : 'no-access',
+        value:
+          !canViewTasks
+            ? 'No access'
+            : isInitialLoading || pendingCountDisplay === null
+              ? '—'
+              : String(pendingCountDisplay),
+        note: 'Open tasks assigned to you',
       },
     },
     {
@@ -276,7 +287,12 @@ export default function EmployeeDashboard({
         label: 'Overdue tasks',
         icon: 'visa',
         availability: canViewTasks || isInitialLoading ? 'available' : 'no-access',
-        value: isInitialLoading ? '—' : String(overdueCount),
+        value:
+          !canViewTasks
+            ? 'No access'
+            : isInitialLoading || overdueTaskCount === null
+              ? '—'
+              : String(overdueCount),
         note: overdueCount > 0 ? 'Needs a quick check-in' : 'Nothing overdue right now',
       },
     },
@@ -289,8 +305,6 @@ export default function EmployeeDashboard({
     const sorted = [...myTasks].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
     return sorted.slice(0, 6)
   }, [myTasks])
-
-  const fallbackDueItems = summary?.tasksDue.items ?? []
 
   return (
     <div className="pel-dashboard pel-employee-dashboard">
@@ -368,7 +382,7 @@ export default function EmployeeDashboard({
                   ? 'You don’t have access to tasks'
                   : overdueCount > 0
                     ? `${overdueCount} overdue · focus on these first`
-                    : 'Your next tasks, ordered by due date'}
+                    : 'Your next assigned tasks, ordered by due date'}
               </p>
             </div>
             {canViewTasks && (
@@ -434,23 +448,6 @@ export default function EmployeeDashboard({
                 )
               })}
             </ul>
-          ) : fallbackDueItems.length > 0 ? (
-            <ul className="pel-due-task-list">
-              {fallbackDueItems.map((task) => (
-                <li className={task.isOverdue ? 'is-overdue' : ''} key={task.id}>
-                  <div>
-                    <strong>{task.title}</strong>
-                    <span>
-                      {task.category}
-                      {task.linkedLabel ? ` · ${task.linkedLabel}` : ''}
-                    </span>
-                  </div>
-                  <span className={`pel-tone-badge ${task.isOverdue ? 'tone-bad' : 'tone-warn'}`}>
-                    {task.isOverdue ? 'Overdue' : 'Today'}
-                  </span>
-                </li>
-              ))}
-            </ul>
           ) : (
             <div className="pel-empty-state">
               <strong>{workLoaded ? 'All clear for now' : 'Checking your tasks…'}</strong>
@@ -488,7 +485,7 @@ export default function EmployeeDashboard({
           ) : upcomingDeadlines.length === 0 ? (
             <div className="pel-empty-state">
               <strong>No deadlines coming up</strong>
-              <p>Nothing due for your assigned applications in the next 30 days.</p>
+              <p>Nothing due for applications in your scope in the next 30 days.</p>
             </div>
           ) : (
             <ul>
@@ -515,7 +512,7 @@ export default function EmployeeDashboard({
           <div className="panel-heading">
             <div>
               <h2 id="emp-students-title">My assigned students</h2>
-              <p>Newest students in your queue</p>
+              <p>Newest students assigned directly to you</p>
             </div>
             {canViewStudents && (
               <button
@@ -557,6 +554,12 @@ export default function EmployeeDashboard({
                     <span>
                       {student.reference}
                       {student.intendedDestination ? ` · ${student.intendedDestination}` : ''}
+                      {' · '}
+                      {formatAssignedLabel(
+                        student.assignedEmployeeId,
+                        student.assignedEmployee,
+                        currentUserId,
+                      )}
                     </span>
                   </div>
                   <span className="pel-status-badge">{student.status}</span>
