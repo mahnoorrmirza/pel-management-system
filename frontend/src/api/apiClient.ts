@@ -1238,17 +1238,35 @@ export function createApiClient({
     uploadDocument(formData: FormData) {
       return request<DocumentApiRecord>('documents', { method: 'POST', body: formData })
     },
-    async downloadDocument(documentId: string): Promise<{ blob: Blob; filename: string }> {
+    async previewDocument(
+      documentId: string,
+    ): Promise<{ blob: Blob; filename: string; contentType: string }> {
       const token = tokenStorage.getToken()
       const headers = new Headers()
       if (token) headers.set('Authorization', `Bearer ${token}`)
-      const response = await fetcher(
-        getRequestUrl(`documents/${encodeURIComponent(documentId)}/download`),
-        { method: 'GET', headers },
-      )
-      if (!response.ok) {
+      let response: Response
+      try {
+        response = await fetcher(
+          getRequestUrl(`documents/${encodeURIComponent(documentId)}/preview`),
+          { method: 'GET', headers },
+        )
+      } catch {
         throw new ApiError(
-          getErrorMessage(undefined, response.status),
+          'Could not reach the backend server. Check your connection and try again.',
+          'network',
+        )
+      }
+      if (!response.ok) {
+        const body = await readResponseBody(response)
+        if (response.status === 401 && token) {
+          try {
+            tokenStorage.clear()
+          } finally {
+            unauthorizedHandler?.()
+          }
+        }
+        throw new ApiError(
+          getErrorMessage(body, response.status),
           'http',
           response.status,
         )
@@ -1256,11 +1274,59 @@ export function createApiClient({
       const disposition = response.headers.get('Content-Disposition') ?? ''
       const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
       const basicMatch = /filename="([^"]+)"/i.exec(disposition)
-      const filename = utf8Match
-        ? decodeURIComponent(utf8Match[1])
-        : basicMatch
-          ? basicMatch[1]
-          : 'document'
+      let filename = basicMatch ? basicMatch[1] : 'document'
+      if (utf8Match) {
+        try {
+          filename = decodeURIComponent(utf8Match[1])
+        } catch {
+          filename = basicMatch ? basicMatch[1] : 'document'
+        }
+      }
+      const contentType = response.headers.get('Content-Type') ?? ''
+      return { blob: await response.blob(), filename, contentType }
+    },
+    async downloadDocument(documentId: string): Promise<{ blob: Blob; filename: string }> {
+      const token = tokenStorage.getToken()
+      const headers = new Headers()
+      if (token) headers.set('Authorization', `Bearer ${token}`)
+      let response: Response
+      try {
+        response = await fetcher(
+          getRequestUrl(`documents/${encodeURIComponent(documentId)}/download`),
+          { method: 'GET', headers },
+        )
+      } catch {
+        throw new ApiError(
+          'Could not reach the backend server. Check your connection and try again.',
+          'network',
+        )
+      }
+      if (!response.ok) {
+        const body = await readResponseBody(response)
+        if (response.status === 401 && token) {
+          try {
+            tokenStorage.clear()
+          } finally {
+            unauthorizedHandler?.()
+          }
+        }
+        throw new ApiError(
+          getErrorMessage(body, response.status),
+          'http',
+          response.status,
+        )
+      }
+      const disposition = response.headers.get('Content-Disposition') ?? ''
+      const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+      const basicMatch = /filename="([^"]+)"/i.exec(disposition)
+      let filename = basicMatch ? basicMatch[1] : 'document'
+      if (utf8Match) {
+        try {
+          filename = decodeURIComponent(utf8Match[1])
+        } catch {
+          filename = basicMatch ? basicMatch[1] : 'document'
+        }
+      }
       return { blob: await response.blob(), filename }
     },
     updateDocument(id: string, payload: Record<string, unknown>) {

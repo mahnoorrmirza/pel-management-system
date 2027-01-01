@@ -5,10 +5,15 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { DocumentStatus, Prisma } from "../generated/prisma/client";
 import { AccessScopeService } from "../auth/access-scope.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import {
+  DOCUMENT_ARCHIVE_MIGRATION_NOTICE,
+  isMissingDocumentArchiveColumnError,
+} from "../common/prisma-schema-compat";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { DocumentStorageService } from "../storage/document-storage.service";
@@ -83,6 +88,22 @@ export class DocumentsService {
     @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
+  private async runWithDocArchiveFallback<T>(
+    operation: (includeDocArchiveFilter: boolean) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await operation(true);
+    } catch (error) {
+      if (!isMissingDocumentArchiveColumnError(error)) {
+        throw error;
+      }
+      this.logger.warn(
+        "Document.archivedAt column is missing; falling back to query without document archive filter until migration is applied.",
+      );
+      return operation(false);
+    }
+  }
+
   async list(actor: AuthenticatedUser, query: ListDocumentsQueryDto) {
     const studentScope = (await this.scope.buildRecordWhere(
       actor,
@@ -90,40 +111,40 @@ export class DocumentsService {
       "view",
     )) as Prisma.StudentWhereInput;
 
-    const where: Prisma.DocumentWhereInput = {
-      organizationId: actor.organizationId,
-      archivedAt: null,
-      student: { archivedAt: null, ...studentScope },
-      ...(query.studentId ? { studentId: query.studentId } : {}),
-      ...(query.applicationId ? { applicationId: query.applicationId } : {}),
-      ...(query.category ? { category: query.category } : {}),
-      ...(query.status ? { status: query.status } : {}),
-    };
-
     const search = query.search?.trim();
-    if (search) {
-      where.OR = [
-        { originalName: { contains: search } },
-        { category: { contains: search } },
-        { description: { contains: search } },
-        { student: { fullName: { contains: search } } },
-        { student: { reference: { contains: search } } },
-      ];
-    }
-
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 25;
 
-    const [total, data] = await this.prisma.$transaction([
-      this.prisma.document.count({ where }),
-      this.prisma.document.findMany({
-        where,
-        select: documentSelect,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-    ]);
+    const [total, data] = await this.runWithDocArchiveFallback((includeArchive) => {
+      const where: Prisma.DocumentWhereInput = {
+        organizationId: actor.organizationId,
+        ...(includeArchive ? { archivedAt: null } : {}),
+        student: { archivedAt: null, ...studentScope },
+        ...(query.studentId ? { studentId: query.studentId } : {}),
+        ...(query.applicationId ? { applicationId: query.applicationId } : {}),
+        ...(query.category ? { category: query.category } : {}),
+        ...(query.status ? { status: query.status } : {}),
+      };
+      if (search) {
+        where.OR = [
+          { originalName: { contains: search } },
+          { category: { contains: search } },
+          { description: { contains: search } },
+          { student: { fullName: { contains: search } } },
+          { student: { reference: { contains: search } } },
+        ];
+      }
+      return this.prisma.$transaction([
+        this.prisma.document.count({ where }),
+        this.prisma.document.findMany({
+          where,
+          select: documentSelect,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+    });
 
     return {
       data,
@@ -143,15 +164,17 @@ export class DocumentsService {
       "view",
     )) as Prisma.StudentWhereInput;
 
-    const doc = await this.prisma.document.findFirst({
-      where: {
-        id: documentId,
-        organizationId: actor.organizationId,
-        archivedAt: null,
-        student: { archivedAt: null, ...studentScope },
-      },
-      select: documentSelect,
-    });
+    const doc = await this.runWithDocArchiveFallback((includeArchive) =>
+      this.prisma.document.findFirst({
+        where: {
+          id: documentId,
+          organizationId: actor.organizationId,
+          ...(includeArchive ? { archivedAt: null } : {}),
+          student: { archivedAt: null, ...studentScope },
+        },
+        select: documentSelect,
+      }),
+    );
     if (!doc) {
       throw new NotFoundException("Document not found");
     }
@@ -267,38 +290,57 @@ export class DocumentsService {
     }
   }
 
-  async openDownload(actor: AuthenticatedUser, documentId: string) {
+  async openDownload(
+    actor: AuthenticatedUser,
+    documentId: string,
+    mode: "download" | "preview" = "download",
+  ) {
     const studentScope = (await this.scope.buildRecordWhere(
       actor,
       "students",
       "view",
     )) as Prisma.StudentWhereInput;
 
-    const doc = await this.prisma.document.findFirst({
-      where: {
-        id: documentId,
-        organizationId: actor.organizationId,
-        archivedAt: null,
-        student: { archivedAt: null, ...studentScope },
-      },
-      select: {
-        id: true,
-        originalName: true,
-        mimeType: true,
-        storageKey: true,
-      },
-    });
+    const doc = await this.runWithDocArchiveFallback((includeArchive) =>
+      this.prisma.document.findFirst({
+        where: {
+          id: documentId,
+          organizationId: actor.organizationId,
+          ...(includeArchive ? { archivedAt: null } : {}),
+          student: { archivedAt: null, ...studentScope },
+        },
+        select: {
+          id: true,
+          originalName: true,
+          mimeType: true,
+          storageKey: true,
+        },
+      }),
+    );
     if (!doc) {
       throw new NotFoundException("Document not found");
     }
 
-    const { stream, sizeBytes } = await this.storage.openReadStream(doc.storageKey);
+    let fileData: Awaited<ReturnType<DocumentStorageService["openReadStream"]>>;
+    try {
+      fileData = await this.storage.openReadStream(doc.storageKey);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        this.logger.warn(
+          `Stored file missing for document ${doc.id} (storageKey=${doc.storageKey})`,
+        );
+        throw new NotFoundException(
+          "Stored document file is unavailable on the server. It may have been moved or removed from storage.",
+        );
+      }
+      throw error;
+    }
 
     await this.prisma.auditLog.create({
       data: {
         organizationId: actor.organizationId,
         actorUserId: actor.id,
-        action: "document.downloaded",
+        action: mode === "preview" ? "document.viewed" : "document.downloaded",
         entityType: "Document",
         entityId: doc.id,
         metadata: { originalName: doc.originalName } satisfies Prisma.InputJsonObject,
@@ -306,8 +348,8 @@ export class DocumentsService {
     });
 
     return {
-      stream,
-      sizeBytes,
+      stream: fileData.stream,
+      sizeBytes: fileData.sizeBytes,
       mimeType: doc.mimeType,
       originalName: doc.originalName,
     };
@@ -324,22 +366,24 @@ export class DocumentsService {
       "view",
     )) as Prisma.StudentWhereInput;
 
-    const existing = await this.prisma.document.findFirst({
-      where: {
-        id: documentId,
-        organizationId: actor.organizationId,
-        archivedAt: null,
-        student: { archivedAt: null, ...studentScope },
-      },
-      select: {
-        id: true,
-        studentId: true,
-        status: true,
-        category: true,
-        uploadedByUserId: true,
-        student: { select: { reference: true, assignedEmployeeId: true } },
-      },
-    });
+    const existing = await this.runWithDocArchiveFallback((includeArchive) =>
+      this.prisma.document.findFirst({
+        where: {
+          id: documentId,
+          organizationId: actor.organizationId,
+          ...(includeArchive ? { archivedAt: null } : {}),
+          student: { archivedAt: null, ...studentScope },
+        },
+        select: {
+          id: true,
+          studentId: true,
+          status: true,
+          category: true,
+          uploadedByUserId: true,
+          student: { select: { reference: true, assignedEmployeeId: true } },
+        },
+      }),
+    );
     if (!existing) {
       throw new NotFoundException("Document not found");
     }
@@ -473,15 +517,17 @@ export class DocumentsService {
       "view",
     )) as Prisma.StudentWhereInput;
 
-    const existing = await this.prisma.document.findFirst({
-      where: {
-        id: documentId,
-        organizationId: actor.organizationId,
-        archivedAt: null,
-        student: { archivedAt: null, ...studentScope },
-      },
-      select: { id: true },
-    });
+    const existing = await this.runWithDocArchiveFallback((includeArchive) =>
+      this.prisma.document.findFirst({
+        where: {
+          id: documentId,
+          organizationId: actor.organizationId,
+          ...(includeArchive ? { archivedAt: null } : {}),
+          student: { archivedAt: null, ...studentScope },
+        },
+        select: { id: true },
+      }),
+    );
     if (!existing) {
       throw new NotFoundException("Document not found");
     }
@@ -520,53 +566,60 @@ export class DocumentsService {
       "update",
     )) as Prisma.StudentWhereInput;
 
-    const existing = await this.prisma.document.findFirst({
-      where: {
-        id: documentId,
-        organizationId: actor.organizationId,
-        archivedAt: null,
-        student: { archivedAt: null, ...studentScope },
-      },
-      select: { id: true, originalName: true },
-    });
-    if (!existing) {
-      throw new NotFoundException("Document not found");
-    }
-
-    const now = new Date();
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.document.update({
+    try {
+      const existing = await this.prisma.document.findFirst({
         where: {
-          id_organizationId: {
-            id: existing.id,
-            organizationId: actor.organizationId,
-          },
-        },
-        data: {
-          archivedAt: now,
-          archivedByUserId: actor.id,
-        },
-      });
-
-      await transaction.auditLog.create({
-        data: {
+          id: documentId,
           organizationId: actor.organizationId,
-          actorUserId: actor.id,
-          action: "documents.archived",
-          entityType: "Document",
-          entityId: existing.id,
-          metadata: {
-            originalName: existing.originalName,
-            archivedAt: now.toISOString(),
-          } satisfies Prisma.InputJsonObject,
+          archivedAt: null,
+          student: { archivedAt: null, ...studentScope },
         },
+        select: { id: true, originalName: true },
       });
-    });
+      if (!existing) {
+        throw new NotFoundException("Document not found");
+      }
 
-    return {
-      deleted: true,
-      archived: true,
-      id: existing.id,
-    };
+      const now = new Date();
+      await this.prisma.$transaction(async (transaction) => {
+        await transaction.document.update({
+          where: {
+            id_organizationId: {
+              id: existing.id,
+              organizationId: actor.organizationId,
+            },
+          },
+          data: {
+            archivedAt: now,
+            archivedByUserId: actor.id,
+          },
+        });
+
+        await transaction.auditLog.create({
+          data: {
+            organizationId: actor.organizationId,
+            actorUserId: actor.id,
+            action: "documents.archived",
+            entityType: "Document",
+            entityId: existing.id,
+            metadata: {
+              originalName: existing.originalName,
+              archivedAt: now.toISOString(),
+            } satisfies Prisma.InputJsonObject,
+          },
+        });
+      });
+
+      return {
+        deleted: true,
+        archived: true,
+        id: existing.id,
+      };
+    } catch (error) {
+      if (isMissingDocumentArchiveColumnError(error)) {
+        throw new ServiceUnavailableException(DOCUMENT_ARCHIVE_MIGRATION_NOTICE);
+      }
+      throw error;
+    }
   }
 }

@@ -7,7 +7,9 @@ import {
   SYSTEM_ROLE_KEYS,
 } from "../src/auth/rbac-catalog";
 import { ApplicationsService } from "../src/applications/applications.service";
+import { isMissingDocumentArchiveColumnError } from "../src/common/prisma-schema-compat";
 import { ReferenceSequenceService } from "../src/common/reference-sequence.service";
+import { Prisma, PrismaClient, VisaStatus } from "../src/generated/prisma/client";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 const orgId = "11111111-1111-4111-8111-111111111111";
@@ -134,4 +136,233 @@ test("ApplicationsService list, findOne, create, and update avoid unmigrated Doc
   const empAnd = capturedListWheres[1].AND as Record<string, unknown>[];
   assert.deepEqual(empAnd[0], { organizationId: orgId, archivedAt: null });
   assert.deepEqual(empAnd[1], { assignedEmployeeId: employeeActor.id });
+});
+
+test("ApplicationsService list supports filtering, search, pagination, sorting, and addUpdate without Document.archivedAt", async () => {
+  let capturedWhere: Record<string, unknown> | undefined;
+  let capturedSkip: number | undefined;
+  let capturedTake: number | undefined;
+  let capturedOrderBy: unknown;
+  let capturedSelect: Record<string, unknown> | undefined;
+  let capturedAddUpdateSelect: Record<string, unknown> | undefined;
+  let capturedCreateStudentWhere: Record<string, unknown> | undefined;
+  let createdDeadlines: unknown;
+  let createdHistory: unknown;
+
+  const sampleApp = {
+    id: appId,
+    organizationId: orgId,
+    reference: "APP-2026-0002",
+    studentId,
+    status: "Submitted",
+    assignedEmployeeId: adminId,
+  };
+
+  const prisma = {
+    application: {
+      count: async ({ where }: { where: Record<string, unknown> }) => {
+        capturedWhere = where;
+        return 31;
+      },
+      findMany: async ({
+        select,
+        skip,
+        take,
+        orderBy,
+      }: {
+        select: Record<string, unknown>;
+        skip: number;
+        take: number;
+        orderBy: unknown;
+      }) => {
+        capturedSelect = select;
+        capturedSkip = skip;
+        capturedTake = take;
+        capturedOrderBy = orderBy;
+        return [sampleApp];
+      },
+      findFirst: async () => sampleApp,
+      findFirstOrThrow: async ({ select }: { select: Record<string, unknown> }) => {
+        capturedAddUpdateSelect = select;
+        return sampleApp;
+      },
+      create: async () => ({ id: appId, reference: "APP-2026-0002" }),
+    },
+    applicationStatusHistory: {
+      create: async (args: unknown) => {
+        createdHistory = args;
+        return {};
+      },
+    },
+    applicationDeadline: {
+      createMany: async (args: unknown) => {
+        createdDeadlines = args;
+        return { count: 1 };
+      },
+    },
+    applicationUpdate: { create: async () => ({}) },
+    student: {
+      findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+        capturedCreateStudentWhere = where;
+        return { id: studentId, assignedEmployeeId: adminId };
+      },
+    },
+    user: { findFirst: async () => ({ id: adminId }) },
+    auditLog: { create: async () => ({}) },
+    $transaction: async <T>(arg: Promise<T>[] | ((tx: unknown) => Promise<T>)) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(prisma),
+  } as unknown as PrismaService;
+
+  const service = new ApplicationsService(
+    prisma,
+    new AccessScopeService(prisma),
+    { next: async () => "APP-2026-0002" } as unknown as ReferenceSequenceService,
+  );
+
+  const listResult = await service.list(adminActor, {
+    search: "  Leeds ",
+    status: "Submitted",
+    visaStatus: VisaStatus.SUBMITTED,
+    country: "United Kingdom",
+    intake: "September 2027",
+    studentId,
+    assignedEmployeeId: adminId,
+    page: 2,
+    pageSize: 15,
+    sortBy: "submissionDate",
+    sortOrder: "asc",
+  });
+
+  assert.equal(listResult.data.length, 1);
+  assert.deepEqual(listResult.pagination, {
+    page: 2,
+    pageSize: 15,
+    total: 31,
+    totalPages: 3,
+  });
+  assert.equal(capturedSkip, 15);
+  assert.equal(capturedTake, 15);
+  assert.deepEqual(capturedOrderBy, [{ submissionDate: "asc" }, { id: "desc" }]);
+  assertCompatibleApplicationSelect(capturedSelect!, "ApplicationsService.list(filtered)");
+
+  const andClauses = capturedWhere!.AND as Record<string, unknown>[];
+  assert.deepEqual(andClauses[0], { organizationId: orgId, archivedAt: null });
+  assert.ok(andClauses.some((c) => c.status === "Submitted"));
+  assert.ok(andClauses.some((c) => c.visaStatus === VisaStatus.SUBMITTED));
+  assert.ok(andClauses.some((c) => c.country === "United Kingdom"));
+  assert.ok(andClauses.some((c) => c.intake === "September 2027"));
+  assert.ok(andClauses.some((c) => c.studentId === studentId));
+  assert.ok(andClauses.some((c) => c.assignedEmployeeId === adminId));
+  assert.ok(andClauses.some((c) => Array.isArray(c.OR)));
+
+  await service.create(adminActor, {
+    studentId,
+    country: "United Kingdom",
+    university: "University of Leeds",
+    program: "MSc CS",
+    intake: "September 2027",
+    deadlines: [{ label: "Deposit", dueDate: "2027-06-01" }],
+  });
+  assert.equal(capturedCreateStudentWhere?.archivedAt, null);
+  assert.equal(capturedCreateStudentWhere?.organizationId, orgId);
+  assert.ok(createdHistory);
+  assert.ok(createdDeadlines);
+
+  await service.addUpdate(adminActor, appId, { text: "CAS requested." });
+  assertCompatibleApplicationSelect(capturedAddUpdateSelect!, "ApplicationsService.addUpdate");
+});
+
+test("Prisma 7.10.1 compiled SQL for ApplicationsService never references Document.archivedAt", async () => {
+  const executedSql: string[] = [];
+  const makeAdapter = () => ({
+    provider: "mysql" as const,
+    adapterName: "capture-mock",
+    async queryRaw(query: { sql: string }) {
+      executedSql.push(query.sql);
+      if (/SELECT COUNT\(\*\) AS `_count\$_all`/i.test(query.sql)) {
+        return { columnNames: ["_count$_all"], columnTypes: [0], rows: [[0]] };
+      }
+      return { columnNames: [], columnTypes: [], rows: [] };
+    },
+    async executeRaw(query: { sql: string }) {
+      executedSql.push(query.sql);
+      return 0;
+    },
+    async startTransaction() {
+      const tx = makeAdapter();
+      return { ...tx, options: { usePhantomQuery: false }, async commit() {}, async rollback() {} };
+    },
+    async dispose() {},
+  });
+
+  const prisma = new PrismaClient({
+    adapter: {
+      provider: "mysql",
+      adapterName: "capture-mock",
+      connect: async () => makeAdapter(),
+    } as never,
+  }) as unknown as PrismaService;
+
+  const service = new ApplicationsService(
+    prisma,
+    new AccessScopeService(prisma),
+    { next: async () => "APP-2026-0003" } as unknown as ReferenceSequenceService,
+  );
+
+  try {
+    await service.list(adminActor, {
+      page: 1,
+      pageSize: 15,
+      search: "Leeds",
+      status: "Submitted",
+      visaStatus: VisaStatus.SUBMITTED,
+    });
+    const findOneResult = await service.findOne(adminActor, appId).catch(() => null);
+    assert.equal(findOneResult, null);
+  } finally {
+    await (prisma as unknown as PrismaClient).$disconnect();
+  }
+
+  const combined = executedSql.join("\n");
+  assert.doesNotMatch(combined, /`Document`\.`archivedAt`|`Document`\.`archivedByUserId`/);
+  assert.match(combined, /`Application`\.`archivedAt` IS NULL/);
+  assert.match(combined, /`Task`\.`archivedAt` IS NULL/);
+  assert.match(combined, /FROM `Document` WHERE 1=1/);
+});
+
+test("isMissingDocumentArchiveColumnError only matches Document (or unqualified) archive columns", () => {
+  const docErr = new Prisma.PrismaClientKnownRequestError(
+    "The column `Document.archivedAt` does not exist in the current database.",
+    { code: "P2022", clientVersion: "7.10.1", meta: { column: "Document.archivedAt" } },
+  );
+  const bareErr = new Prisma.PrismaClientKnownRequestError(
+    "The column `archivedAt` does not exist in the current database.",
+    { code: "P2022", clientVersion: "7.10.1", meta: { column: "archivedAt" } },
+  );
+  const appErr = new Prisma.PrismaClientKnownRequestError(
+    "The column `Application.archivedAt` does not exist in the current database.",
+    { code: "P2022", clientVersion: "7.10.1", meta: { column: "Application.archivedAt" } },
+  );
+  const taskErr = new Prisma.PrismaClientKnownRequestError(
+    "The column `Task.archivedAt` does not exist in the current database.",
+    { code: "P2022", clientVersion: "7.10.1", meta: { column: "Task.archivedAt" } },
+  );
+  const studentErr = new Prisma.PrismaClientKnownRequestError(
+    "The column `Student.archivedAt` does not exist in the current database.",
+    { code: "P2022", clientVersion: "7.10.1", meta: { column: "Student.archivedAt" } },
+  );
+
+  assert.equal(isMissingDocumentArchiveColumnError(docErr), true);
+  assert.equal(isMissingDocumentArchiveColumnError(bareErr), true);
+  assert.equal(isMissingDocumentArchiveColumnError(appErr), false);
+  assert.equal(isMissingDocumentArchiveColumnError(taskErr), false);
+  assert.equal(isMissingDocumentArchiveColumnError(studentErr), false);
+  assert.equal(
+    isMissingDocumentArchiveColumnError(new Error("Unknown column 'Application.archivedAt' in 'where clause'")),
+    false,
+  );
+  assert.equal(
+    isMissingDocumentArchiveColumnError(new Error("Unknown column 'Document.archivedAt' in 'where clause'")),
+    true,
+  );
 });

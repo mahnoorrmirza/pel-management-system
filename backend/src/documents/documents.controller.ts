@@ -79,6 +79,64 @@ export class DocumentsController {
     return this.documentsService.findOne(user, documentId);
   }
 
+  private static readonly PREVIEWABLE_MIME_TYPES = new Set([
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  ]);
+
+  private async streamDocument(
+    user: AuthenticatedUser,
+    documentId: string,
+    mode: "download" | "preview",
+    res: Response,
+  ) {
+    const file = await this.documentsService.openDownload(user, documentId, mode);
+    const encodedName = encodeURIComponent(file.originalName);
+    const fallbackName = file.originalName
+      .replace(/[^\x20-\x7E]/g, "_")
+      .replace(/[\r\n";\\]/g, "_");
+    const allowInline =
+      mode === "preview" &&
+      DocumentsController.PREVIEWABLE_MIME_TYPES.has(
+        (file.mimeType || "").toLowerCase(),
+      );
+    const disposition = allowInline ? "inline" : "attachment";
+
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Content-Length", String(file.sizeBytes));
+    res.setHeader(
+      "Content-Disposition",
+      `${disposition}; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
+    );
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+
+    file.stream.on("error", () => {
+      if (!res.headersSent) {
+        res.status(500).json({
+          statusCode: 500,
+          message: "Failed to read stored document file.",
+        });
+      } else {
+        res.destroy();
+      }
+    });
+    file.stream.pipe(res);
+  }
+
+  @Get(":documentId/preview")
+  @RequirePermissions("documents.view")
+  @ApiOperation({ summary: "Stream an authorized document inline for preview when supported" })
+  async preview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("documentId", new ParseUUIDPipe()) documentId: string,
+    @Res() res: Response,
+  ) {
+    await this.streamDocument(user, documentId, "preview", res);
+  }
+
   @Get(":documentId/download")
   @RequirePermissions("documents.view")
   @ApiOperation({ summary: "Stream an authorized document download" })
@@ -87,27 +145,7 @@ export class DocumentsController {
     @Param("documentId", new ParseUUIDPipe()) documentId: string,
     @Res() res: Response,
   ) {
-    const file = await this.documentsService.openDownload(user, documentId);
-    const encodedName = encodeURIComponent(file.originalName);
-    const fallbackName = file.originalName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "_");
-
-    res.setHeader("Content-Type", file.mimeType);
-    res.setHeader("Content-Length", String(file.sizeBytes));
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
-    );
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "private, no-store");
-
-    file.stream.on("error", () => {
-      if (!res.headersSent) {
-        res.status(500).end();
-      } else {
-        res.destroy();
-      }
-    });
-    file.stream.pipe(res);
+    await this.streamDocument(user, documentId, "download", res);
   }
 
   @Patch(":documentId")

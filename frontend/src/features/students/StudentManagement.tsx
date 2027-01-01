@@ -54,6 +54,7 @@ const STUDENT_ACTIVITY_LABELS: Record<string, string> = {
   'document.updated': 'reviewed/updated a document',
   'document.note_added': 'added a note to a document',
   'document.downloaded': 'downloaded a document',
+  'document.viewed': 'viewed a document',
   'document.deleted': 'removed a document',
   'documents.archived': 'moved a document to Trash',
   'documents.restored': 'restored a document from Trash',
@@ -212,6 +213,7 @@ function StudentManagement({
     recordToOpen?.id ?? null,
   )
   const [selectedDetail, setSelectedDetail] = useState<Student | null>(null)
+  const [detailError, setDetailError] = useState<string | null>(null)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
@@ -299,6 +301,7 @@ function StudentManagement({
     const timer = window.setTimeout(() => {
       if (!active) return
       setIsLoadingDetail(true)
+      setDetailError(null)
       const listFallback = studentsRef.current.find(
         (s) => s.backendId === selectedStudentId || s.id === selectedStudentId,
       )
@@ -313,12 +316,19 @@ function StudentManagement({
       void apiClient
         .getStudentDetail(idToFetch)
         .then((detail) => {
-          if (active) setSelectedDetail(mapStudent(detail))
+          if (active) {
+            setSelectedDetail(mapStudent(detail))
+            setDetailError(null)
+          }
         })
         .catch((err) => {
-          if (active && !fallback) {
-            setActionError(getErrorMessage(err))
+          if (!active) return
+          const msg = getErrorMessage(err)
+          if (!fallback) {
+            setActionError(msg)
             setSelectedStudentId(null)
+          } else {
+            setDetailError(msg)
           }
         })
         .finally(() => {
@@ -473,11 +483,13 @@ function StudentManagement({
 
       {selectedStudentId && activeSelectedStudent ? (
         <StudentProfile
+          detailError={detailError ?? undefined}
           initialTab={recordToOpen?.id === selectedStudentId ? recordToOpen.initialTab : undefined}
           isLoadingDetail={isLoadingDetail}
           onBack={() => {
             setSelectedStudentId(null)
             setSelectedDetail(null)
+            setDetailError(null)
           }}
           onDocumentsChanged={() => {
             setRefreshKey((current) => current + 1)

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiClient, type DocumentApiRecord } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
 import { ArchiveActionButton, FavoriteToggleButton } from '../../components/WorkspaceBar'
@@ -16,6 +16,7 @@ type StudentProfileProps = {
   student: Student
   initialTab?: ProfileTab
   isLoadingDetail?: boolean
+  detailError?: string
   onBack: () => void
   onEdit?: () => void
   onArchived?: () => void
@@ -54,10 +55,18 @@ const DOC_STATUSES = [
   { value: 'EXPIRED', label: 'Expired' },
 ]
 
+const PREVIEWABLE_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+])
+
 function StudentProfile({
   student,
   initialTab,
   isLoadingDetail = false,
+  detailError,
   onBack,
   onEdit,
   onArchived,
@@ -98,11 +107,36 @@ function StudentProfile({
 
   const [selectedDoc, setSelectedDoc] = useState<DocumentApiRecord | null>(null)
   const [loadingDocDetail, setLoadingDocDetail] = useState(false)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewMimeType, setPreviewMimeType] = useState<string>('')
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState('')
+  const previewUrlRef = useRef<string | null>(null)
   const [reviewStatus, setReviewStatus] = useState('UNDER_REVIEW')
   const [reviewNote, setReviewNote] = useState('')
   const [savingReview, setSavingReview] = useState(false)
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<{ id: string; name: string } | null>(null)
   const [deletingDocId, setDeletingDocId] = useState<string | null>(null)
+
+  function clearPreview() {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPreviewUrl(null)
+    setPreviewMimeType('')
+    setPreviewError('')
+    setPreviewLoading(false)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!student.backendId) return
@@ -143,13 +177,32 @@ function StudentProfile({
   async function handleOpenDocDetails(docId: string) {
     setDocError('')
     setDocNotice('')
-    setConfirmDeleteId(null)
+    setConfirmDeleteDoc(null)
+    clearPreview()
     setLoadingDocDetail(true)
     try {
       const detail = await apiClient.getDocument(docId)
       setSelectedDoc(detail)
       setReviewStatus(detail.status)
       setReviewNote('')
+      if (PREVIEWABLE_MIME_TYPES.has((detail.mimeType || '').toLowerCase())) {
+        setPreviewLoading(true)
+        try {
+          const { blob, contentType } = await apiClient.previewDocument(docId)
+          const objectUrl = URL.createObjectURL(blob)
+          previewUrlRef.current = objectUrl
+          setPreviewUrl(objectUrl)
+          setPreviewMimeType((contentType || detail.mimeType || '').toLowerCase())
+        } catch (previewErr) {
+          setPreviewError(
+            previewErr instanceof Error
+              ? previewErr.message
+              : 'Could not load document preview.',
+          )
+        } finally {
+          setPreviewLoading(false)
+        }
+      }
     } catch (err) {
       setDocError(err instanceof Error ? err.message : 'Could not load document details.')
     } finally {
@@ -212,8 +265,9 @@ function StudentProfile({
     setDocNotice('')
     try {
       const result = await apiClient.deleteDocument(docId)
+      clearPreview()
       setSelectedDoc(null)
-      setConfirmDeleteId(null)
+      setConfirmDeleteDoc(null)
       setDocNotice(
         result.fileCleanupWarning
           ? 'Document moved to Trash, though the stored file reported a cleanup warning.'
@@ -316,6 +370,11 @@ function StudentProfile({
         )}
       </div>
 
+      {detailError && (
+        <div className="pel-inline-alert is-error" role="alert">
+          {detailError}
+        </div>
+      )}
       {docError && (
         <div className="pel-inline-alert is-error" role="alert">
           {docError}
@@ -470,6 +529,35 @@ function StudentProfile({
               Loading document details…
             </div>
           )}
+          {canDeleteDocs && confirmDeleteDoc && !selectedDoc && (
+            <div
+              className="pel-inline-alert is-error"
+              role="alert"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}
+            >
+              <span>
+                Move <strong>{confirmDeleteDoc.name}</strong> to Trash? You can restore it from Settings → Trash.
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  className="pel-secondary-action"
+                  disabled={deletingDocId === confirmDeleteDoc.id}
+                  onClick={() => setConfirmDeleteDoc(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="pel-danger-action"
+                  disabled={deletingDocId === confirmDeleteDoc.id}
+                  onClick={() => void handleDeleteDocument(confirmDeleteDoc.id)}
+                  type="button"
+                >
+                  {deletingDocId === confirmDeleteDoc.id ? 'Moving…' : 'Move to Trash'}
+                </button>
+              </div>
+            </div>
+          )}
           {student.documents.length === 0 ? (
             <div className="student-profile-empty">
               <p>No documents have been uploaded for this student yet.</p>
@@ -529,8 +617,9 @@ function StudentProfile({
                             className="pel-link-btn"
                             disabled={deletingDocId === doc.id}
                             onClick={() => {
-                              setConfirmDeleteId(doc.id)
-                              void handleOpenDocDetails(doc.id)
+                              setDocError('')
+                              setDocNotice('')
+                              setConfirmDeleteDoc({ id: doc.id, name: doc.originalName })
                             }}
                             style={{ color: 'var(--bad)' }}
                             type="button"
@@ -835,8 +924,9 @@ function StudentProfile({
                   aria-label="Close document details"
                   className="pel-icon-button"
                   onClick={() => {
+                    clearPreview()
                     setSelectedDoc(null)
-                    setConfirmDeleteId(null)
+                    setConfirmDeleteDoc(null)
                   }}
                   type="button"
                 >
@@ -849,6 +939,43 @@ function StudentProfile({
               <p className="pel-note-box">{selectedDoc.description}</p>
             )}
 
+            {previewLoading && (
+              <div className="student-request-state" role="status" style={{ marginBottom: 12 }}>
+                Loading preview…
+              </div>
+            )}
+            {previewError && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
+                {previewError}
+              </div>
+            )}
+            {previewUrl && !previewLoading && (
+              <div
+                style={{
+                  marginBottom: 16,
+                  border: '1px solid var(--line)',
+                  borderRadius: 8,
+                  overflow: 'hidden',
+                  background: '#f8fafc',
+                  textAlign: 'center',
+                }}
+              >
+                {previewMimeType.startsWith('image/') ? (
+                  <img
+                    alt={selectedDoc.originalName}
+                    src={previewUrl}
+                    style={{ maxWidth: '100%', maxHeight: 480, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                  />
+                ) : previewMimeType === 'application/pdf' ? (
+                  <iframe
+                    src={previewUrl}
+                    style={{ width: '100%', height: 500, border: 0, display: 'block' }}
+                    title={selectedDoc.originalName}
+                  />
+                ) : null}
+              </div>
+            )}
+
             <div className="pel-modal-actions" style={{ justifyContent: 'flex-start' }}>
               <button
                 className="pel-primary-action"
@@ -857,25 +984,27 @@ function StudentProfile({
               >
                 Download file
               </button>
-              {canDeleteDocs && confirmDeleteId !== selectedDoc.id && (
+              {canDeleteDocs && confirmDeleteDoc?.id !== selectedDoc.id && (
                 <button
                   className="pel-danger-action"
-                  onClick={() => setConfirmDeleteId(selectedDoc.id)}
+                  onClick={() => setConfirmDeleteDoc({ id: selectedDoc.id, name: selectedDoc.originalName })}
                   type="button"
                 >
-                  Delete document
+                  Move to Trash
                 </button>
               )}
             </div>
 
-            {canDeleteDocs && confirmDeleteId === selectedDoc.id && (
+            {canDeleteDocs && confirmDeleteDoc?.id === selectedDoc.id && (
               <div className="pel-inline-alert is-error" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                <span>Delete <strong>{selectedDoc.originalName}</strong> permanently?</span>
+                <span>
+                  Move <strong>{selectedDoc.originalName}</strong> to Trash? You can restore it from Settings → Trash.
+                </span>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     className="pel-secondary-action"
                     disabled={deletingDocId === selectedDoc.id}
-                    onClick={() => setConfirmDeleteId(null)}
+                    onClick={() => setConfirmDeleteDoc(null)}
                     type="button"
                   >
                     Cancel
@@ -886,7 +1015,7 @@ function StudentProfile({
                     onClick={() => void handleDeleteDocument(selectedDoc.id)}
                     type="button"
                   >
-                    {deletingDocId === selectedDoc.id ? 'Deleting…' : 'Confirm delete'}
+                    {deletingDocId === selectedDoc.id ? 'Moving…' : 'Move to Trash'}
                   </button>
                 </div>
               </div>
