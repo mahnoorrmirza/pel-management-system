@@ -67,6 +67,9 @@ export interface ArchivedRecordItem {
   archivedByUserId: string | null;
   archivedByName: string | null;
   parentArchived?: boolean;
+  linkedRecordArchived?: boolean;
+  linkedEntityType?: "student" | "lead";
+  linkedEntityReference?: string;
 }
 
 export interface PermanentDeleteResult {
@@ -248,6 +251,7 @@ export class ArchiveService {
               intendedDestination: true,
               archivedAt: true,
               archivedByUserId: true,
+              convertedFrom: { select: { reference: true, archivedAt: true } },
             },
             orderBy: { archivedAt: "desc" },
             take: fetchLimit,
@@ -266,6 +270,13 @@ export class ArchiveService {
             archivedAt: row.archivedAt,
             archivedByUserId: row.archivedByUserId,
             archivedByName: null,
+            ...(row.convertedFrom?.archivedAt
+              ? {
+                  linkedRecordArchived: true,
+                  linkedEntityType: "lead" as const,
+                  linkedEntityReference: row.convertedFrom.reference,
+                }
+              : {}),
           });
         }
       } else if (type === "lead") {
@@ -308,6 +319,7 @@ export class ArchiveService {
               status: true,
               archivedAt: true,
               archivedByUserId: true,
+              convertedStudent: { select: { reference: true, archivedAt: true } },
             },
             orderBy: { archivedAt: "desc" },
             take: fetchLimit,
@@ -326,6 +338,13 @@ export class ArchiveService {
             archivedAt: row.archivedAt,
             archivedByUserId: row.archivedByUserId,
             archivedByName: null,
+            ...(row.convertedStudent?.archivedAt
+              ? {
+                  linkedRecordArchived: true,
+                  linkedEntityType: "student" as const,
+                  linkedEntityReference: row.convertedStudent.reference,
+                }
+              : {}),
           });
         }
       } else if (type === "application") {
@@ -853,11 +872,13 @@ export class ArchiveService {
           trashedApps,
           activeTasks,
           trashedTasks,
+          activeLeads,
         ] = await Promise.all([
           tx.application.count({ where: { organizationId, studentId: id, archivedAt: null } }),
           tx.application.count({ where: { organizationId, studentId: id, archivedAt: { not: null } } }),
           tx.task.count({ where: { organizationId, studentId: id, archivedAt: null } }),
           tx.task.count({ where: { organizationId, studentId: id, archivedAt: { not: null } } }),
+          tx.lead.count({ where: { organizationId, convertedStudentId: id, archivedAt: null } }),
         ]);
 
         let activeDocs = 0;
@@ -882,6 +903,7 @@ export class ArchiveService {
         if (activeApps > 0) activeBlockers.push(`${activeApps} active application(s)`);
         if (activeDocs > 0) activeBlockers.push(`${activeDocs} active document(s)`);
         if (activeTasks > 0) activeBlockers.push(`${activeTasks} active task(s)`);
+        if (activeLeads > 0) activeBlockers.push(`${activeLeads} active originating enquiry(ies)`);
         if (trashedApps > 0) trashedBlockers.push(`${trashedApps} application(s) in Trash`);
         if (trashedDocs > 0) trashedBlockers.push(`${trashedDocs} document(s) in Trash`);
         if (trashedTasks > 0) trashedBlockers.push(`${trashedTasks} task(s) in Trash`);
@@ -903,10 +925,11 @@ export class ArchiveService {
           };
         }
 
-        // Safely break non-archivable / back-pointer references inside the same transaction
-        // so deleting an eligible student never deadlocks or leaves orphaned records.
+        // Only unlink trashed originating enquiries (active enquiries are blocked above).
+        // Required so Lead_convertedStudentId_organizationId_fkey (ON DELETE RESTRICT)
+        // does not deadlock permanent cleanup when both records are in Trash.
         const unlinkedLeads = await tx.lead.updateMany({
-          where: { organizationId, convertedStudentId: id },
+          where: { organizationId, convertedStudentId: id, archivedAt: { not: null } },
           data: { convertedStudentId: null },
         });
         const unlinkedFollowUps = await tx.followUp.updateMany({
@@ -938,7 +961,14 @@ export class ArchiveService {
       } else if (entityType === "lead") {
         const existing = await tx.lead.findFirst({
           where: { id, organizationId, archivedAt: { not: null } },
-          select: { id: true, reference: true, fullName: true },
+          select: {
+            id: true,
+            reference: true,
+            fullName: true,
+            convertedStudent: {
+              select: { id: true, reference: true, archivedAt: true },
+            },
+          },
         });
         if (!existing) return { status: "not_found" };
 
@@ -947,12 +977,15 @@ export class ArchiveService {
           tx.followUp.count({ where: { organizationId, leadId: id } }),
         ]);
         const blockers: string[] = [];
+        if (existing.convertedStudent && existing.convertedStudent.archivedAt === null) {
+          blockers.push(`active converted student ${existing.convertedStudent.reference}`);
+        }
         if (tasks > 0) blockers.push(`${tasks} task(s)`);
         if (followUps > 0) blockers.push(`${followUps} follow-up(s)`);
         if (blockers.length > 0) {
           return {
             status: "blocked",
-            reason: `Cannot permanently delete enquiry ${existing.reference} because it is still linked to ${blockers.join(", ")}. Remove or unlink those records first.`,
+            reason: `Cannot permanently delete enquiry ${existing.reference} because it is still linked to ${blockers.join(", ")}. Move active linked records to Trash or unlink them first.`,
           };
         }
 
@@ -1084,7 +1117,10 @@ export class ArchiveService {
     if (entityType === "student") {
       const existing = await tx.student.findFirst({
         where: whereBase as Prisma.StudentWhereInput,
-        select: { id: true },
+        select: {
+          id: true,
+          convertedFrom: { select: { reference: true, archivedAt: true } },
+        },
       });
       if (!existing) {
         throw new NotFoundException(
@@ -1096,13 +1132,26 @@ export class ArchiveService {
         data,
         select: { id: true, fullName: true, archivedAt: true, archivedByUserId: true },
       });
-      return { entityType, ...updated };
+      return {
+        entityType,
+        ...updated,
+        ...(mode === "restore" && existing.convertedFrom?.archivedAt
+          ? {
+              linkedRecordArchived: true,
+              linkedEntityType: "lead" as const,
+              linkedEntityReference: existing.convertedFrom.reference,
+            }
+          : {}),
+      };
     }
 
     if (entityType === "lead") {
       const existing = await tx.lead.findFirst({
         where: whereBase as Prisma.LeadWhereInput,
-        select: { id: true },
+        select: {
+          id: true,
+          convertedStudent: { select: { reference: true, archivedAt: true } },
+        },
       });
       if (!existing) {
         throw new NotFoundException(
@@ -1114,7 +1163,17 @@ export class ArchiveService {
         data,
         select: { id: true, fullName: true, archivedAt: true, archivedByUserId: true },
       });
-      return { entityType, ...updated };
+      return {
+        entityType,
+        ...updated,
+        ...(mode === "restore" && existing.convertedStudent?.archivedAt
+          ? {
+              linkedRecordArchived: true,
+              linkedEntityType: "student" as const,
+              linkedEntityReference: existing.convertedStudent.reference,
+            }
+          : {}),
+      };
     }
 
     if (entityType === "application") {
