@@ -28,6 +28,7 @@ import {
   AccessTokenPayload,
   AuthenticatedUser,
 } from "./interfaces/authenticated-user.interface";
+import { stripForbiddenEmployeePermissions } from "./rbac-catalog";
 
 const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 const DEFAULT_ORGANIZATION_SLUG = "pak-euro-links";
@@ -885,6 +886,19 @@ export class AuthService {
       },
     });
 
+    const roles = userRoles.map(({ role }) => ({
+      id: role.id,
+      key: role.key,
+      name: role.name,
+    }));
+    const rawPermissions = [
+      ...new Set(
+        userRoles.flatMap(({ role }) =>
+          role.rolePermissions.map(({ permission }) => permission.key),
+        ),
+      ),
+    ];
+
     return {
       id: user.id,
       organizationId: user.organizationId,
@@ -894,18 +908,8 @@ export class AuthService {
       phone: user.phone,
       managerId: user.managerId ?? null,
       mustChangePassword: Boolean(user.mustChangePassword),
-      roles: userRoles.map(({ role }) => ({
-        id: role.id,
-        key: role.key,
-        name: role.name,
-      })),
-      permissions: [
-        ...new Set(
-          userRoles.flatMap(({ role }) =>
-            role.rolePermissions.map(({ permission }) => permission.key),
-          ),
-        ),
-      ],
+      roles,
+      permissions: stripForbiddenEmployeePermissions(roles, rawPermissions),
     };
   }
 }

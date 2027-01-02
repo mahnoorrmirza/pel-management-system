@@ -543,3 +543,30 @@ export function isSystemRoleKey(key: string): key is SystemRoleKey {
     key === SYSTEM_ROLE_KEYS.EMPLOYEE
   );
 }
+
+export const EMPLOYEE_FORBIDDEN_PERMISSIONS: readonly string[] = [
+  "employees.manage",
+  "employees.assign_manager",
+  "roles.manage",
+];
+
+export function isEmployeeOnlyRoles(
+  roles: readonly { key: string }[],
+): boolean {
+  return (
+    roles.length > 0 &&
+    roles.every((role) => role.key === SYSTEM_ROLE_KEYS.EMPLOYEE)
+  );
+}
+
+export function stripForbiddenEmployeePermissions(
+  roles: readonly { key: string }[],
+  permissions: readonly string[],
+): string[] {
+  if (!isEmployeeOnlyRoles(roles)) {
+    return [...permissions];
+  }
+  const forbidden = new Set(EMPLOYEE_FORBIDDEN_PERMISSIONS);
+  return permissions.filter((key) => !forbidden.has(key));
+}
+

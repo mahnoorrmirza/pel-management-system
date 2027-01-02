@@ -116,3 +116,37 @@ export function getHomePageOptions(user: AuthenticatedUser): AppPage[] {
     .map((item) => item.label as AppPage)
     .filter((label) => label !== PAGE_LABELS.settings && label !== PAGE_LABELS.trash)
 }
+
+export function getEmployeeDirectoryAccess(user: AuthenticatedUser | null | undefined): {
+  isAdmin: boolean
+  isEmployeeOnly: boolean
+  canViewManagement: boolean
+  canManage: boolean
+  canViewRoles: boolean
+  canManageRoles: boolean
+} {
+  if (!user) {
+    return {
+      isAdmin: false,
+      isEmployeeOnly: true,
+      canViewManagement: false,
+      canManage: false,
+      canViewRoles: false,
+      canManageRoles: false,
+    }
+  }
+  const perms = user.permissions ?? []
+  const isAdmin = isAdminUser(user)
+  const isEmployeeOnly = isEmployeeOnlyUser(user)
+  return {
+    isAdmin,
+    isEmployeeOnly,
+    canViewManagement: !isEmployeeOnly && (isAdmin || perms.includes('employees.view')),
+    canManage: !isEmployeeOnly && (isAdmin || perms.includes('employees.manage')),
+    canViewRoles:
+      !isEmployeeOnly &&
+      (isAdmin || perms.includes('roles.view') || perms.includes('roles.manage')),
+    canManageRoles: !isEmployeeOnly && (isAdmin || perms.includes('roles.manage')),
+  }
+}
+

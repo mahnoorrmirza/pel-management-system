@@ -9,6 +9,7 @@ import { Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
 import {
+  EMPLOYEE_FORBIDDEN_PERMISSIONS,
   isSystemRoleKey,
   PERMISSION_CATALOG,
   SYSTEM_ROLE_KEYS,
@@ -236,6 +237,20 @@ export class RolesService {
       throw new ForbiddenException(
         "Only an administrator can modify system role permissions",
       );
+    }
+
+    if (
+      current.isSystem &&
+      current.key === SYSTEM_ROLE_KEYS.EMPLOYEE
+    ) {
+      const forbidden = dto.permissionKeys.filter((key) =>
+        EMPLOYEE_FORBIDDEN_PERMISSIONS.includes(key),
+      );
+      if (forbidden.length > 0) {
+        throw new BadRequestException(
+          `The Employee system role cannot be granted management permissions: ${forbidden.join(", ")}`,
+        );
+      }
     }
 
     const permissions = await this.resolvePermissions(actor, dto.permissionKeys);

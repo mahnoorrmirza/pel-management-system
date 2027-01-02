@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BadRequestException,
   type ExecutionContext,
   ForbiddenException,
   NotFoundException,
@@ -10,6 +11,8 @@ import { AuthenticatedUser } from "../src/auth/interfaces/authenticated-user.int
 import { REQUIRED_PERMISSIONS_KEY } from "../src/auth/decorators/require-permissions.decorator";
 import { PermissionsGuard } from "../src/auth/guards/permissions.guard";
 import { AccessScopeService } from "../src/auth/access-scope.service";
+import { stripForbiddenEmployeePermissions } from "../src/auth/rbac-catalog";
+import { RolesService } from "../src/roles/roles.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { EmployeesController } from "../src/employees/employees.controller";
 import { EmployeesService } from "../src/employees/employees.service";
@@ -350,3 +353,129 @@ test("findDirectoryProfile returns active directReports and throws 404 when miss
     NotFoundException,
   );
 });
+
+test("misconfigured employee-only account with employees.manage/roles.manage is still blocked from all employee mutations", async () => {
+
+  const misconfiguredEmployee: AuthenticatedUser = {
+    ...employeeActor,
+    permissions: [
+      "students.view",
+      "employees.view",
+      "employees.manage",
+      "employees.assign_manager",
+      "roles.manage",
+    ],
+  };
+
+  // Auth hydration strips forbidden management permissions from employee-only accounts.
+  const effectivePermissions = stripForbiddenEmployeePermissions(
+    misconfiguredEmployee.roles,
+    misconfiguredEmployee.permissions,
+  );
+  assert.equal(effectivePermissions.includes("employees.manage"), false);
+  assert.equal(effectivePermissions.includes("employees.assign_manager"), false);
+  assert.equal(effectivePermissions.includes("roles.manage"), false);
+  assert.equal(effectivePermissions.includes("employees.view"), true);
+  assert.equal(effectivePermissions.includes("students.view"), true);
+
+  // Even if an unfiltered employee-only user reaches PermissionsGuard, all mutations are rejected.
+  const guard = new PermissionsGuard(new Reflector());
+  const makeContext = (
+    user: AuthenticatedUser,
+    handler: (...args: never[]) => unknown,
+  ) =>
+    ({
+      getHandler: () => handler,
+      getClass: () => EmployeesController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user }),
+      }),
+    }) as unknown as ExecutionContext;
+
+  const mutationHandlers = [
+    EmployeesController.prototype.create,
+    EmployeesController.prototype.updateProfile,
+    EmployeesController.prototype.updateStatus,
+    EmployeesController.prototype.updateRoles,
+    EmployeesController.prototype.setTemporaryPassword,
+  ];
+  for (const handler of mutationHandlers) {
+    assert.throws(
+      () => guard.canActivate(makeContext(misconfiguredEmployee, handler)),
+      ForbiddenException,
+    );
+  }
+
+  // Manager and Administrator permissions remain unchanged.
+  const managerActor: AuthenticatedUser = {
+    ...employeeActor,
+    id: managerId,
+    roles: [{ id: "role-mgr", key: "manager", name: "Manager" }],
+    permissions: ["employees.view", "employees.view.team", "roles.view"],
+  };
+  assert.deepEqual(
+    stripForbiddenEmployeePermissions(
+      managerActor.roles,
+      managerActor.permissions,
+    ),
+    ["employees.view", "employees.view.team", "roles.view"],
+  );
+  assert.equal(
+    guard.canActivate(
+      makeContext(managerActor, EmployeesController.prototype.list),
+    ),
+    true,
+  );
+  assert.throws(
+    () =>
+      guard.canActivate(
+        makeContext(managerActor, EmployeesController.prototype.updateProfile),
+      ),
+    ForbiddenException,
+  );
+
+  const adminActor: AuthenticatedUser = {
+    ...employeeActor,
+    roles: [{ id: "role-admin", key: "admin", name: "Administrator" }],
+    permissions: [
+      "employees.view",
+      "employees.view.all",
+      "employees.manage",
+      "roles.manage",
+    ],
+  };
+  assert.deepEqual(
+    stripForbiddenEmployeePermissions(adminActor.roles, adminActor.permissions),
+    adminActor.permissions,
+  );
+  for (const handler of mutationHandlers) {
+    assert.equal(guard.canActivate(makeContext(adminActor, handler)), true);
+  }
+
+  // RolesService refuses assigning employee/role management permissions to the Employee system role.
+  const rolesService = new RolesService({
+    role: {
+      findFirst: async () => ({
+        id: "role-emp",
+        key: "employee",
+        isSystem: true,
+      }),
+    },
+  } as unknown as PrismaService);
+
+  await assert.rejects(
+    () =>
+      rolesService.updateRolePermissions(adminActor, "role-emp", {
+        permissionKeys: ["students.view", "employees.manage"],
+      }),
+    BadRequestException,
+  );
+  await assert.rejects(
+    () =>
+      rolesService.updateRolePermissions(adminActor, "role-emp", {
+        permissionKeys: ["roles.manage"],
+      }),
+    BadRequestException,
+  );
+});
+

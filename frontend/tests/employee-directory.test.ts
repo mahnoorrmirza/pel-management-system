@@ -178,3 +178,147 @@ test('apiClient.getEmployeeDirectoryProfile calls GET employees/directory/:id an
     (err: unknown) => err instanceof ApiError && err.kind === 'invalid-response',
   )
 })
+
+test('getEmployeeDirectoryAccess enforces strict separation for employee, misconfigured employee, manager, and admin roles', async () => {
+  const { getEmployeeDirectoryAccess } = await import('../src/auth/navigation.ts')
+
+  const makeAccount = (
+    roleKey: 'employee' | 'manager' | 'admin',
+    permissions: string[],
+  ) => ({
+    id: `user-${roleKey}`,
+    organizationId: 'org-1',
+    email: `${roleKey}@pakeurolinks.test`,
+    firstName: 'Test',
+    lastName: roleKey,
+    phone: null,
+    roles: [{ id: `role-${roleKey}`, key: roleKey, name: roleKey }],
+    permissions,
+  })
+
+  // Regular employee gets read-only directory access only.
+  assert.deepEqual(
+    getEmployeeDirectoryAccess(makeAccount('employee', ['students.view', 'tasks.view'])),
+    {
+      isAdmin: false,
+      isEmployeeOnly: true,
+      canViewManagement: false,
+      canManage: false,
+      canViewRoles: false,
+      canManageRoles: false,
+    },
+  )
+
+  // Even if misconfigured DB rows grant employees.view/manage or roles.manage to an employee-only account,
+  // UI access stays strictly read-only.
+  assert.deepEqual(
+    getEmployeeDirectoryAccess(
+      makeAccount('employee', [
+        'employees.view',
+        'employees.manage',
+        'roles.view',
+        'roles.manage',
+      ]),
+    ),
+    {
+      isAdmin: false,
+      isEmployeeOnly: true,
+      canViewManagement: false,
+      canManage: false,
+      canViewRoles: false,
+      canManageRoles: false,
+    },
+  )
+
+  // Manager retains existing read-only employee/role view permissions without edit/manage capabilities.
+  assert.deepEqual(
+    getEmployeeDirectoryAccess(
+      makeAccount('manager', ['employees.view', 'employees.view.team', 'roles.view']),
+    ),
+    {
+      isAdmin: false,
+      isEmployeeOnly: false,
+      canViewManagement: true,
+      canManage: false,
+      canViewRoles: true,
+      canManageRoles: false,
+    },
+  )
+
+  // Administrator retains full employee and role management capabilities.
+  assert.deepEqual(getEmployeeDirectoryAccess(makeAccount('admin', [])), {
+    isAdmin: true,
+    isEmployeeOnly: false,
+    canViewManagement: true,
+    canManage: true,
+    canViewRoles: true,
+    canManageRoles: true,
+  })
+})
+
+test('Team directory UI contract gives employees only View and uses readable theme tokens in both light and dark modes', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const [mgmtSource, modalSource, employeesCss, designTokensCss, pel20ThemeCss] =
+    await Promise.all([
+      readFile(new URL('../src/features/employees/EmployeeManagement.tsx', import.meta.url), 'utf8'),
+      readFile(new URL('../src/features/employees/EmployeeProfileModal.tsx', import.meta.url), 'utf8'),
+      readFile(new URL('../src/features/employees/Employees.css', import.meta.url), 'utf8'),
+      readFile(new URL('../src/styles/design-tokens.css', import.meta.url), 'utf8'),
+      readFile(new URL('../src/styles/pel20-theme.css', import.meta.url), 'utf8'),
+    ])
+
+  // EmployeeManagement uses the shared hardened helper and exact "View" button label in read-only mode.
+  assert.ok(mgmtSource.includes('getEmployeeDirectoryAccess(state.user)'))
+  assert.ok(!mgmtSource.includes('View profile'))
+  assert.ok(mgmtSource.includes('if (!canManage) return'))
+  assert.ok(mgmtSource.includes('canManage\n              ? () => {'))
+
+  // EmployeeProfileModal keeps manager & direct-report navigation, Close, and hides Edit profile unless onEdit is passed.
+  assert.ok(modalSource.includes('onSelectEmployee(display.manager!.id)'))
+  assert.ok(modalSource.includes('onSelectEmployee(report.id)'))
+  assert.ok(modalSource.includes('{onEdit && display && ('))
+  assert.ok(modalSource.includes('This profile is read-only.'))
+
+  // Employees.css must not hardcode dark navy hex colors that become invisible on the dark-mode modal.
+  const modalBlock = employeesCss.slice(employeesCss.indexOf('.employee-profile-modal {'))
+  assert.equal(/#[0-9a-fA-F]{3,6}/.test(modalBlock), false)
+  assert.ok(modalBlock.includes('var(--color-text)'))
+  assert.ok(modalBlock.includes('var(--color-text-secondary)'))
+  assert.ok(modalBlock.includes('var(--color-surface-raised)'))
+  assert.ok(modalBlock.includes('var(--accent-ink)'))
+
+  // Verify WCAG AA contrast (>= 4.5:1) for key modal text/background pairs in both light and dark themes.
+  const relativeLuminance = (hex: string) => {
+    const clean = hex.replace('#', '')
+    const rgb = [0, 2, 4].map((i) => Number.parseInt(clean.slice(i, i + 2), 16) / 255)
+    const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+  }
+  const contrastRatio = (a: string, b: string) => {
+    const la = relativeLuminance(a)
+    const lb = relativeLuminance(b)
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+  }
+  const extractToken = (css: string, sectionMarker: string, token: string) => {
+    const section = css.slice(css.indexOf(sectionMarker))
+    const match = section.match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`))
+    assert.ok(match, `Missing token ${token} in ${sectionMarker}`)
+    return match[1]
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    const marker = `:root[data-theme='${theme}']`
+    const bg = extractToken(designTokensCss, marker, '--color-surface-raised')
+    const text = extractToken(designTokensCss, marker, '--color-text')
+    const secondary = extractToken(designTokensCss, marker, '--color-text-secondary')
+    const accentInk = extractToken(
+      pel20ThemeCss,
+      theme === 'dark' ? marker : ':root {',
+      '--accent-ink',
+    )
+    assert.ok(contrastRatio(text, bg) >= 7, `${theme} primary text contrast too low`)
+    assert.ok(contrastRatio(secondary, bg) >= 4.5, `${theme} secondary text contrast too low`)
+    assert.ok(contrastRatio(accentInk, bg) >= 4.5, `${theme} gold link contrast too low`)
+  }
+})
+

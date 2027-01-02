@@ -7,6 +7,7 @@ import {
   type RoleApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
+import { getEmployeeDirectoryAccess } from '../../auth/navigation'
 import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import EmployeeProfileModal from './EmployeeProfileModal'
 import './Employees.css'
@@ -28,12 +29,12 @@ export default function EmployeeManagement({
   recordToOpen,
 }: EmployeeManagementProps) {
   const { state } = useAuth()
-  const perms = state.user?.permissions ?? []
-  const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
-  const canViewManagement = isAdmin || perms.includes('employees.view')
-  const canManage = isAdmin || perms.includes('employees.manage')
-  const canViewRoles = isAdmin || perms.includes('roles.view') || perms.includes('roles.manage')
-  const canManageRoles = isAdmin || perms.includes('roles.manage')
+  const {
+    canViewManagement,
+    canManage,
+    canViewRoles,
+    canManageRoles,
+  } = getEmployeeDirectoryAccess(state.user)
 
   const [tab, setTab] = useState<'team' | 'roles'>('team')
   const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
@@ -133,6 +134,7 @@ export default function EmployeeManagement({
   }, [load])
 
   const openEditEmployee = useCallback((emp: EmployeeApiRecord) => {
+    if (!canManage) return
     setEditingEmployee(emp)
     setEditForm({
       firstName: emp.firstName,
@@ -145,7 +147,7 @@ export default function EmployeeManagement({
       managerId: emp.managerId ?? '',
       roleIds: emp.roles.map((r) => r.id),
     })
-  }, [])
+  }, [canManage])
 
   useEffect(() => {
     if (!recordToOpen?.id) return
@@ -228,6 +230,7 @@ export default function EmployeeManagement({
 
   async function handleCreateEmployee(event: FormEvent) {
     event.preventDefault()
+    if (!canManage) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -265,6 +268,7 @@ export default function EmployeeManagement({
   }
 
   async function handleToggleStatus(emp: EmployeeApiRecord) {
+    if (!canManage) return
     setError('')
     setNotice('')
     const next = emp.status === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE'
@@ -279,7 +283,7 @@ export default function EmployeeManagement({
 
   async function handleSaveEdit(event: FormEvent) {
     event.preventDefault()
-    if (!editingEmployee) return
+    if (!canManage || !editingEmployee) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -313,7 +317,7 @@ export default function EmployeeManagement({
 
   async function handleSetTempPassword(event: FormEvent) {
     event.preventDefault()
-    if (!tempPwTarget) return
+    if (!canManage || !tempPwTarget) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -526,7 +530,7 @@ export default function EmployeeManagement({
                                 }}
                                 type="button"
                               >
-                                View profile
+                                View
                               </button>
                             </td>
                           </tr>
