@@ -28,7 +28,7 @@ import {
   AccessTokenPayload,
   AuthenticatedUser,
 } from "./interfaces/authenticated-user.interface";
-import { stripForbiddenEmployeePermissions } from "./rbac-catalog";
+import { applyEmployeePermissionPolicy } from "./rbac-catalog";
 
 const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 const DEFAULT_ORGANIZATION_SLUG = "pak-euro-links";
@@ -909,7 +909,7 @@ export class AuthService {
       managerId: user.managerId ?? null,
       mustChangePassword: Boolean(user.mustChangePassword),
       roles,
-      permissions: stripForbiddenEmployeePermissions(roles, rawPermissions),
+      permissions: applyEmployeePermissionPolicy(roles, rawPermissions),
     };
   }
 }

@@ -41,6 +41,7 @@ export type AuthErrorCode =
 export interface UnauthorizedEvent {
   errorCode?: AuthErrorCode | string
   message: string
+  sessionKey?: string | null
 }
 
 export interface LoginResponse {
@@ -1006,11 +1007,15 @@ export function createApiClient({
   }
 
   function clearSessionAndNotify(event: UnauthorizedEvent) {
+    const sessionKey =
+      event.sessionKey !== undefined
+        ? event.sessionKey
+        : (decodeJwtPayloadHint(tokenStorage.getToken())?.jti ?? null)
     tokenExpiresAtMs = null
     try {
       tokenStorage.clear()
     } finally {
-      unauthorizedHandler?.(event)
+      unauthorizedHandler?.({ ...event, sessionKey })
     }
   }
 
@@ -1194,7 +1199,10 @@ export function createApiClient({
     if (response.status === 401 && token && !options.skipUnauthorizedHandler) {
       if (!options.hasRetried) {
         const latestToken = tokenStorage.getToken()
-        if (latestToken && latestToken !== token) {
+        const latestHint = latestToken ? decodeJwtPayloadHint(latestToken) : null
+        const latestTokenUnexpired =
+          latestHint?.exp === undefined || latestHint.exp * 1000 > now()
+        if (latestToken && latestToken !== token && latestTokenUnexpired) {
           return fetchAuthenticated(
             path,
             buildInit,

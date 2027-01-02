@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -11,6 +12,7 @@ import {
   SystemOptionGroup,
 } from "../generated/prisma/client";
 import { AuthenticatedUser } from "../auth/interfaces/authenticated-user.interface";
+import { SYSTEM_ROLE_KEYS } from "../auth/rbac-catalog";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateCustomFieldDto,
@@ -361,6 +363,7 @@ export class SettingsService {
   }
 
   async deleteOption(actor: AuthenticatedUser, optionId: string) {
+    this.assertAdministratorForDelete(actor);
     const existing = await this.prisma.systemOption.findFirst({
       where: { id: optionId, organizationId: actor.organizationId },
     });
@@ -537,6 +540,7 @@ export class SettingsService {
   }
 
   async deleteCustomField(actor: AuthenticatedUser, fieldId: string) {
+    this.assertAdministratorForDelete(actor);
     const existing = await this.prisma.customFieldDefinition.findFirst({
       where: { id: fieldId, organizationId: actor.organizationId },
     });
@@ -559,6 +563,14 @@ export class SettingsService {
     });
 
     return { deleted: true, id: existing.id };
+  }
+
+  private assertAdministratorForDelete(actor: AuthenticatedUser) {
+    if (!actor.roles.some((role) => role.key === SYSTEM_ROLE_KEYS.ADMIN)) {
+      throw new ForbiddenException(
+        "Only administrators can permanently delete shared settings.",
+      );
+    }
   }
 
   private async ensureBuiltInOptions(organizationId: string) {

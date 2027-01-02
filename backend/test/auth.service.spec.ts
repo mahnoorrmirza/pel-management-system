@@ -169,7 +169,11 @@ test("login signs one session-linked jti and returns profile without a password 
   assert.deepEqual(result.user.roles, [
     { id: roleId, key: "employee", name: "Employee" },
   ]);
-  assert.deepEqual(result.user.permissions, ["employees.view"]);
+  assert.deepEqual(result.user.permissions, [
+    "employees.view",
+    "settings.options.manage",
+    "settings.fields.manage",
+  ]);
   assert.equal("passwordHash" in result.user, false);
   const sessionId = (getCreatedSession() as { id: string }).id;
   assert.equal((getSignedPayload() as { jti: string }).jti, sessionId);

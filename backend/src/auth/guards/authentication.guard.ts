@@ -25,6 +25,7 @@ import {
   AccessTokenPayload,
   RequestWithUser,
 } from "../interfaces/authenticated-user.interface";
+import { applyEmployeePermissionPolicy } from "../rbac-catalog";
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -225,7 +226,7 @@ export class AuthenticationGuard implements CanActivate {
       managerId: session.user.managerId ?? null,
       mustChangePassword: Boolean(session.user.mustChangePassword),
       roles,
-      permissions,
+      permissions: applyEmployeePermissionPolicy(roles, permissions),
       sessionId: session.id,
     };
 

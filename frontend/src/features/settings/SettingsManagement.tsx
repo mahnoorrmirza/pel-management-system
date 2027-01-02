@@ -7,8 +7,7 @@ import {
 import { useAuth } from '../../auth/AuthContext'
 import {
   getHomePageOptions,
-  isAdminUser,
-  isEmployeeOnlyUser,
+  getSettingsAccess,
 } from '../../auth/navigation'
 import { getStatusBadgeClass } from '../../components/ui/statusTone'
 import {
@@ -110,19 +109,14 @@ export default function SettingsManagement() {
   } = useWorkspaceSettings()
 
   const user = state.user
-  const perms = useMemo(() => user?.permissions ?? [], [user?.permissions])
-  const isAdmin = user ? isAdminUser(user) : false
-  const isEmployeeOnly = user ? isEmployeeOnlyUser(user) : true
-  const canOrg = !isEmployeeOnly && (isAdmin || perms.includes('settings.org.manage'))
-  const canOptions = !isEmployeeOnly && (isAdmin || perms.includes('settings.options.manage'))
-  const canFields = !isEmployeeOnly && (isAdmin || perms.includes('settings.fields.manage'))
-  const canTrash =
-    isAdmin ||
-    perms.includes('students.view') ||
-    (!isEmployeeOnly && perms.includes('leads.view')) ||
-    perms.includes('applications.view') ||
-    perms.includes('tasks.view') ||
-    perms.includes('documents.view')
+  const {
+    isEmployeeOnly,
+    canOrg,
+    canOptions,
+    canFields,
+    canDeleteSharedConfig,
+    canTrash,
+  } = getSettingsAccess(user)
 
   const homePageOptions = useMemo(
     () => (user ? getHomePageOptions(user) : ['Dashboard']),
@@ -511,7 +505,9 @@ export default function SettingsManagement() {
           <p>
             {canOrg
               ? 'Manage your account, personal preferences, organization profile, dropdown lists, and custom fields.'
-              : 'Manage your profile, password, and personal workspace preferences.'}
+              : canOptions || canFields
+                ? 'Manage your profile, password, preferences, management lists, and custom student fields.'
+                : 'Manage your profile, password, and personal workspace preferences.'}
           </p>
         </div>
         <div className="leads-header-actions">
@@ -988,7 +984,7 @@ export default function SettingsManagement() {
                         >
                           {opt.isActive ? 'Disable' : 'Enable'}
                         </button>
-                        {!opt.isBuiltIn && (
+                        {canDeleteSharedConfig && !opt.isBuiltIn && (
                           <button
                             className="pel-link-btn"
                             onClick={() => void deleteOption(opt)}
@@ -1133,14 +1129,16 @@ export default function SettingsManagement() {
                           >
                             {field.isActive ? 'Deactivate' : 'Activate'}
                           </button>
-                          <button
-                            className="pel-link-btn"
-                            onClick={() => setPendingDeleteField(field)}
-                            style={{ color: 'var(--bad)' }}
-                            type="button"
-                          >
-                            Delete
-                          </button>
+                          {canDeleteSharedConfig && (
+                            <button
+                              className="pel-link-btn"
+                              onClick={() => setPendingDeleteField(field)}
+                              style={{ color: 'var(--bad)' }}
+                              type="button"
+                            >
+                              Delete
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -1236,7 +1234,7 @@ export default function SettingsManagement() {
         </div>
       )}
 
-      {pendingDeleteField && (
+      {canDeleteSharedConfig && pendingDeleteField && (
         <div
           className="pel-modal-backdrop"
           role="dialog"

@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = apiClient.onUnauthorized((event) => {
-      const sessionKey = apiClient.getSessionKey()
+      const sessionKey = event.sessionKey ?? apiClient.getSessionKey()
       const message = getUnauthorizedMessage(event)
       if (sessionKey) {
         broadcastSessionLogout({

@@ -532,6 +532,8 @@ export const SYSTEM_ROLE_DEFINITIONS: readonly {
       "tasks.manage",
       "tasks.update.assigned",
       "activity.view.self",
+      "settings.options.manage",
+      "settings.fields.manage",
     ],
   },
 ];
@@ -548,6 +550,12 @@ export const EMPLOYEE_FORBIDDEN_PERMISSIONS: readonly string[] = [
   "employees.manage",
   "employees.assign_manager",
   "roles.manage",
+  "settings.org.manage",
+];
+
+export const EMPLOYEE_OPERATIONAL_SETTINGS_PERMISSIONS: readonly string[] = [
+  "settings.options.manage",
+  "settings.fields.manage",
 ];
 
 export function isEmployeeOnlyRoles(
@@ -568,5 +576,18 @@ export function stripForbiddenEmployeePermissions(
   }
   const forbidden = new Set(EMPLOYEE_FORBIDDEN_PERMISSIONS);
   return permissions.filter((key) => !forbidden.has(key));
+}
+
+export function applyEmployeePermissionPolicy(
+  roles: readonly { key: string }[],
+  permissions: readonly string[],
+): string[] {
+  const sanitized = stripForbiddenEmployeePermissions(roles, permissions);
+  if (!isEmployeeOnlyRoles(roles)) {
+    return sanitized;
+  }
+  return [
+    ...new Set([...sanitized, ...EMPLOYEE_OPERATIONAL_SETTINGS_PERMISSIONS]),
+  ];
 }
 

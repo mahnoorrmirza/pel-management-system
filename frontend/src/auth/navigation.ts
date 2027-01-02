@@ -150,3 +150,44 @@ export function getEmployeeDirectoryAccess(user: AuthenticatedUser | null | unde
   }
 }
 
+export function getSettingsAccess(user: AuthenticatedUser | null | undefined): {
+  isAdmin: boolean
+  isEmployeeOnly: boolean
+  canOrg: boolean
+  canOptions: boolean
+  canFields: boolean
+  canDeleteSharedConfig: boolean
+  canTrash: boolean
+} {
+  if (!user) {
+    return {
+      isAdmin: false,
+      isEmployeeOnly: true,
+      canOrg: false,
+      canOptions: false,
+      canFields: false,
+      canDeleteSharedConfig: false,
+      canTrash: false,
+    }
+  }
+  const perms = user.permissions ?? []
+  const isAdmin = isAdminUser(user)
+  const isEmployeeOnly = isEmployeeOnlyUser(user)
+  return {
+    isAdmin,
+    isEmployeeOnly,
+    canOrg: !isEmployeeOnly && (isAdmin || perms.includes('settings.org.manage')),
+    canOptions: isAdmin || perms.includes('settings.options.manage'),
+    canFields: isAdmin || perms.includes('settings.fields.manage'),
+    canDeleteSharedConfig: isAdmin,
+    canTrash:
+      isAdmin ||
+      perms.includes('students.view') ||
+      (!isEmployeeOnly && perms.includes('leads.view')) ||
+      perms.includes('applications.view') ||
+      perms.includes('tasks.view') ||
+      perms.includes('documents.view'),
+  }
+}
+
+

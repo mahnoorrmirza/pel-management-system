@@ -29,7 +29,7 @@ const adminUser: AuthenticatedUser = {
   firstName: "Admin",
   lastName: "User",
   phone: null,
-  roles: [{ id: "r1", key: "administrator", name: "Administrator" }],
+  roles: [{ id: "r1", key: "admin", name: "Administrator" }],
   permissions: [
     "reports.view.all",
     "students.view.all",

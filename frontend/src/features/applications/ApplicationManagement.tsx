@@ -253,7 +253,13 @@ export default function ApplicationManagement({
       setShowForm(false)
       setSelected(saved)
       setNotice('Changes saved.')
-      await load()
+      try {
+        await load()
+      } catch {
+        setError(
+          'Application was saved, but the list could not refresh. Refresh the page before submitting again.',
+        )
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save application.')
     } finally {

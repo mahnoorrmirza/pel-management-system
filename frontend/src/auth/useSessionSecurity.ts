@@ -167,6 +167,8 @@ export function useSessionSecurity(
   const warningRef = useRef<number | null>(null)
   const sessionKeyRef = useRef<string | null>(null)
   const channelRef = useRef<BroadcastChannel | null>(null)
+  const nextBackgroundRefreshAtRef = useRef<number>(0)
+  const backgroundRefreshInFlightRef = useRef(false)
   const onExpireRef = useRef(onExpire)
   const onRemoteLogoutRef = useRef(onRemoteLogout)
 
@@ -426,8 +428,24 @@ export function useSessionSecurity(
       apiClient.setProactiveRefreshPaused(false)
 
       const tokenRemainingMs = apiClient.getTokenRemainingMs()
-      if (tokenRemainingMs !== null && tokenRemainingMs <= PROACTIVE_REFRESH_WINDOW_MS) {
-        void apiClient.refreshSession().catch(() => undefined)
+      if (
+        tokenRemainingMs !== null &&
+        tokenRemainingMs <= PROACTIVE_REFRESH_WINDOW_MS &&
+        !backgroundRefreshInFlightRef.current &&
+        current >= nextBackgroundRefreshAtRef.current
+      ) {
+        backgroundRefreshInFlightRef.current = true
+        void apiClient
+          .refreshSession()
+          .then(() => {
+            nextBackgroundRefreshAtRef.current = 0
+          })
+          .catch(() => {
+            nextBackgroundRefreshAtRef.current = Date.now() + 15_000
+          })
+          .finally(() => {
+            backgroundRefreshInFlightRef.current = false
+          })
       }
     }, 1000)
 
