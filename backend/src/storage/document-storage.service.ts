@@ -148,7 +148,15 @@ export class DocumentStorageService {
     if (!storageKey || storageKey.includes("\0")) {
       throw new BadRequestException("Invalid storage key");
     }
-    const resolved = path.resolve(this.baseDir, storageKey);
+    const normalizedKey = storageKey.replaceAll("\\", "/");
+    if (
+      normalizedKey.startsWith("/") ||
+      /^[a-zA-Z]:\//.test(normalizedKey) ||
+      normalizedKey.split("/").some((segment) => segment === "..")
+    ) {
+      throw new BadRequestException("Invalid storage key");
+    }
+    const resolved = path.resolve(this.baseDir, ...normalizedKey.split("/").filter(Boolean));
     const boundary = this.baseDir.endsWith(path.sep)
       ? this.baseDir
       : `${this.baseDir}${path.sep}`;
@@ -189,7 +197,7 @@ export class DocumentStorageService {
 
     const safeOrg = organizationId.replace(/[^a-f0-9-]/gi, "");
     const ext = EXTENSION_BY_MIME[mimeType] ?? "";
-    const storageKey = path.join(safeOrg, `${randomUUID()}${ext}`);
+    const storageKey = path.posix.join(safeOrg, `${randomUUID()}${ext}`);
     const fullPath = this.resolveSafePath(storageKey);
 
     await mkdir(path.dirname(fullPath), { recursive: true, mode: 0o750 });
@@ -218,8 +226,17 @@ export class DocumentStorageService {
         stream: createReadStream(fullPath),
         sizeBytes: info.size,
       };
-    } catch (error) {
+    } catch (error: unknown) {
       if (error instanceof NotFoundException) throw error;
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code ?? "")
+          : "";
+      if (code === "EACCES" || code === "EPERM") {
+        throw new NotFoundException(
+          "Stored document file cannot be read due to server storage permissions.",
+        );
+      }
       throw new NotFoundException("Stored document file not found.");
     }
   }

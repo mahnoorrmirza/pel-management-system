@@ -31,10 +31,24 @@ export interface LoginCredentials {
   password: string
 }
 
+export type AuthErrorCode =
+  | 'TOKEN_EXPIRED'
+  | 'SESSION_REVOKED'
+  | 'SESSION_IDLE_EXPIRED'
+  | 'SESSION_ABSOLUTE_LIMIT'
+  | 'INVALID_TOKEN'
+
+export interface UnauthorizedEvent {
+  errorCode?: AuthErrorCode | string
+  message: string
+}
+
 export interface LoginResponse {
   accessToken: string
   tokenType: 'Bearer'
   expiresIn: number
+  sessionExpiresAt?: string
+  sessionAbsoluteExpiresAt?: string
   user: AuthenticatedUser
 }
 
@@ -345,6 +359,34 @@ export interface AssignableEmployeeApiRecord {
   status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'
 }
 
+export interface EmployeeDirectorySummary {
+  id: string
+  firstName: string
+  lastName: string
+  jobTitle: string | null
+  department: string | null
+}
+
+export interface EmployeeDirectoryRecord {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string | null
+  jobTitle: string | null
+  department: string | null
+  joiningDate: string | null
+  managerId: string | null
+  manager: EmployeeDirectorySummary | null
+  status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'
+  profilePhotoDataUrl: string | null
+  roles: AuthenticatedRole[]
+}
+
+export interface EmployeeDirectoryProfileRecord extends EmployeeDirectoryRecord {
+  directReports: EmployeeDirectorySummary[]
+}
+
 export interface RoleApiRecord {
   id: string
   organizationId: string
@@ -422,6 +464,9 @@ export interface ArchivedRecordApiRecord {
   archivedByUserId: string | null
   archivedByName: string | null
   parentArchived?: boolean
+  linkedRecordArchived?: boolean
+  linkedEntityType?: 'student' | 'lead'
+  linkedEntityReference?: string
 }
 
 export interface CustomFieldApiRecord {
@@ -507,16 +552,19 @@ export type ApiErrorKind =
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
   readonly status: number | null
+  readonly errorCode?: string
 
   constructor(
     message: string,
     kind: ApiErrorKind,
     status: number | null = null,
+    errorCode?: string,
   ) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
+    this.errorCode = errorCode
   }
 }
 
@@ -530,6 +578,7 @@ interface ApiClientOptions {
   baseUrl: string
   tokenStorage: SessionTokenStorage
   fetcher?: typeof fetch
+  now?: () => number
 }
 
 interface RequestOptions {
@@ -537,9 +586,44 @@ interface RequestOptions {
   body?: unknown
   authenticated?: boolean
   skipUnauthorizedHandler?: boolean
+  skipProactiveRefresh?: boolean
+  skipActivity?: boolean
+  hasRetried?: boolean
 }
 
 const SESSION_TOKEN_KEY = 'pel.auth.access-token.v1'
+const PROACTIVE_REFRESH_BUFFER_MS = 2 * 60 * 1000
+
+function decodeBase64Url(input: string): string | null {
+  try {
+    const normalized = input.replace(/-/g, '+').replace(/_/g, '/')
+    const padLength = (4 - (normalized.length % 4)) % 4
+    const padded = normalized + '='.repeat(padLength)
+    return typeof atob === 'function' ? atob(padded) : null
+  } catch {
+    return null
+  }
+}
+
+export function decodeJwtPayloadHint(
+  token: string | null | undefined,
+): { exp?: number; jti?: string } | null {
+  if (!token) return null
+  const parts = token.split('.')
+  if (parts.length !== 3) return null
+  const decoded = decodeBase64Url(parts[1])
+  if (!decoded) return null
+  try {
+    const parsed = JSON.parse(decoded) as unknown
+    if (!isRecord(parsed)) return null
+    return {
+      exp: typeof parsed.exp === 'number' && Number.isFinite(parsed.exp) ? parsed.exp : undefined,
+      jti: typeof parsed.jti === 'string' && parsed.jti.trim().length > 0 ? parsed.jti : undefined,
+    }
+  } catch {
+    return null
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -731,6 +815,76 @@ function isAssignableEmployeeApiRecord(
   )
 }
 
+const PROFILE_PHOTO_DATA_URL_PATTERN =
+  /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
+const MAX_PROFILE_PHOTO_DATA_URL_LENGTH = 2_800_000
+
+export function isSafeProfilePhotoDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_PROFILE_PHOTO_DATA_URL_LENGTH &&
+    PROFILE_PHOTO_DATA_URL_PATTERN.test(value)
+  )
+}
+
+function isEmployeeDirectorySummary(
+  value: unknown,
+): value is EmployeeDirectorySummary {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.firstName === 'string' &&
+    typeof value.lastName === 'string' &&
+    (typeof value.jobTitle === 'string' || value.jobTitle === null) &&
+    (typeof value.department === 'string' || value.department === null)
+  )
+}
+
+function isAuthenticatedRoleSummary(value: unknown): value is AuthenticatedRole {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.key === 'string' &&
+    typeof value.name === 'string'
+  )
+}
+
+export function isEmployeeDirectoryRecord(
+  value: unknown,
+): value is EmployeeDirectoryRecord {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.firstName === 'string' &&
+    typeof value.lastName === 'string' &&
+    typeof value.email === 'string' &&
+    (typeof value.phone === 'string' || value.phone === null) &&
+    (typeof value.jobTitle === 'string' || value.jobTitle === null) &&
+    (typeof value.department === 'string' || value.department === null) &&
+    (typeof value.joiningDate === 'string' || value.joiningDate === null) &&
+    (typeof value.managerId === 'string' || value.managerId === null) &&
+    (value.manager === null || isEmployeeDirectorySummary(value.manager)) &&
+    (value.status === 'INVITED' ||
+      value.status === 'ACTIVE' ||
+      value.status === 'DEACTIVATED') &&
+    (value.profilePhotoDataUrl === null ||
+      isSafeProfilePhotoDataUrl(value.profilePhotoDataUrl)) &&
+    Array.isArray(value.roles) &&
+    value.roles.every(isAuthenticatedRoleSummary)
+  )
+}
+
+export function isEmployeeDirectoryProfileRecord(
+  value: unknown,
+): value is EmployeeDirectoryProfileRecord {
+  return (
+    isEmployeeDirectoryRecord(value) &&
+    isRecord(value) &&
+    Array.isArray(value.directReports) &&
+    value.directReports.every(isEmployeeDirectorySummary)
+  )
+}
+
 function isStudentListResponse(value: unknown): value is StudentListResponse {
   if (!isRecord(value) || !isRecord(value.pagination)) return false
   const { page, pageSize, total, totalPages } = value.pagination
@@ -788,6 +942,13 @@ function createBrowserSessionStorage(): SessionTokenStorage {
   }
 }
 
+function getErrorCode(body: unknown): string | undefined {
+  if (isRecord(body) && typeof body.errorCode === 'string' && body.errorCode.trim().length > 0) {
+    return body.errorCode
+  }
+  return undefined
+}
+
 function getErrorMessage(body: unknown, status: number): string {
   if (isRecord(body)) {
     const message = body.message
@@ -818,8 +979,136 @@ export function createApiClient({
   baseUrl,
   tokenStorage,
   fetcher = globalThis.fetch,
+  now = () => Date.now(),
 }: ApiClientOptions) {
-  let unauthorizedHandler: (() => void) | null = null
+  let unauthorizedHandler: ((event: UnauthorizedEvent) => void) | null = null
+  let activityHandler: (() => void) | null = null
+  let sessionRefreshedHandler: ((response: LoginResponse) => void) | null = null
+  let refreshInFlight: Promise<LoginResponse> | null = null
+  let tokenExpiresAtMs: number | null = null
+  let lastTokenTtlMs = 15 * 60 * 1000
+  let proactiveRefreshPaused = false
+
+  function syncTokenExpiryHint(token: string | null, expiresInSeconds?: number) {
+    if (!token) {
+      tokenExpiresAtMs = null
+      return
+    }
+    if (typeof expiresInSeconds === 'number' && Number.isFinite(expiresInSeconds) && expiresInSeconds > 0) {
+      lastTokenTtlMs = expiresInSeconds * 1000
+      tokenExpiresAtMs = now() + lastTokenTtlMs
+      return
+    }
+    const hint = decodeJwtPayloadHint(token)
+    if (hint?.exp !== undefined) {
+      tokenExpiresAtMs = hint.exp * 1000
+    }
+  }
+
+  function clearSessionAndNotify(event: UnauthorizedEvent) {
+    tokenExpiresAtMs = null
+    try {
+      tokenStorage.clear()
+    } finally {
+      unauthorizedHandler?.(event)
+    }
+  }
+
+  function getProactiveRefreshBufferMs(): number {
+    return Math.min(PROACTIVE_REFRESH_BUFFER_MS, Math.max(1000, Math.floor(lastTokenTtlMs * 0.2)))
+  }
+
+  async function performRefresh(endpoint: 'auth/refresh' | 'auth/keepalive'): Promise<LoginResponse> {
+    if (refreshInFlight) {
+      return refreshInFlight
+    }
+
+    const tokenAtStart = tokenStorage.getToken()
+    if (!tokenAtStart) {
+      throw new ApiError('Your session expired. Sign in again.', 'http', 401, 'INVALID_TOKEN')
+    }
+
+    const promise = (async () => {
+      const headers = new Headers({
+        Accept: 'application/json',
+        Authorization: `Bearer ${tokenAtStart}`,
+      })
+      let response: Response
+      try {
+        response = await fetcher(getRequestUrl(endpoint), {
+          method: 'POST',
+          headers,
+        })
+      } catch {
+        throw new ApiError(
+          'Could not reach the backend server. Check your connection and try again.',
+          'network',
+        )
+      }
+
+      const body = await readResponseBody(response)
+      if (!response.ok) {
+        const errorCode = getErrorCode(body)
+        const message = getErrorMessage(body, response.status)
+        if (response.status === 401) {
+          const currentToken = tokenStorage.getToken()
+          if (currentToken === tokenAtStart || !currentToken) {
+            clearSessionAndNotify({ errorCode, message })
+          }
+        }
+        throw new ApiError(message, 'http', response.status, errorCode)
+      }
+
+      if (
+        !isRecord(body) ||
+        typeof body.accessToken !== 'string' ||
+        body.tokenType !== 'Bearer' ||
+        typeof body.expiresIn !== 'number' ||
+        !isAuthenticatedUser(body.user)
+      ) {
+        throw new ApiError('Invalid session refresh response from server.', 'invalid-response')
+      }
+
+      const typed = body as unknown as LoginResponse
+      tokenStorage.setToken(typed.accessToken)
+      syncTokenExpiryHint(typed.accessToken, typed.expiresIn)
+      sessionRefreshedHandler?.(typed)
+      return typed
+    })()
+
+    refreshInFlight = promise
+    try {
+      return await promise
+    } finally {
+      if (refreshInFlight === promise) {
+        refreshInFlight = null
+      }
+    }
+  }
+
+  async function maybeProactivelyRefresh(token: string): Promise<string> {
+    if (proactiveRefreshPaused) return token
+    if (tokenExpiresAtMs === null) {
+      const hint = decodeJwtPayloadHint(token)
+      if (hint?.exp !== undefined) {
+        tokenExpiresAtMs = hint.exp * 1000
+      } else {
+        return token
+      }
+    }
+    if (tokenExpiresAtMs - now() > getProactiveRefreshBufferMs()) {
+      return token
+    }
+    try {
+      const refreshed = await performRefresh('auth/refresh')
+      return refreshed.accessToken
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        throw error
+      }
+      return token
+    }
+  }
 
   function getRequestUrl(path: string): string {
     const normalizedBaseUrl = baseUrl.trim()
@@ -861,37 +1150,28 @@ export function createApiClient({
     }
   }
 
-  async function request<T>(
+  async function fetchAuthenticated(
     path: string,
+    buildInit: (token: string | null) => RequestInit,
     options: RequestOptions = {},
-  ): Promise<T> {
+    parseMode: 'json' | 'blob' = 'json',
+  ): Promise<{ response: Response; body: unknown }> {
     const authenticated = options.authenticated !== false
-    const token = authenticated ? tokenStorage.getToken() : null
-    const headers = new Headers({ Accept: 'application/json' })
+    let token = authenticated ? tokenStorage.getToken() : null
 
-    const isFormData =
-      typeof FormData !== 'undefined' && options.body instanceof FormData
-
-    if (options.body !== undefined && !isFormData) {
-      headers.set('Content-Type', 'application/json')
-    }
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`)
+    if (
+      authenticated &&
+      token &&
+      !options.skipProactiveRefresh &&
+      !options.hasRetried
+    ) {
+      token = await maybeProactivelyRefresh(token)
     }
 
     const requestUrl = getRequestUrl(path)
     let response: Response
     try {
-      response = await fetcher(requestUrl, {
-        method: options.method ?? 'GET',
-        headers,
-        body:
-          options.body === undefined
-            ? undefined
-            : isFormData
-              ? (options.body as FormData)
-              : JSON.stringify(options.body),
-      })
+      response = await fetcher(requestUrl, buildInit(token))
     } catch {
       throw new ApiError(
         'Could not reach the backend server. Check your connection and try again.',
@@ -899,21 +1179,77 @@ export function createApiClient({
       )
     }
 
+    if (response.ok) {
+      if (authenticated && !options.skipActivity) {
+        activityHandler?.()
+      }
+      const body = parseMode === 'json' ? await readResponseBody(response) : undefined
+      return { response, body }
+    }
+
     const body = await readResponseBody(response)
-    if (!response.ok) {
-      if (response.status === 401 && token && !options.skipUnauthorizedHandler) {
-        try {
-          tokenStorage.clear()
-        } finally {
-          unauthorizedHandler?.()
+    const errorCode = getErrorCode(body)
+    const message = getErrorMessage(body, response.status)
+
+    if (response.status === 401 && token && !options.skipUnauthorizedHandler) {
+      if (!options.hasRetried) {
+        const latestToken = tokenStorage.getToken()
+        if (latestToken && latestToken !== token) {
+          return fetchAuthenticated(
+            path,
+            buildInit,
+            { ...options, hasRetried: true, skipProactiveRefresh: true },
+            parseMode,
+          )
+        }
+        if (errorCode === 'TOKEN_EXPIRED') {
+          const refreshed = await performRefresh('auth/refresh')
+          return fetchAuthenticated(
+            path,
+            () => buildInit(refreshed.accessToken),
+            { ...options, hasRetried: true, skipProactiveRefresh: true },
+            parseMode,
+          )
         }
       }
-      throw new ApiError(
-        getErrorMessage(body, response.status),
-        'http',
-        response.status,
-      )
+
+      clearSessionAndNotify({ errorCode, message })
     }
+
+    throw new ApiError(message, 'http', response.status, errorCode)
+  }
+
+  async function request<T>(
+    path: string,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    const isFormData =
+      typeof FormData !== 'undefined' && options.body instanceof FormData
+
+    const { body } = await fetchAuthenticated(
+      path,
+      (token) => {
+        const headers = new Headers({ Accept: 'application/json' })
+        if (options.body !== undefined && !isFormData) {
+          headers.set('Content-Type', 'application/json')
+        }
+        if (token) {
+          headers.set('Authorization', `Bearer ${token}`)
+        }
+        return {
+          method: options.method ?? 'GET',
+          headers,
+          body:
+            options.body === undefined
+              ? undefined
+              : isFormData
+                ? (options.body as FormData)
+                : JSON.stringify(options.body),
+        }
+      },
+      options,
+      'json',
+    )
 
     return body as T
   }
@@ -923,11 +1259,60 @@ export function createApiClient({
       return Boolean(tokenStorage.getToken())
     },
 
-    onUnauthorized(handler: (() => void) | null) {
+    clearLocalSession() {
+      tokenExpiresAtMs = null
+      tokenStorage.clear()
+    },
+
+    getSessionKey(): string | null {
+      return decodeJwtPayloadHint(tokenStorage.getToken())?.jti ?? null
+    },
+
+    getTokenRemainingMs(): number | null {
+      const token = tokenStorage.getToken()
+      if (!token) return null
+      if (tokenExpiresAtMs === null) {
+        const hint = decodeJwtPayloadHint(token)
+        if (hint?.exp !== undefined) {
+          tokenExpiresAtMs = hint.exp * 1000
+        } else {
+          return null
+        }
+      }
+      return Math.max(0, tokenExpiresAtMs - now())
+    },
+
+    setProactiveRefreshPaused(paused: boolean) {
+      proactiveRefreshPaused = paused
+    },
+
+    onUnauthorized(handler: ((event: UnauthorizedEvent) => void) | null) {
       unauthorizedHandler = handler
       return () => {
         if (unauthorizedHandler === handler) unauthorizedHandler = null
       }
+    },
+
+    onActivity(handler: (() => void) | null) {
+      activityHandler = handler
+      return () => {
+        if (activityHandler === handler) activityHandler = null
+      }
+    },
+
+    onSessionRefreshed(handler: ((response: LoginResponse) => void) | null) {
+      sessionRefreshedHandler = handler
+      return () => {
+        if (sessionRefreshedHandler === handler) sessionRefreshedHandler = null
+      }
+    },
+
+    refreshSession(): Promise<LoginResponse> {
+      return performRefresh('auth/refresh')
+    },
+
+    keepAlive(): Promise<LoginResponse> {
+      return performRefresh('auth/keepalive')
     },
 
     // Auth
@@ -953,6 +1338,7 @@ export function createApiClient({
       }
 
       tokenStorage.setToken(response.accessToken)
+      syncTokenExpiryHint(response.accessToken, response.expiresIn)
       return response
     },
 
@@ -980,6 +1366,7 @@ export function createApiClient({
         throw new ApiError('Invalid activation response from server.', 'invalid-response')
       }
       tokenStorage.setToken(response.accessToken)
+      syncTokenExpiryHint(response.accessToken, response.expiresIn)
       return response
     },
 
@@ -1009,9 +1396,15 @@ export function createApiClient({
     async logout(): Promise<void> {
       try {
         if (tokenStorage.getToken()) {
-          await request<{ success: true }>('auth/logout', { method: 'POST' })
+          await request<{ success: true }>('auth/logout', {
+            method: 'POST',
+            skipProactiveRefresh: true,
+            skipUnauthorizedHandler: true,
+            skipActivity: true,
+          })
         }
       } finally {
+        tokenExpiresAtMs = null
         tokenStorage.clear()
       }
     },
@@ -1240,91 +1633,58 @@ export function createApiClient({
     },
     async previewDocument(
       documentId: string,
+      fallbackFilename?: string,
     ): Promise<{ blob: Blob; filename: string; contentType: string }> {
-      const token = tokenStorage.getToken()
-      const headers = new Headers()
-      if (token) headers.set('Authorization', `Bearer ${token}`)
-      let response: Response
-      try {
-        response = await fetcher(
-          getRequestUrl(`documents/${encodeURIComponent(documentId)}/preview`),
-          { method: 'GET', headers },
-        )
-      } catch {
-        throw new ApiError(
-          'Could not reach the backend server. Check your connection and try again.',
-          'network',
-        )
-      }
-      if (!response.ok) {
-        const body = await readResponseBody(response)
-        if (response.status === 401 && token) {
-          try {
-            tokenStorage.clear()
-          } finally {
-            unauthorizedHandler?.()
-          }
-        }
-        throw new ApiError(
-          getErrorMessage(body, response.status),
-          'http',
-          response.status,
-        )
-      }
+      const { response } = await fetchAuthenticated(
+        `documents/${encodeURIComponent(documentId)}/preview`,
+        (token) => {
+          const headers = new Headers()
+          if (token) headers.set('Authorization', `Bearer ${token}`)
+          return { method: 'GET', headers }
+        },
+        {},
+        'blob',
+      )
       const disposition = response.headers.get('Content-Disposition') ?? ''
       const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
       const basicMatch = /filename="([^"]+)"/i.exec(disposition)
-      let filename = basicMatch ? basicMatch[1] : 'document'
+      let filename = basicMatch ? basicMatch[1] : fallbackFilename || 'document'
       if (utf8Match) {
         try {
           filename = decodeURIComponent(utf8Match[1])
         } catch {
-          filename = basicMatch ? basicMatch[1] : 'document'
+          filename = basicMatch ? basicMatch[1] : fallbackFilename || 'document'
         }
       }
-      const contentType = response.headers.get('Content-Type') ?? ''
+      const contentType = (response.headers.get('Content-Type') ?? '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase()
       return { blob: await response.blob(), filename, contentType }
     },
-    async downloadDocument(documentId: string): Promise<{ blob: Blob; filename: string }> {
-      const token = tokenStorage.getToken()
-      const headers = new Headers()
-      if (token) headers.set('Authorization', `Bearer ${token}`)
-      let response: Response
-      try {
-        response = await fetcher(
-          getRequestUrl(`documents/${encodeURIComponent(documentId)}/download`),
-          { method: 'GET', headers },
-        )
-      } catch {
-        throw new ApiError(
-          'Could not reach the backend server. Check your connection and try again.',
-          'network',
-        )
-      }
-      if (!response.ok) {
-        const body = await readResponseBody(response)
-        if (response.status === 401 && token) {
-          try {
-            tokenStorage.clear()
-          } finally {
-            unauthorizedHandler?.()
-          }
-        }
-        throw new ApiError(
-          getErrorMessage(body, response.status),
-          'http',
-          response.status,
-        )
-      }
+    async downloadDocument(
+      documentId: string,
+      fallbackFilename?: string,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const { response } = await fetchAuthenticated(
+        `documents/${encodeURIComponent(documentId)}/download`,
+        (token) => {
+          const headers = new Headers()
+          if (token) headers.set('Authorization', `Bearer ${token}`)
+          return { method: 'GET', headers }
+        },
+        {},
+        'blob',
+      )
       const disposition = response.headers.get('Content-Disposition') ?? ''
       const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
       const basicMatch = /filename="([^"]+)"/i.exec(disposition)
-      let filename = basicMatch ? basicMatch[1] : 'document'
+      let filename = basicMatch ? basicMatch[1] : fallbackFilename || 'document'
       if (utf8Match) {
         try {
           filename = decodeURIComponent(utf8Match[1])
         } catch {
-          filename = basicMatch ? basicMatch[1] : 'document'
+          filename = basicMatch ? basicMatch[1] : fallbackFilename || 'document'
         }
       }
       return { blob: await response.blob(), filename }
@@ -1417,6 +1777,27 @@ export function createApiClient({
       const response = await request<unknown>('employees')
       if (!Array.isArray(response) || !response.every(isEmployeeApiRecord)) {
         throw new ApiError('Invalid employee list from server.', 'invalid-response')
+      }
+      return response
+    },
+    async listEmployeeDirectory(search?: string): Promise<EmployeeDirectoryRecord[]> {
+      const trimmed = search?.trim()
+      const response = await request<unknown>(
+        `employees/directory${toQueryString({ search: trimmed || undefined })}`,
+      )
+      if (!Array.isArray(response) || !response.every(isEmployeeDirectoryRecord)) {
+        throw new ApiError('Invalid employee directory response from server.', 'invalid-response')
+      }
+      return response
+    },
+    async getEmployeeDirectoryProfile(
+      id: string,
+    ): Promise<EmployeeDirectoryProfileRecord> {
+      const response = await request<unknown>(
+        `employees/directory/${encodeURIComponent(id)}`,
+      )
+      if (!isEmployeeDirectoryProfileRecord(response)) {
+        throw new ApiError('Invalid employee profile response from server.', 'invalid-response')
       }
       return response
     },
@@ -1620,7 +2001,12 @@ export function createApiClient({
       })
     },
     restoreRecord(entityType: ArchivedRecordApiRecord['entityType'], id: string) {
-      return request<{ parentArchived?: boolean }>(
+      return request<{
+        parentArchived?: boolean
+        linkedRecordArchived?: boolean
+        linkedEntityType?: 'student' | 'lead'
+        linkedEntityReference?: string
+      }>(
         `trash/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/restore`,
         { method: 'POST' },
       )
@@ -1659,30 +2045,17 @@ export function createApiClient({
       dateFrom?: string,
       dateTo?: string,
     ): Promise<{ blob: Blob; filename: string }> {
-      const token = tokenStorage.getToken()
-      const headers = new Headers()
-      if (token) headers.set('Authorization', `Bearer ${token}`)
       const qs = toQueryString({ format, dateFrom, dateTo })
-      const response = await fetcher(
-        getRequestUrl(`exports/${encodeURIComponent(moduleName)}${qs}`),
-        { method: 'GET', headers },
+      const { response } = await fetchAuthenticated(
+        `exports/${encodeURIComponent(moduleName)}${qs}`,
+        (token) => {
+          const headers = new Headers()
+          if (token) headers.set('Authorization', `Bearer ${token}`)
+          return { method: 'GET', headers }
+        },
+        {},
+        'blob',
       )
-      if (!response.ok) {
-        let serverMessage: string | undefined
-        try {
-          const payload = (await response.json()) as unknown
-          if (isRecord(payload) && typeof payload.message === 'string') {
-            serverMessage = payload.message
-          }
-        } catch {
-          serverMessage = undefined
-        }
-        throw new ApiError(
-          serverMessage || getErrorMessage(undefined, response.status),
-          'http',
-          response.status,
-        )
-      }
       const disposition = response.headers.get('Content-Disposition') ?? ''
       const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
       const basicMatch = /filename="([^"]+)"/i.exec(disposition)

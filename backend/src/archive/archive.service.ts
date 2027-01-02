@@ -1119,13 +1119,21 @@ export class ArchiveService {
         where: whereBase as Prisma.StudentWhereInput,
         select: {
           id: true,
-          convertedFrom: { select: { reference: true, archivedAt: true } },
+          ...(mode === "restore" ? { sourceLeadId: true } : {}),
         },
       });
       if (!existing) {
         throw new NotFoundException(
           mode === "archive" ? "Student not found" : "Student not found in Trash",
         );
+      }
+      let linkedLead: { reference: string; archivedAt: Date | null } | null = null;
+      if (mode === "restore" && "sourceLeadId" in existing && existing.sourceLeadId) {
+        const linked = await tx.lead.findFirst({
+          where: { organizationId, convertedStudentId: existing.id },
+          select: { reference: true, archivedAt: true },
+        });
+        linkedLead = linked ?? null;
       }
       const updated = await tx.student.update({
         where: { id_organizationId: { id: existing.id, organizationId } },
@@ -1135,11 +1143,11 @@ export class ArchiveService {
       return {
         entityType,
         ...updated,
-        ...(mode === "restore" && existing.convertedFrom?.archivedAt
+        ...(mode === "restore" && linkedLead?.archivedAt
           ? {
               linkedRecordArchived: true,
               linkedEntityType: "lead" as const,
-              linkedEntityReference: existing.convertedFrom.reference,
+              linkedEntityReference: linkedLead.reference,
             }
           : {}),
       };
@@ -1150,13 +1158,21 @@ export class ArchiveService {
         where: whereBase as Prisma.LeadWhereInput,
         select: {
           id: true,
-          convertedStudent: { select: { reference: true, archivedAt: true } },
+          ...(mode === "restore" ? { convertedStudentId: true } : {}),
         },
       });
       if (!existing) {
         throw new NotFoundException(
           mode === "archive" ? "Enquiry not found" : "Enquiry not found in Trash",
         );
+      }
+      let linkedStudent: { reference: string; archivedAt: Date | null } | null = null;
+      if (mode === "restore" && "convertedStudentId" in existing && existing.convertedStudentId) {
+        const linked = await tx.student.findFirst({
+          where: { id: existing.convertedStudentId, organizationId },
+          select: { reference: true, archivedAt: true },
+        });
+        linkedStudent = linked ?? null;
       }
       const updated = await tx.lead.update({
         where: { id_organizationId: { id: existing.id, organizationId } },
@@ -1166,11 +1182,11 @@ export class ArchiveService {
       return {
         entityType,
         ...updated,
-        ...(mode === "restore" && existing.convertedStudent?.archivedAt
+        ...(mode === "restore" && linkedStudent?.archivedAt
           ? {
               linkedRecordArchived: true,
               linkedEntityType: "student" as const,
-              linkedEntityReference: existing.convertedStudent.reference,
+              linkedEntityReference: linkedStudent.reference,
             }
           : {}),
       };

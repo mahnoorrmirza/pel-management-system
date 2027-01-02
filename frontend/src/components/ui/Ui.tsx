@@ -110,6 +110,7 @@ export function UiModal({
   ariaLabelledBy,
   children,
   className = '',
+  dismissible = true,
   onClose,
   size = 'md',
 }: {
@@ -117,6 +118,7 @@ export function UiModal({
   ariaLabelledBy?: string
   children: ReactNode
   className?: string
+  dismissible?: boolean
   onClose: () => void
   size?: 'sm' | 'md' | 'lg'
 }) {
@@ -126,7 +128,7 @@ export function UiModal({
     const previouslyFocused = document.activeElement as HTMLElement | null
     dialogRef.current?.focus()
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && dismissible) onClose()
       if (event.key === 'Tab' && dialogRef.current) {
         const focusable = Array.from(
           dialogRef.current.querySelectorAll<HTMLElement>(
@@ -154,13 +156,13 @@ export function UiModal({
       window.removeEventListener('keydown', handleKeyDown)
       previouslyFocused?.focus()
     }
-  }, [onClose])
+  }, [dismissible, onClose])
 
   return (
     <div
       className="ui-modal-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (dismissible && event.target === event.currentTarget) onClose()
       }}
     >
       <section

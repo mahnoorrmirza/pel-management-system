@@ -10,6 +10,13 @@ import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OrganizationStatus, UserStatus } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  ABSOLUTE_SESSION_LIMIT_MS,
+  AuthErrorCode,
+  createAuthUnauthorizedPayload,
+  SERVER_INACTIVITY_GRACE_MS,
+  UUID_PATTERN,
+} from "./auth-error-codes";
 import { ActivateAccountDto } from "./dto/activate-account.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
@@ -24,8 +31,6 @@ import {
 
 const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 const DEFAULT_ORGANIZATION_SLUG = "pak-euro-links";
-const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
-const ABSOLUTE_SESSION_LIMIT_MS = 12 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MINUTES = 30;
 
 @Injectable()
@@ -46,6 +51,8 @@ export class AuthService {
     accessToken: string;
     tokenType: "Bearer";
     expiresIn: number;
+    sessionExpiresAt: string;
+    sessionAbsoluteExpiresAt: string;
     user: Omit<AuthenticatedUser, "sessionId">;
   }> {
     let stage = "organization_lookup";
@@ -136,11 +143,13 @@ export class AuthService {
       const sessionId = randomUUID();
       const issuedAt = new Date();
       const sessionTtlMs = Math.min(
-        expiresIn * 1000,
-        INACTIVITY_TIMEOUT_MS,
+        SERVER_INACTIVITY_GRACE_MS,
         ABSOLUTE_SESSION_LIMIT_MS,
       );
       const expiresAt = new Date(issuedAt.getTime() + sessionTtlMs);
+      const sessionAbsoluteExpiresAt = new Date(
+        issuedAt.getTime() + ABSOLUTE_SESSION_LIMIT_MS,
+      );
       const payload: AccessTokenPayload = {
         sub: account.id,
         organizationId: account.organizationId,
@@ -189,6 +198,8 @@ export class AuthService {
         accessToken,
         tokenType: "Bearer",
         expiresIn,
+        sessionExpiresAt: expiresAt.toISOString(),
+        sessionAbsoluteExpiresAt: sessionAbsoluteExpiresAt.toISOString(),
         user,
       };
     } catch (error: unknown) {
@@ -251,6 +262,8 @@ export class AuthService {
     accessToken: string;
     tokenType: "Bearer";
     expiresIn: number;
+    sessionExpiresAt: string;
+    sessionAbsoluteExpiresAt: string;
     user: Omit<AuthenticatedUser, "sessionId">;
   }> {
     const organizationSlug = this.resolveOrganizationSlug(dto.organizationSlug);
@@ -317,11 +330,13 @@ export class AuthService {
     const sessionId = randomUUID();
     const issuedAt = new Date();
     const sessionTtlMs = Math.min(
-      expiresIn * 1000,
-      INACTIVITY_TIMEOUT_MS,
+      SERVER_INACTIVITY_GRACE_MS,
       ABSOLUTE_SESSION_LIMIT_MS,
     );
     const expiresAt = new Date(issuedAt.getTime() + sessionTtlMs);
+    const sessionAbsoluteExpiresAt = new Date(
+      issuedAt.getTime() + ABSOLUTE_SESSION_LIMIT_MS,
+    );
     const payload: AccessTokenPayload = {
       sub: account.id,
       organizationId: account.organizationId,
@@ -384,6 +399,186 @@ export class AuthService {
       accessToken,
       tokenType: "Bearer",
       expiresIn,
+      sessionExpiresAt: expiresAt.toISOString(),
+      sessionAbsoluteExpiresAt: sessionAbsoluteExpiresAt.toISOString(),
+      user,
+    };
+  }
+
+  async refreshSession(authorization?: string): Promise<{
+    accessToken: string;
+    tokenType: "Bearer";
+    expiresIn: number;
+    sessionExpiresAt: string;
+    sessionAbsoluteExpiresAt: string;
+    user: Omit<AuthenticatedUser, "sessionId">;
+  }> {
+    const match =
+      typeof authorization === "string"
+        ? /^Bearer\s+([^\s]+)$/i.exec(authorization)
+        : null;
+    if (!match) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Authentication required. Please sign in again.",
+        ),
+      );
+    }
+
+    let payload: AccessTokenPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<AccessTokenPayload>(
+        match[1],
+        {
+          secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+          algorithms: ["HS256"],
+          issuer: "pak-euro-links-api",
+          audience: "pak-euro-links-client",
+          ignoreExpiration: true,
+        },
+      );
+    } catch {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Invalid authentication token. Please sign in again.",
+        ),
+      );
+    }
+
+    if (
+      typeof payload.sub !== "string" ||
+      typeof payload.organizationId !== "string" ||
+      typeof payload.jti !== "string" ||
+      !UUID_PATTERN.test(payload.sub) ||
+      !UUID_PATTERN.test(payload.organizationId) ||
+      !UUID_PATTERN.test(payload.jti)
+    ) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Invalid authentication token. Please sign in again.",
+        ),
+      );
+    }
+
+    const now = new Date();
+    const session = await this.prisma.authSession.findFirst({
+      where: {
+        id: payload.jti,
+        userId: payload.sub,
+        organizationId: payload.organizationId,
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        expiresAt: true,
+        revokedAt: true,
+        user: {
+          select: {
+            id: true,
+            organizationId: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+            managerId: true,
+            mustChangePassword: true,
+            status: true,
+            deactivatedAt: true,
+            organization: {
+              select: {
+                status: true,
+                deactivatedAt: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.revokedAt !== null ||
+      !session.user ||
+      session.user.status !== UserStatus.ACTIVE ||
+      session.user.deactivatedAt !== null ||
+      !session.user.organization ||
+      session.user.organization.status !== OrganizationStatus.ACTIVE ||
+      session.user.organization.deactivatedAt !== null
+    ) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.SESSION_REVOKED,
+          "Your session was ended. Please sign in again.",
+        ),
+      );
+    }
+
+    const createdAtMs = session.createdAt.getTime();
+    const absoluteExpiryMs = createdAtMs + ABSOLUTE_SESSION_LIMIT_MS;
+    if (now.getTime() >= absoluteExpiryMs) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.SESSION_ABSOLUTE_LIMIT,
+          "Your 12-hour session has ended. Please sign in again.",
+        ),
+      );
+    }
+
+    if (now.getTime() >= session.expiresAt.getTime()) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.SESSION_IDLE_EXPIRED,
+          "You were signed out after 30 minutes of inactivity. Please sign in again.",
+        ),
+      );
+    }
+
+    const nextExpiresAt = new Date(
+      Math.min(now.getTime() + SERVER_INACTIVITY_GRACE_MS, absoluteExpiryMs),
+    );
+    const updated = await this.prisma.authSession.updateMany({
+      where: {
+        id: session.id,
+        userId: session.user.id,
+        organizationId: session.user.organizationId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: { expiresAt: nextExpiresAt },
+    });
+
+    if (updated.count !== 1) {
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.SESSION_REVOKED,
+          "Your session was ended. Please sign in again.",
+        ),
+      );
+    }
+
+    const expiresIn = this.config.getOrThrow<number>("JWT_ACCESS_TTL_SECONDS");
+    const nextPayload: AccessTokenPayload = {
+      sub: session.user.id,
+      organizationId: session.user.organizationId,
+      jti: session.id,
+    };
+    const accessToken = await this.jwtService.signAsync(nextPayload, {
+      expiresIn,
+      issuer: "pak-euro-links-api",
+      audience: "pak-euro-links-client",
+      algorithm: "HS256",
+    });
+
+    const user = await this.loadAuthenticatedUser(session.user);
+    return {
+      accessToken,
+      tokenType: "Bearer",
+      expiresIn,
+      sessionExpiresAt: nextExpiresAt.toISOString(),
+      sessionAbsoluteExpiresAt: new Date(absoluteExpiryMs).toISOString(),
       user,
     };
   }

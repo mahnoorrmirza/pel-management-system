@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Post,
@@ -134,5 +135,41 @@ export class AuthController {
   @ApiOkResponse({ description: "Authenticated employee profile." })
   profile(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.profile(user);
+  }
+
+  @Post("refresh")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Renew an access token and extend the active server-side AuthSession within inactivity and absolute limits",
+  })
+  @ApiOkResponse({ description: "Access token renewed and session extended." })
+  @ApiUnauthorizedResponse({
+    description:
+      "Session was revoked, expired due to inactivity, reached the 12-hour limit, or token is invalid.",
+  })
+  refresh(@Headers("authorization") authorization?: string) {
+    return this.authService.refreshSession(authorization);
+  }
+
+  @Post("keepalive")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Validate and extend an active AuthSession and issue a renewed access token",
+  })
+  @ApiOkResponse({ description: "Session extended and access token renewed." })
+  @ApiUnauthorizedResponse({
+    description:
+      "Session was revoked, expired due to inactivity, reached the 12-hour limit, or token is invalid.",
+  })
+  keepAlive(@Headers("authorization") authorization?: string) {
+    return this.authService.refreshSession(authorization);
   }
 }

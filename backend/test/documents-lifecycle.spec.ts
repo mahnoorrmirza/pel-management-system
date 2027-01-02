@@ -553,3 +553,199 @@ test("missing physical file on disk returns clear 404 without leaking server sto
     rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test("storage keys use POSIX separators on upload, resolve legacy Windows backslash keys on read, and reject traversal", async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), "pel-docs-storage-keys-"));
+  try {
+    const h = createHarness(tempRoot);
+    const uploaded = await h.documents.upload(
+      empOwnerActor,
+      { studentId: stuAyeshaId, category: "Passport" },
+      {
+        originalname: "scan.png",
+        mimetype: "image/png",
+        buffer: VALID_PNG,
+        size: VALID_PNG.byteLength,
+      },
+    );
+    const storedKey = h.docs[0].storageKey;
+    assert.equal(storedKey.includes("\\"), false, "new storage keys must use POSIX '/'");
+
+    // Simulate legacy record stored with Windows backslash separator
+    h.docs[0].storageKey = storedKey.replaceAll("/", "\\");
+    const dl = await h.documents.openDownload(empOwnerActor, uploaded.id, "download");
+    assert.deepEqual(await readStreamToBuffer(dl.stream), VALID_PNG);
+
+    // Traversal and absolute paths are still blocked
+    h.docs[0].storageKey = "../escape.png";
+    await assert.rejects(
+      () => h.documents.openDownload(empOwnerActor, uploaded.id, "download"),
+      /Invalid storage key/,
+    );
+    h.docs[0].storageKey = "/etc/passwd";
+    await assert.rejects(
+      () => h.documents.openDownload(empOwnerActor, uploaded.id, "download"),
+      /Invalid storage key/,
+    );
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("openDownload destroys ReadStream when auditLog.create throws, preventing file descriptor leaks", async () => {
+  let destroyed = false;
+  const fakeStream = new Readable({ read() {} });
+  fakeStream.on("close", () => {
+    destroyed = true;
+  });
+  const origDestroy = fakeStream.destroy.bind(fakeStream);
+  fakeStream.destroy = ((err?: Error) => {
+    destroyed = true;
+    return origDestroy(err);
+  }) as typeof fakeStream.destroy;
+
+  const prisma = {
+    user: { findMany: async () => [] },
+    document: {
+      findFirst: async () => ({
+        id: "doc-leak-test",
+        originalName: "passport.png",
+        mimeType: "image/png",
+        storageKey: `${orgId}/passport.png`,
+      }),
+    },
+    auditLog: {
+      create: async () => {
+        throw new Error("DB audit failure");
+      },
+    },
+  } as unknown as PrismaService;
+
+  const storage = {
+    openReadStream: async () => ({ stream: fakeStream, sizeBytes: VALID_PNG.byteLength }),
+  } as unknown as DocumentStorageService;
+
+  const service = new DocumentsService(prisma, new AccessScopeService(prisma), storage);
+  await assert.rejects(
+    () => service.openDownload(adminActor, "doc-leak-test", "preview"),
+    /DB audit failure/,
+  );
+  assert.equal(destroyed, true, "ReadStream must be destroyed when auditLog.create fails");
+});
+
+test("streamDocument normalizes parameterized Content-Type for inline PDF preview and destroys stream on client disconnect", async () => {
+  const closeHandlers: Array<() => void> = [];
+  let streamDestroyed = false;
+  const fakeStream = new Readable({ read() {} });
+  const origDestroy = fakeStream.destroy.bind(fakeStream);
+  fakeStream.destroy = ((err?: Error) => {
+    streamDestroyed = true;
+    return origDestroy(err);
+  }) as typeof fakeStream.destroy;
+
+  const mockService = {
+    openDownload: async () => ({
+      stream: fakeStream,
+      sizeBytes: VALID_PDF.byteLength,
+      mimeType: "application/pdf; charset=binary",
+      originalName: "offer.pdf",
+    }),
+  } as unknown as DocumentsService;
+
+  const controller = new DocumentsController(mockService);
+  const headers: Record<string, string> = {};
+  const res = {
+    headersSent: false,
+    writableEnded: false,
+    setHeader(name: string, value: string) {
+      headers[name.toLowerCase()] = value;
+    },
+    once(event: string, cb: () => void) {
+      if (event === "close") closeHandlers.push(cb);
+      return res;
+    },
+    on() {
+      return res;
+    },
+    removeListener() {
+      return res;
+    },
+    emit() {
+      return false;
+    },
+    write() {
+      return true;
+    },
+    end() {
+      res.writableEnded = true;
+    },
+    destroy() {},
+  };
+
+  await controller.preview(adminActor, "doc-pdf", res as never);
+  assert.equal(headers["content-type"], "application/pdf");
+  assert.match(headers["content-disposition"], /^inline;/);
+  assert.ok(closeHandlers.length > 0, "streamDocument must listen for premature response close");
+  for (const handler of closeHandlers) handler();
+  assert.equal(streamDestroyed, true, "stream must be destroyed if client disconnects before end");
+});
+
+test("ArchiveService reports migration pending on list and returns 503 on document Trash actions when column is missing", async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), "pel-docs-archive-mig-"));
+  try {
+    const h = createHarness(tempRoot);
+    const doc = await h.documents.upload(
+      empOwnerActor,
+      { studentId: stuAyeshaId, category: "Passport" },
+      {
+        originalname: "passport.png",
+        mimetype: "image/png",
+        buffer: VALID_PNG,
+        size: VALID_PNG.byteLength,
+      },
+    );
+    h.setMissingDocArchiveColumn(true);
+
+    const listed = await h.archive.listArchived(adminActor, { entityType: "document" });
+    assert.equal(listed.documentMigrationPending, true);
+    assert.match(listed.notice ?? "", new RegExp(DOCUMENT_ARCHIVE_MIGRATION_ID));
+
+    await assert.rejects(
+      () => h.archive.archiveRecord(adminActor, "document", doc.id),
+      (err: unknown) =>
+        err instanceof ServiceUnavailableException &&
+        err.message.includes(DOCUMENT_ARCHIVE_MIGRATION_ID),
+    );
+    await assert.rejects(
+      () => h.archive.restoreRecord(adminActor, "document", doc.id),
+      (err: unknown) =>
+        err instanceof ServiceUnavailableException &&
+        err.message.includes(DOCUMENT_ARCHIVE_MIGRATION_ID),
+    );
+    await assert.rejects(
+      () => h.archive.permanentlyDeleteRecord(adminActor, "document", doc.id),
+      (err: unknown) =>
+        err instanceof ServiceUnavailableException &&
+        err.message.includes(DOCUMENT_ARCHIVE_MIGRATION_ID),
+    );
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("RBAC role definitions enforce documents.delete on Administrator only while Manager and Employee retain view/upload", () => {
+  const adminRole = SYSTEM_ROLE_DEFINITIONS.find((r) => r.key === SYSTEM_ROLE_KEYS.ADMIN)!;
+  const managerRole = SYSTEM_ROLE_DEFINITIONS.find((r) => r.key === SYSTEM_ROLE_KEYS.MANAGER)!;
+  const employeeRole = SYSTEM_ROLE_DEFINITIONS.find((r) => r.key === SYSTEM_ROLE_KEYS.EMPLOYEE)!;
+
+  assert.equal(adminRole.permissionKeys.includes("documents.delete"), true);
+  assert.equal(managerRole.permissionKeys.includes("documents.view"), true);
+  assert.equal(managerRole.permissionKeys.includes("documents.upload"), true);
+  assert.equal(managerRole.permissionKeys.includes("documents.review"), true);
+  assert.equal(managerRole.permissionKeys.includes("documents.delete"), false);
+  assert.equal(employeeRole.permissionKeys.includes("documents.view"), true);
+  assert.equal(employeeRole.permissionKeys.includes("documents.upload"), true);
+  assert.equal(employeeRole.permissionKeys.includes("documents.review"), false);
+  assert.equal(employeeRole.permissionKeys.includes("documents.delete"), false);
+});
+

@@ -112,6 +112,7 @@ function StudentProfile({
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const previewUrlRef = useRef<string | null>(null)
+  const docRequestSeqRef = useRef(0)
   const [reviewStatus, setReviewStatus] = useState('UNDER_REVIEW')
   const [reviewNote, setReviewNote] = useState('')
   const [savingReview, setSavingReview] = useState(false)
@@ -119,6 +120,7 @@ function StudentProfile({
   const [deletingDocId, setDeletingDocId] = useState<string | null>(null)
 
   function clearPreview() {
+    docRequestSeqRef.current += 1
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current)
       previewUrlRef.current = null
@@ -157,10 +159,10 @@ function StudentProfile({
     }))
     .filter(({ value }) => value !== undefined && value !== null && value !== '')
 
-  async function handleDownloadDocument(docId: string) {
+  async function handleDownloadDocument(docId: string, fallbackName?: string) {
     setDocError('')
     try {
-      const { blob, filename } = await apiClient.downloadDocument(docId)
+      const { blob, filename } = await apiClient.downloadDocument(docId, fallbackName)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -174,39 +176,64 @@ function StudentProfile({
     }
   }
 
-  async function handleOpenDocDetails(docId: string) {
+  async function handleOpenDocDetails(docId: string, fallbackName?: string) {
     setDocError('')
     setDocNotice('')
     setConfirmDeleteDoc(null)
     clearPreview()
+    const requestSeq = docRequestSeqRef.current
     setLoadingDocDetail(true)
     try {
       const detail = await apiClient.getDocument(docId)
+      if (docRequestSeqRef.current !== requestSeq) return
       setSelectedDoc(detail)
       setReviewStatus(detail.status)
       setReviewNote('')
-      if (PREVIEWABLE_MIME_TYPES.has((detail.mimeType || '').toLowerCase())) {
+      const normalizedDetailMime = (detail.mimeType || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase()
+      if (PREVIEWABLE_MIME_TYPES.has(normalizedDetailMime)) {
         setPreviewLoading(true)
         try {
-          const { blob, contentType } = await apiClient.previewDocument(docId)
-          const objectUrl = URL.createObjectURL(blob)
+          const { blob, contentType } = await apiClient.previewDocument(
+            docId,
+            fallbackName ?? detail.originalName,
+          )
+          if (docRequestSeqRef.current !== requestSeq) return
+          const normalizedMime = (contentType || normalizedDetailMime)
+            .split(';')[0]
+            .trim()
+            .toLowerCase()
+          const safeBlob =
+            PREVIEWABLE_MIME_TYPES.has(normalizedMime) &&
+            blob.type.toLowerCase() !== normalizedMime
+              ? new Blob([blob], { type: normalizedMime })
+              : blob
+          const objectUrl = URL.createObjectURL(safeBlob)
           previewUrlRef.current = objectUrl
           setPreviewUrl(objectUrl)
-          setPreviewMimeType((contentType || detail.mimeType || '').toLowerCase())
+          setPreviewMimeType(normalizedMime)
         } catch (previewErr) {
+          if (docRequestSeqRef.current !== requestSeq) return
           setPreviewError(
             previewErr instanceof Error
               ? previewErr.message
               : 'Could not load document preview.',
           )
         } finally {
-          setPreviewLoading(false)
+          if (docRequestSeqRef.current === requestSeq) {
+            setPreviewLoading(false)
+          }
         }
       }
     } catch (err) {
+      if (docRequestSeqRef.current !== requestSeq) return
       setDocError(err instanceof Error ? err.message : 'Could not load document details.')
     } finally {
-      setLoadingDocDetail(false)
+      if (docRequestSeqRef.current === requestSeq) {
+        setLoadingDocDetail(false)
+      }
     }
   }
 
@@ -600,14 +627,14 @@ function StudentProfile({
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button
                           className="pel-link-btn"
-                          onClick={() => void handleOpenDocDetails(doc.id)}
+                          onClick={() => void handleOpenDocDetails(doc.id, doc.originalName)}
                           type="button"
                         >
                           View
                         </button>
                         <button
                           className="pel-link-btn"
-                          onClick={() => void handleDownloadDocument(doc.id)}
+                          onClick={() => void handleDownloadDocument(doc.id, doc.originalName)}
                           type="button"
                         >
                           Download
@@ -935,6 +962,12 @@ function StudentProfile({
               </div>
             </div>
 
+            {docError && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
+                {docError}
+              </div>
+            )}
+
             {selectedDoc.description && (
               <p className="pel-note-box">{selectedDoc.description}</p>
             )}
@@ -979,7 +1012,7 @@ function StudentProfile({
             <div className="pel-modal-actions" style={{ justifyContent: 'flex-start' }}>
               <button
                 className="pel-primary-action"
-                onClick={() => void handleDownloadDocument(selectedDoc.id)}
+                onClick={() => void handleDownloadDocument(selectedDoc.id, selectedDoc.originalName)}
                 type="button"
               >
                 Download file

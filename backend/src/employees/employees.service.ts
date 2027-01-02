@@ -43,6 +43,56 @@ const employeeSelect = {
   },
 } satisfies Prisma.UserSelect;
 
+const PROFILE_PHOTO_DATA_URL_PATTERN =
+  /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PROFILE_PHOTO_DATA_URL_LENGTH = 2_800_000;
+
+const directorySelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  jobTitle: true,
+  department: true,
+  joiningDate: true,
+  managerId: true,
+  status: true,
+  preferences: true,
+  manager: {
+    select: {
+      id: true,
+      organizationId: true,
+      firstName: true,
+      lastName: true,
+      jobTitle: true,
+      department: true,
+      status: true,
+      deactivatedAt: true,
+    },
+  },
+  userRoles: {
+    select: {
+      role: { select: { id: true, key: true, name: true } },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+function extractProfilePhotoDataUrl(preferences: unknown): string | null {
+  if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+    return null;
+  }
+  const raw = (preferences as Record<string, unknown>).profilePhotoDataUrl;
+  if (
+    typeof raw === "string" &&
+    raw.length <= MAX_PROFILE_PHOTO_DATA_URL_LENGTH &&
+    PROFILE_PHOTO_DATA_URL_PATTERN.test(raw)
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 function isAdministrator(user: AuthenticatedUser): boolean {
   return user.roles.some((role) => role.key === SYSTEM_ROLE_KEYS.ADMIN);
 }
@@ -152,6 +202,72 @@ export class EmployeesService {
     });
 
     return employees;
+  }
+
+  async listDirectory(actor: AuthenticatedUser, search?: string) {
+    const trimmed = search?.trim();
+    const employees = await this.prisma.user.findMany({
+      where: {
+        organizationId: actor.organizationId,
+        status: UserStatus.ACTIVE,
+        deactivatedAt: null,
+        ...(trimmed
+          ? {
+              OR: [
+                { firstName: { contains: trimmed } },
+                { lastName: { contains: trimmed } },
+                { email: { contains: trimmed } },
+                { jobTitle: { contains: trimmed } },
+                { department: { contains: trimmed } },
+              ],
+            }
+          : {}),
+      },
+      select: directorySelect,
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+    });
+
+    return employees.map((employee) =>
+      this.toDirectoryResponse(employee, actor.organizationId),
+    );
+  }
+
+  async findDirectoryProfile(actor: AuthenticatedUser, employeeId: string) {
+    const employee = await this.prisma.user.findFirst({
+      where: {
+        id: employeeId,
+        organizationId: actor.organizationId,
+        status: UserStatus.ACTIVE,
+        deactivatedAt: null,
+      },
+      select: {
+        ...directorySelect,
+        teamMembers: {
+          where: {
+            organizationId: actor.organizationId,
+            status: UserStatus.ACTIVE,
+            deactivatedAt: null,
+          },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            jobTitle: true,
+            department: true,
+          },
+          orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+        },
+      },
+    });
+
+    if (!employee) {
+      throw new NotFoundException("Employee not found");
+    }
+
+    return {
+      ...this.toDirectoryResponse(employee, actor.organizationId),
+      directReports: employee.teamMembers ?? [],
+    };
   }
 
   async findOne(
@@ -886,6 +1002,65 @@ export class EmployeesService {
       lastLoginAt: employee.lastLoginAt,
       createdAt: employee.createdAt,
       updatedAt: employee.updatedAt,
+      roles: employee.userRoles.map(({ role }) => role),
+    };
+  }
+
+  private toDirectoryResponse(
+    employee: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string | null;
+      jobTitle: string | null;
+      department: string | null;
+      joiningDate: Date | null;
+      managerId: string | null;
+      status: string;
+      preferences: unknown;
+      manager?: {
+        id: string;
+        organizationId?: string;
+        firstName: string;
+        lastName: string;
+        jobTitle: string | null;
+        department: string | null;
+        status: string;
+        deactivatedAt: Date | null;
+      } | null;
+      userRoles: { role: { id: string; key: string; name: string } }[];
+    },
+    actorOrganizationId: string,
+  ) {
+    const activeManager =
+      employee.manager &&
+      (!employee.manager.organizationId ||
+        employee.manager.organizationId === actorOrganizationId) &&
+      employee.manager.status === UserStatus.ACTIVE &&
+      employee.manager.deactivatedAt === null
+        ? {
+            id: employee.manager.id,
+            firstName: employee.manager.firstName,
+            lastName: employee.manager.lastName,
+            jobTitle: employee.manager.jobTitle,
+            department: employee.manager.department,
+          }
+        : null;
+
+    return {
+      id: employee.id,
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      email: employee.email,
+      phone: employee.phone,
+      jobTitle: employee.jobTitle,
+      department: employee.department,
+      joiningDate: employee.joiningDate,
+      managerId: activeManager ? employee.managerId : null,
+      manager: activeManager,
+      status: employee.status,
+      profilePhotoDataUrl: extractProfilePhotoDataUrl(employee.preferences),
       roles: employee.userRoles.map(({ role }) => role),
     };
   }

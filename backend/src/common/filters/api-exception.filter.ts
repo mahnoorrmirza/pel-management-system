@@ -23,6 +23,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const responseBody =
       exception instanceof HttpException ? exception.getResponse() : undefined;
     const message = this.getMessage(responseBody, statusCode);
+    const errorCode = this.getErrorCode(responseBody);
 
     if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
       const prismaError =
@@ -51,6 +52,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     response.status(statusCode).json({
       statusCode,
+      ...(errorCode ? { errorCode } : {}),
       timestamp: new Date().toISOString(),
       path: request.originalUrl,
       method: request.method,
@@ -79,5 +81,20 @@ export class ApiExceptionFilter implements ExceptionFilter {
     return statusCode === HttpStatus.INTERNAL_SERVER_ERROR
       ? "Internal server error"
       : "Request failed";
+  }
+
+  private getErrorCode(
+    responseBody: string | object | undefined,
+  ): string | undefined {
+    if (
+      responseBody &&
+      typeof responseBody === "object" &&
+      "errorCode" in responseBody &&
+      typeof responseBody.errorCode === "string" &&
+      responseBody.errorCode.trim().length > 0
+    ) {
+      return responseBody.errorCode;
+    }
+    return undefined;
   }
 }

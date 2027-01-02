@@ -2,12 +2,20 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   apiClient,
   type EmployeeApiRecord,
+  type EmployeeDirectoryRecord,
   type PermissionApiRecord,
   type RoleApiRecord,
 } from '../../api/apiClient'
 import { useAuth } from '../../auth/AuthContext'
 import { getStatusBadgeClass } from '../../components/ui/statusTone'
+import EmployeeProfileModal from './EmployeeProfileModal'
 import './Employees.css'
+
+function getInitials(firstName: string, lastName: string): string {
+  const first = firstName.trim().charAt(0)
+  const last = lastName.trim().charAt(0)
+  return `${first}${last}`.toUpperCase() || '—'
+}
 
 type EmployeeManagementProps = {
   searchQuery?: string
@@ -22,18 +30,21 @@ export default function EmployeeManagement({
   const { state } = useAuth()
   const perms = state.user?.permissions ?? []
   const isAdmin = state.user?.roles.some((r) => r.key === 'admin') ?? false
+  const canViewManagement = isAdmin || perms.includes('employees.view')
   const canManage = isAdmin || perms.includes('employees.manage')
   const canViewRoles = isAdmin || perms.includes('roles.view') || perms.includes('roles.manage')
   const canManageRoles = isAdmin || perms.includes('roles.manage')
 
   const [tab, setTab] = useState<'team' | 'roles'>('team')
   const [employees, setEmployees] = useState<EmployeeApiRecord[]>([])
+  const [directoryEmployees, setDirectoryEmployees] = useState<EmployeeDirectoryRecord[]>([])
   const [roles, setRoles] = useState<RoleApiRecord[]>([])
   const [permissions, setPermissions] = useState<PermissionApiRecord[]>([])
   const [localSearch, setLocalSearch] = useState(searchQuery)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [viewingEmployeeId, setViewingEmployeeId] = useState<string | null>(null)
 
   const [showAdd, setShowAdd] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -89,12 +100,22 @@ export default function EmployeeManagement({
     setLoading(true)
     setError('')
     try {
-      const [empList, roleList, permList] = await Promise.all([
+      if (!canViewManagement) {
+        const dirList = await apiClient.listEmployeeDirectory()
+        setDirectoryEmployees(dirList)
+        setEmployees([])
+        setRoles([])
+        setPermissions([])
+        return
+      }
+      const [empList, dirList, roleList, permList] = await Promise.all([
         apiClient.listEmployees(),
+        apiClient.listEmployeeDirectory().catch(() => [] as EmployeeDirectoryRecord[]),
         canViewRoles ? apiClient.listRoles() : Promise.resolve([]),
         canViewRoles ? apiClient.listPermissions() : Promise.resolve([]),
       ])
       setEmployees(empList)
+      setDirectoryEmployees(dirList)
       setRoles(roleList)
       setPermissions(permList)
     } catch (err) {
@@ -102,7 +123,7 @@ export default function EmployeeManagement({
     } finally {
       setLoading(false)
     }
-  }, [canViewRoles])
+  }, [canViewManagement, canViewRoles])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -127,7 +148,17 @@ export default function EmployeeManagement({
   }, [])
 
   useEffect(() => {
-    if (!recordToOpen?.id || employees.length === 0) return
+    if (!recordToOpen?.id) return
+    if (!canViewManagement) {
+      const target = directoryEmployees.find((e) => e.id === recordToOpen.id)
+      if (!target) return
+      const timer = window.setTimeout(() => {
+        setTab('team')
+        setViewingEmployeeId(target.id)
+      }, 0)
+      return () => window.clearTimeout(timer)
+    }
+    if (employees.length === 0) return
     const target = employees.find((e) => e.id === recordToOpen.id)
     if (!target) return
     const timer = window.setTimeout(() => {
@@ -135,11 +166,19 @@ export default function EmployeeManagement({
       if (canManage) {
         openEditEmployee(target)
       } else {
-        setLocalSearch(target.email)
+        setViewingEmployeeId(target.id)
       }
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [recordToOpen?.id, recordToOpen?.token, employees, canManage, openEditEmployee])
+  }, [
+    recordToOpen?.id,
+    recordToOpen?.token,
+    canViewManagement,
+    directoryEmployees,
+    employees,
+    canManage,
+    openEditEmployee,
+  ])
 
   const groupedPermissions = useMemo(() => {
     const map = new Map<string, PermissionApiRecord[]>()
@@ -152,13 +191,32 @@ export default function EmployeeManagement({
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
   }, [permissions])
 
+  const directoryById = useMemo(() => {
+    const map = new Map<string, EmployeeDirectoryRecord>()
+    for (const entry of directoryEmployees) {
+      map.set(entry.id, entry)
+    }
+    return map
+  }, [directoryEmployees])
+
+  const normalizedQuery = localSearch.trim().toLowerCase()
+
   const filtered = employees.filter((e) => {
-    const q = localSearch.trim().toLowerCase()
-    if (!q) return true
-    return `${e.firstName} ${e.lastName} ${e.email} ${e.jobTitle ?? ''} ${e.department ?? ''}`
+    if (!normalizedQuery) return true
+    return `${e.firstName} ${e.lastName} ${e.email} ${e.jobTitle ?? ''} ${e.department ?? ''} ${e.roles.map((r) => r.name).join(' ')}`
       .toLowerCase()
-      .includes(q)
+      .includes(normalizedQuery)
   })
+
+  const filteredDirectory = directoryEmployees.filter((e) => {
+    if (!normalizedQuery) return true
+    return `${e.firstName} ${e.lastName} ${e.email} ${e.jobTitle ?? ''} ${e.department ?? ''} ${e.roles.map((r) => r.name).join(' ')}`
+      .toLowerCase()
+      .includes(normalizedQuery)
+  })
+
+  const teamCount = canViewManagement ? employees.length : directoryEmployees.length
+  const activeTab = canViewRoles ? tab : 'team'
 
   const activeRoles = roles.filter((r) => !r.deactivatedAt)
   const MAX_ADMINS = 2
@@ -339,16 +397,20 @@ export default function EmployeeManagement({
         <div>
           <p className="pel-panel-eyebrow">ORGANIZATION</p>
           <h1>Team</h1>
-          <p>Manage team members, reporting lines, custom roles, and who can access what.</p>
+          <p>
+            {canManage
+              ? 'Manage team members, reporting lines, custom roles, and who can access what.'
+              : 'Browse colleague profiles, designations, departments, and reporting lines.'}
+          </p>
         </div>
         <div className="leads-header-actions">
           <button className="pel-secondary-action" onClick={() => void load()} type="button">Refresh</button>
-          {canManage && tab === 'team' && (
+          {canManage && activeTab === 'team' && (
             <button className="pel-primary-action" onClick={() => setShowAdd(true)} type="button">
               + Add employee
             </button>
           )}
-          {canManageRoles && tab === 'roles' && (
+          {canManageRoles && activeTab === 'roles' && (
             <button className="pel-primary-action" onClick={() => setShowCreateRole(true)} type="button">
               + New role
             </button>
@@ -361,18 +423,18 @@ export default function EmployeeManagement({
 
       <div className="pel-tab-row" role="tablist">
         <button
-          aria-selected={tab === 'team'}
-          className={`pel-tab-btn${tab === 'team' ? ' is-active' : ''}`}
+          aria-selected={activeTab === 'team'}
+          className={`pel-tab-btn${activeTab === 'team' ? ' is-active' : ''}`}
           onClick={() => setTab('team')}
           role="tab"
           type="button"
         >
-          Team directory ({employees.length})
+          Team directory ({teamCount})
         </button>
         {canViewRoles && (
           <button
-            aria-selected={tab === 'roles'}
-            className={`pel-tab-btn${tab === 'roles' ? ' is-active' : ''}`}
+            aria-selected={activeTab === 'roles'}
+            className={`pel-tab-btn${activeTab === 'roles' ? ' is-active' : ''}`}
             onClick={() => setTab('roles')}
             role="tab"
             type="button"
@@ -382,7 +444,7 @@ export default function EmployeeManagement({
         )}
       </div>
 
-      {tab === 'team' ? (
+      {activeTab === 'team' ? (
         <>
           <section className="pel-filter-bar">
             <input
@@ -396,6 +458,84 @@ export default function EmployeeManagement({
           <section className="pel-table-card">
             {loading ? (
               <div className="pel-empty-state"><strong>Loading team…</strong></div>
+            ) : !canViewManagement ? (
+              filteredDirectory.length === 0 ? (
+                <div className="pel-empty-state"><strong>No matching team members</strong><p>Try another search or reset your filters.</p></div>
+              ) : (
+                <div className="pel-table-wrap">
+                  <table className="pel-data-table">
+                    <thead>
+                      <tr>
+                        <th>Employee</th>
+                        <th>Designation</th>
+                        <th>Department</th>
+                        <th>Role(s)</th>
+                        <th>Reporting Manager</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDirectory.map((emp) => {
+                        const fullName = `${emp.firstName} ${emp.lastName}`.trim()
+                        const isSelf = emp.id === state.user?.id
+                        return (
+                          <tr
+                            className="employee-row-clickable"
+                            key={emp.id}
+                            onClick={() => setViewingEmployeeId(emp.id)}
+                          >
+                            <td>
+                              <div className="employee-row-identity">
+                                <span className="employee-row-avatar">
+                                  {emp.profilePhotoDataUrl ? (
+                                    <img alt={fullName} src={emp.profilePhotoDataUrl} />
+                                  ) : (
+                                    getInitials(emp.firstName, emp.lastName)
+                                  )}
+                                </span>
+                                <div className="employee-name-cell">
+                                  <button
+                                    className="employee-name-link"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setViewingEmployeeId(emp.id)
+                                    }}
+                                    type="button"
+                                  >
+                                    <strong>{fullName}</strong>
+                                  </button>
+                                  {isSelf && <span className="employee-self-tag">You</span>}
+                                  <small>{emp.email}{emp.phone ? ` · ${emp.phone}` : ''}</small>
+                                </div>
+                              </div>
+                            </td>
+                            <td>{emp.jobTitle || '—'}</td>
+                            <td>{emp.department || '—'}</td>
+                            <td>{emp.roles.map((r) => r.name).join(', ') || 'No role'}</td>
+                            <td>
+                              {emp.manager
+                                ? `${emp.manager.firstName} ${emp.manager.lastName}`
+                                : '—'}
+                            </td>
+                            <td>
+                              <button
+                                className="pel-link-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setViewingEmployeeId(emp.id)
+                                }}
+                                type="button"
+                              >
+                                View profile
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
             ) : filtered.length === 0 ? (
               <div className="pel-empty-state"><strong>No matching team members</strong><p>Try another search or reset your filters.</p></div>
             ) : (
@@ -414,17 +554,49 @@ export default function EmployeeManagement({
                   <tbody>
                     {filtered.map((emp) => {
                       const manager = employees.find((m) => m.id === emp.managerId)
+                      const dirEntry = directoryById.get(emp.id)
+                      const fullName = `${emp.firstName} ${emp.lastName}`.trim()
                       return (
                         <tr key={emp.id}>
                           <td>
-                            <strong>{emp.firstName} {emp.lastName}</strong>
-                            <small>{emp.email}{emp.phone ? ` · ${emp.phone}` : ''}</small>
+                            <div className="employee-row-identity">
+                              <span className="employee-row-avatar">
+                                {dirEntry?.profilePhotoDataUrl ? (
+                                  <img alt={fullName} src={dirEntry.profilePhotoDataUrl} />
+                                ) : (
+                                  getInitials(emp.firstName, emp.lastName)
+                                )}
+                              </span>
+                              <div className="employee-name-cell">
+                                {emp.status === 'ACTIVE' ? (
+                                  <button
+                                    className="employee-name-link"
+                                    onClick={() => setViewingEmployeeId(emp.id)}
+                                    type="button"
+                                  >
+                                    <strong>{fullName}</strong>
+                                  </button>
+                                ) : (
+                                  <strong>{fullName}</strong>
+                                )}
+                                <small>{emp.email}{emp.phone ? ` · ${emp.phone}` : ''}</small>
+                              </div>
+                            </div>
                           </td>
                           <td>{emp.roles.map((r) => r.name).join(', ') || 'No role'}</td>
                           <td>{emp.department || emp.jobTitle || '—'}</td>
                           <td>{manager ? `${manager.firstName} ${manager.lastName}` : '—'}</td>
                           <td><span className={getStatusBadgeClass(emp.status)}>{emp.status}</span></td>
                           <td>
+                            {emp.status === 'ACTIVE' && (
+                              <button
+                                className="pel-link-btn"
+                                onClick={() => setViewingEmployeeId(emp.id)}
+                                type="button"
+                              >
+                                View
+                              </button>
+                            )}
                             {canManage && (
                               <>
                                 <button
@@ -526,7 +698,7 @@ export default function EmployeeManagement({
         </section>
       )}
 
-      {showAdd && (
+      {canManage && showAdd && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Add employee">
           <form className="pel-modal-panel pel-modal-lg" onSubmit={handleCreateEmployee}>
             <div className="pel-modal-header">
@@ -590,7 +762,7 @@ export default function EmployeeManagement({
         </div>
       )}
 
-      {editingEmployee && (
+      {canManage && editingEmployee && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Edit employee">
           <form className="pel-modal-panel pel-modal-lg" onSubmit={handleSaveEdit}>
             <div className="pel-modal-header">
@@ -662,7 +834,7 @@ export default function EmployeeManagement({
         </div>
       )}
 
-      {showCreateRole && (
+      {canManageRoles && showCreateRole && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Create custom role">
           <form className="pel-modal-panel pel-modal-lg" onSubmit={handleCreateRole}>
             <div className="pel-modal-header">
@@ -739,7 +911,7 @@ export default function EmployeeManagement({
         </div>
       )}
 
-      {editingRole && (
+      {canManageRoles && editingRole && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${editingRole.name}`}>
           <form className="pel-modal-panel" onSubmit={handleUpdateRole}>
             <div className="pel-modal-header">
@@ -779,7 +951,7 @@ export default function EmployeeManagement({
         </div>
       )}
 
-      {tempPwTarget && (
+      {canManage && tempPwTarget && (
         <div className="pel-modal-backdrop" role="dialog" aria-modal="true" aria-label="Set temporary password">
           <form className="pel-modal-panel" onSubmit={handleSetTempPassword}>
             <div className="pel-modal-header">
@@ -796,6 +968,24 @@ export default function EmployeeManagement({
             </div>
           </form>
         </div>
+      )}
+      {viewingEmployeeId && (
+        <EmployeeProfileModal
+          employeeId={viewingEmployeeId}
+          initialEmployee={directoryById.get(viewingEmployeeId) ?? null}
+          isSelf={viewingEmployeeId === state.user?.id}
+          onClose={() => setViewingEmployeeId(null)}
+          onEdit={
+            canManage
+              ? () => {
+                  const target = employees.find((e) => e.id === viewingEmployeeId)
+                  setViewingEmployeeId(null)
+                  if (target) openEditEmployee(target)
+                }
+              : undefined
+          }
+          onSelectEmployee={(nextId) => setViewingEmployeeId(nextId)}
+        />
       )}
     </div>
   )

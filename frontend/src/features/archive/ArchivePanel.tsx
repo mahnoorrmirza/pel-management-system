@@ -130,6 +130,15 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
         setNotice(
           `Restored "${item.title}". Note: its parent student is still in Trash — restore that student too so this record appears in active views.`,
         )
+      } else if (result?.linkedRecordArchived) {
+        const linkedLabel =
+          result.linkedEntityType === 'lead' ? 'originating enquiry' : 'converted student'
+        const refSuffix = result.linkedEntityReference
+          ? ` (${result.linkedEntityReference})`
+          : ''
+        setNotice(
+          `Restored "${item.title}". Its linked ${linkedLabel}${refSuffix} is still in Trash, and the relationship has been preserved.`,
+        )
       } else {
         setNotice(`Restored "${item.title}" to its original list.`)
       }
@@ -336,6 +345,12 @@ export default function ArchivePanel({ embedded = false }: { embedded?: boolean 
                               {item.entityType === 'task'
                                 ? 'Linked student or application is also in Trash'
                                 : 'Parent student is also in Trash'}
+                            </small>
+                          )}
+                          {!item.parentArchived && item.linkedRecordArchived && (
+                            <small style={{ color: 'var(--color-warning, #b45309)', display: 'block', marginTop: 2 }}>
+                              Linked {item.linkedEntityType === 'lead' ? 'originating enquiry' : 'converted student'}
+                              {item.linkedEntityReference ? ` (${item.linkedEntityReference})` : ''} is also in Trash
                             </small>
                           )}
                         </td>

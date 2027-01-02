@@ -60,6 +60,32 @@ export class EmployeesController {
     return this.employeesService.listAssignable(user, permission);
   }
 
+  @Get("directory")
+  @ApiOperation({
+    summary:
+      "List read-only employee directory profiles for active same-organization colleagues",
+  })
+  @ApiOkResponse({ description: "Read-only employee directory returned." })
+  listDirectory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("search") search?: string,
+  ) {
+    return this.employeesService.listDirectory(user, search);
+  }
+
+  @Get("directory/:employeeId")
+  @ApiOperation({
+    summary: "Retrieve a read-only employee profile from the directory",
+  })
+  @ApiOkResponse({ description: "Read-only employee profile returned." })
+  @ApiNotFoundResponse({ description: "Employee not found." })
+  findDirectoryProfile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("employeeId", new ParseUUIDPipe()) employeeId: string,
+  ) {
+    return this.employeesService.findDirectoryProfile(user, employeeId);
+  }
+
   @Post()
   @RequirePermissions("employees.manage")
   @ApiOperation({

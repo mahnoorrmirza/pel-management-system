@@ -52,7 +52,7 @@ export function hasAnyPermission(user: AuthenticatedUser, keys: string[]): boole
 /**
  * Computes exact role-specific sidebar navigation order:
  * - Administrator / Manager: Dashboard, Enquiries, Students, Applications, My Tasks, Team, Reports, Settings
- * - Employee: Dashboard, Students, Applications, My Tasks, Settings
+ * - Employee: Dashboard, Students, Applications, My Tasks, Team (read-only directory), Settings
  */
 export function getAllowedNavigation(user: AuthenticatedUser): {
   navigation: NavItem[]
@@ -80,9 +80,9 @@ export function getAllowedNavigation(user: AuthenticatedUser): {
   if (hasAnyPermission(user, ['tasks.view'])) {
     nav.push({ label: PAGE_LABELS.tasks, icon: 'tasks' })
   }
-  if (!isEmployeeOnly && hasAnyPermission(user, ['employees.view'])) {
-    nav.push({ label: PAGE_LABELS.team, icon: 'employees' })
-  }
+  // Team directory is readable by all authenticated same-organization users.
+  // Management tabs and mutations stay gated by employees.view / employees.manage / roles.* inside the page and API.
+  nav.push({ label: PAGE_LABELS.team, icon: 'employees' })
   if (!isEmployeeOnly && hasAnyPermission(user, ['reports.view.all', 'reports.view.team'])) {
     nav.push({ label: PAGE_LABELS.reports, icon: 'reports' })
   }

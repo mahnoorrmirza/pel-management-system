@@ -345,18 +345,24 @@ function DashboardApp({
   onLogout,
 }: {
   user: AuthenticatedUser
-  onLogout: (message?: string) => void
+  onLogout: (message?: string, options?: { skipServerRevoke?: boolean }) => void
 }) {
-  const { warningSecondsLeft, staySignedIn } = useSessionSecurity(
-    true,
-    (reason) => {
-      onLogout(
-        reason === 'absolute'
-          ? 'Your 12-hour session has ended. Please sign in again.'
-          : 'You were signed out after 30 minutes of inactivity. Please sign in again.',
-      )
-    },
-  )
+  const { warningSecondsLeft, isKeepingAlive, keepAliveError, staySignedIn } =
+    useSessionSecurity(
+      true,
+      (reason) => {
+        onLogout(
+          reason === 'absolute'
+            ? 'Your 12-hour session has ended. Please sign in again.'
+            : 'You were signed out after 30 minutes of inactivity. Please sign in again.',
+        )
+      },
+      (message) => {
+        onLogout(message ?? 'Your session ended. Please sign in again.', {
+          skipServerRevoke: true,
+        })
+      },
+    )
   const { companyName, orgProfile, preferences, payload } = useWorkspaceSettings()
   const { navigation, allowedPages } = useMemo(
     () => getAllowedNavigation(user),
@@ -604,37 +610,46 @@ function DashboardApp({
       {warningSecondsLeft !== null && (
         <UiModal
           ariaLabelledBy="session-warning-title"
-          onClose={staySignedIn}
+          dismissible={false}
+          onClose={() => undefined}
           size="sm"
         >
           <div className="pel-modal-header">
             <div>
               <p className="pel-panel-eyebrow">SESSION EXPIRING</p>
-              <h2 id="session-warning-title">Still working?</h2>
+              <h2 id="session-warning-title">Still there?</h2>
               <p>
-                You will be signed out due to inactivity in{' '}
+                You have been inactive for 30 minutes. You will be logged out
+                automatically in{' '}
                 <strong>
                   {Math.floor(warningSecondsLeft / 60)}:
                   {String(warningSecondsLeft % 60).padStart(2, '0')}
                 </strong>
                 .
               </p>
+              {keepAliveError && (
+                <p role="alert" style={{ color: 'var(--bad, #b91c1c)', marginTop: 8 }}>
+                  {keepAliveError}
+                </p>
+              )}
             </div>
           </div>
           <div className="pel-modal-actions">
             <button
               className="pel-secondary-action"
+              disabled={isKeepingAlive}
               onClick={() => onLogout('You signed out.')}
               type="button"
             >
-              Sign out
+              No, log me out
             </button>
             <button
               className="pel-primary-action"
-              onClick={staySignedIn}
+              disabled={isKeepingAlive}
+              onClick={() => void staySignedIn()}
               type="button"
             >
-              Stay signed in
+              {isKeepingAlive ? 'Continuing…' : 'Yes, continue working'}
             </button>
           </div>
         </UiModal>
@@ -680,7 +695,7 @@ function App() {
   return (
     <DashboardApp
       user={state.user}
-      onLogout={(message) => void logout(message)}
+      onLogout={(message, options) => void logout(message, options)}
     />
   )
 }

@@ -97,14 +97,15 @@ export class DocumentsController {
     const fallbackName = file.originalName
       .replace(/[^\x20-\x7E]/g, "_")
       .replace(/[\r\n";\\]/g, "_");
+    const normalizedMime =
+      (file.mimeType || "application/octet-stream").split(";")[0].trim().toLowerCase() ||
+      "application/octet-stream";
     const allowInline =
       mode === "preview" &&
-      DocumentsController.PREVIEWABLE_MIME_TYPES.has(
-        (file.mimeType || "").toLowerCase(),
-      );
+      DocumentsController.PREVIEWABLE_MIME_TYPES.has(normalizedMime);
     const disposition = allowInline ? "inline" : "attachment";
 
-    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Content-Type", normalizedMime);
     res.setHeader("Content-Length", String(file.sizeBytes));
     res.setHeader(
       "Content-Disposition",
@@ -112,6 +113,12 @@ export class DocumentsController {
     );
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
+
+    res.once("close", () => {
+      if (!res.writableEnded) {
+        file.stream.destroy();
+      }
+    });
 
     file.stream.on("error", () => {
       if (!res.headersSent) {

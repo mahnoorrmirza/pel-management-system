@@ -79,7 +79,7 @@ export default function LoginPage() {
           newPassword,
         })
         selectSessionGreeting()
-        markSessionStarted()
+        markSessionStarted(Date.now(), apiClient.getSessionKey())
         await retrySession()
       }
     } catch (error) {

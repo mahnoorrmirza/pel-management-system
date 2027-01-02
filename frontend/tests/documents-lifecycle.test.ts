@@ -112,8 +112,56 @@ test('StudentProfile decouples delete confirmation from View, supports inline pr
   assert.match(source, /apiClient\.previewDocument\(/)
   assert.match(source, /Move to Trash/)
   assert.match(source, /detailError/)
+  assert.match(source, /docRequestSeqRef/)
   assert.match(
     source,
     /setConfirmDeleteDoc\(\{ id: doc\.id, name: doc\.originalName \}\)/,
   )
 })
+
+test('previewDocument normalizes parameterized Content-Type and downloadDocument uses fallbackFilename', async () => {
+  const storage = makeMemoryStorage('tok')
+  const client = createApiClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    tokenStorage: storage,
+    fetcher: async (url) => {
+      if (String(url).endsWith('/preview')) {
+        return new Response(new Uint8Array([37, 80, 68, 70]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf; charset=binary' },
+        })
+      }
+      return new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      })
+    },
+  })
+
+  const preview = await client.previewDocument('doc-pdf', 'offer-letter.pdf')
+  assert.equal(preview.contentType, 'application/pdf')
+  assert.equal(preview.filename, 'offer-letter.pdf')
+
+  const dl = await client.downloadDocument('doc-png', 'passport.png')
+  assert.equal(dl.filename, 'passport.png')
+})
+
+test('DocumentManagement supports inline preview, modal errors, and Trash confirmation; ArchivePanel surfaces linked-record warnings', () => {
+  const docMgmt = readFileSync(
+    new URL('../src/features/documents/DocumentManagement.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(docMgmt, /apiClient\.previewDocument\(/)
+  assert.match(docMgmt, /apiClient\.getDocument\(/)
+  assert.match(docMgmt, /Move to Trash/)
+  assert.match(docMgmt, /detailRequestSeqRef/)
+
+  const archivePanel = readFileSync(
+    new URL('../src/features/archive/ArchivePanel.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(archivePanel, /linkedRecordArchived/)
+  assert.match(archivePanel, /originating enquiry/)
+  assert.match(archivePanel, /converted student/)
+})
+

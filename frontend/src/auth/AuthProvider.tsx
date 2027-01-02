@@ -5,13 +5,19 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { apiClient, ApiError, type LoginCredentials } from '../api/apiClient'
+import {
+  apiClient,
+  ApiError,
+  type LoginCredentials,
+} from '../api/apiClient'
 import { AuthContext, type AuthState } from './AuthContext'
 import {
   clearSessionGreeting,
   selectSessionGreeting,
 } from './dashboardGreeting'
+import { getUnauthorizedMessage } from './sessionPolicy'
 import {
+  broadcastSessionLogout,
   clearSessionTimestamps,
   markSessionStarted,
 } from './useSessionSecurity'
@@ -28,6 +34,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error: null,
   })
 
+  const clearLocalAuth = useCallback((message: string | null) => {
+    clearSessionGreeting()
+    clearSessionTimestamps()
+    apiClient.setProactiveRefreshPaused(false)
+    setState({
+      status: 'unauthenticated',
+      user: null,
+      error: message,
+    })
+  }, [])
+
   const restoreSession = useCallback(async () => {
     await Promise.resolve()
     try {
@@ -39,13 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: 'authenticated', user, error: null })
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        clearSessionGreeting()
-        clearSessionTimestamps()
-        setState({
-          status: 'unauthenticated',
-          user: null,
-          error: 'Your session expired. Sign in again.',
-        })
+        clearLocalAuth(getUnauthorizedMessage({ errorCode: error.errorCode }))
         return
       }
       setState({
@@ -54,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error: getErrorMessage(error),
       })
     }
-  }, [])
+  }, [clearLocalAuth])
 
   const retrySession = useCallback(async () => {
     setState({ status: 'loading', user: null, error: null })
@@ -62,25 +73,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [restoreSession])
 
   useEffect(() => {
-    const unsubscribe = apiClient.onUnauthorized(() => {
-      clearSessionGreeting()
-      clearSessionTimestamps()
-      setState({
-        status: 'unauthenticated',
-        user: null,
-        error: 'Your session expired. Sign in again.',
-      })
+    const unsubscribe = apiClient.onUnauthorized((event) => {
+      const sessionKey = apiClient.getSessionKey()
+      const message = getUnauthorizedMessage(event)
+      if (sessionKey) {
+        broadcastSessionLogout({
+          sessionKey,
+          reason:
+            event.errorCode === 'SESSION_ABSOLUTE_LIMIT'
+              ? 'absolute'
+              : event.errorCode === 'SESSION_IDLE_EXPIRED'
+                ? 'inactivity'
+                : 'revoked',
+          message,
+          at: Date.now(),
+        })
+      }
+      clearLocalAuth(message)
     })
     void Promise.resolve().then(restoreSession)
     return unsubscribe
-  }, [restoreSession])
+  }, [restoreSession, clearLocalAuth])
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     setState({ status: 'unauthenticated', user: null, error: null })
     try {
       const response = await apiClient.login(credentials)
       selectSessionGreeting(response.user.firstName)
-      markSessionStarted()
+      markSessionStarted(Date.now(), apiClient.getSessionKey())
       setState({
         status: 'authenticated',
         user: response.user,
@@ -95,26 +115,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const logout = useCallback(async (message?: string) => {
-    clearSessionGreeting()
-    clearSessionTimestamps()
-    setState({
-      status: 'unauthenticated',
-      user: null,
-      error: message ?? null,
-    })
-    try {
-      await apiClient.logout()
-    } catch {
-      setState({
-        status: 'unauthenticated',
-        user: null,
-        error:
-          message ??
-          'You were signed out on this device, but the backend could not confirm revocation. The access token will expire automatically.',
-      })
-    }
-  }, [])
+  const logout = useCallback(
+    async (message?: string, options?: { skipServerRevoke?: boolean }) => {
+      const sessionKey = apiClient.getSessionKey()
+      const resolvedMessage = message ?? 'You signed out.'
+      if (!options?.skipServerRevoke && sessionKey) {
+        broadcastSessionLogout({
+          sessionKey,
+          reason: 'manual',
+          message: resolvedMessage,
+          at: Date.now(),
+        })
+      }
+      clearLocalAuth(message ?? null)
+      if (options?.skipServerRevoke) {
+        apiClient.clearLocalSession()
+        return
+      }
+      try {
+        await apiClient.logout()
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          // Server session is already expired/revoked; keep the caller's message.
+          return
+        }
+        setState({
+          status: 'unauthenticated',
+          user: null,
+          error:
+            message ??
+            'You were signed out on this device, but the backend could not confirm revocation. The access token will expire automatically.',
+        })
+      }
+    },
+    [clearLocalAuth],
+  )
 
   const value = useMemo(
     () => ({ state, login, logout, retrySession }),

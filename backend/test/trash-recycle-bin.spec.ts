@@ -12,6 +12,7 @@ import {
   SYSTEM_ROLE_DEFINITIONS,
   SYSTEM_ROLE_KEYS,
 } from "../src/auth/rbac-catalog";
+import { ArchiveController } from "../src/archive/archive.controller";
 import { ArchiveService } from "../src/archive/archive.service";
 import { DocumentsService } from "../src/documents/documents.service";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -865,6 +866,8 @@ test("converted enquiry and student allow Trash in both orders, preserve links o
 
   let leadDeleted = false;
   let studentDeleted = false;
+  let leadFindFirstCalls = 0;
+  let studentFindFirstCalls = 0;
 
   const matchesDate = (val: Date | null, cond: unknown) => {
     if (cond === undefined) return true;
@@ -895,18 +898,20 @@ test("converted enquiry and student allow Trash in both orders, preserve links o
               },
             ]
           : [],
-      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-        !studentDeleted &&
-        student.id === where.id &&
-        student.organizationId === where.organizationId &&
-        matchesDate(student.archivedAt, where.archivedAt)
+      findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+        studentFindFirstCalls += 1;
+        return !studentDeleted &&
+          student.id === where.id &&
+          student.organizationId === where.organizationId &&
+          matchesDate(student.archivedAt, where.archivedAt)
           ? {
               ...student,
               convertedFrom: !leadDeleted
                 ? { reference: lead.reference, archivedAt: lead.archivedAt }
                 : null,
             }
-          : null,
+          : null;
+      },
       update: async ({ data }: { data: { archivedAt: Date | null; archivedByUserId: string | null } }) => {
         student.archivedAt = data.archivedAt;
         student.archivedByUserId = data.archivedByUserId;
@@ -938,18 +943,25 @@ test("converted enquiry and student allow Trash in both orders, preserve links o
               },
             ]
           : [],
-      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-        !leadDeleted &&
-        lead.id === where.id &&
-        lead.organizationId === where.organizationId &&
-        matchesDate(lead.archivedAt, where.archivedAt)
+      findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+        leadFindFirstCalls += 1;
+        const matchesId = !("id" in where) || lead.id === where.id;
+        const matchesConverted =
+          !("convertedStudentId" in where) ||
+          lead.convertedStudentId === where.convertedStudentId;
+        return !leadDeleted &&
+          matchesId &&
+          matchesConverted &&
+          lead.organizationId === where.organizationId &&
+          matchesDate(lead.archivedAt, where.archivedAt)
           ? {
               ...lead,
               convertedStudent: !studentDeleted
                 ? { id: student.id, reference: student.reference, archivedAt: student.archivedAt }
                 : null,
             }
-          : null,
+          : null;
+      },
       update: async ({ data }: { data: { archivedAt: Date | null; archivedByUserId: string | null } }) => {
         lead.archivedAt = data.archivedAt;
         lead.archivedByUserId = data.archivedByUserId;
@@ -996,8 +1008,30 @@ test("converted enquiry and student allow Trash in both orders, preserve links o
     { delete: async () => {} } as unknown as DocumentStorageService,
   );
 
-  // Order 1: Move converted student to Trash -> enquiry stays active, links preserved
-  await service.archiveRecord(adminActor, "student", student.id);
+  const controller = new ArchiveController(service);
+  const otherOrgAdmin: AuthenticatedUser = {
+    ...adminActor,
+    organizationId: "99999999-9999-4999-8999-999999999999",
+  };
+
+  // RBAC and org isolation remain enforced on soft delete
+  await assert.rejects(
+    () => controller.archiveRecord(employeeActor, "lead", lead.id),
+    ForbiddenException,
+  );
+  await assert.rejects(
+    () => controller.archiveRecord(otherOrgAdmin, "student", student.id),
+    NotFoundException,
+  );
+  await assert.rejects(
+    () => controller.archiveRecord(otherOrgAdmin, "lead", lead.id),
+    NotFoundException,
+  );
+
+  // Order 1: Move converted student to Trash -> enquiry stays active, untouched, not even queried
+  leadFindFirstCalls = 0;
+  await controller.archiveRecord(adminActor, "student", student.id);
+  assert.equal(leadFindFirstCalls, 0, "archiving a student must not query its originating enquiry");
   assert.ok(student.archivedAt);
   assert.equal(lead.archivedAt, null, "archiving student must not auto-trash originating enquiry");
   assert.equal(student.sourceLeadId, lead.id);
@@ -1012,8 +1046,10 @@ test("converted enquiry and student allow Trash in both orders, preserve links o
   );
   assert.equal(lead.convertedStudentId, student.id, "active enquiry link must remain intact");
 
-  // Move originating enquiry to Trash while student is already in Trash
-  await service.archiveRecord(adminActor, "lead", lead.id);
+  // Move originating enquiry to Trash while student is already in Trash -> student not queried
+  studentFindFirstCalls = 0;
+  await controller.archiveRecord(adminActor, "lead", lead.id);
+  assert.equal(studentFindFirstCalls, 0, "archiving an enquiry must not query its converted student");
   assert.ok(lead.archivedAt);
   assert.equal(student.sourceLeadId, lead.id);
   assert.equal(lead.convertedStudentId, student.id);

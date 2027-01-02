@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   apiClient,
   type ApplicationApiRecord,
@@ -40,6 +40,13 @@ const DOC_STATUSES = [
   { value: 'REJECTED', label: 'Rejected' },
   { value: 'EXPIRED', label: 'Expired' },
 ]
+
+const PREVIEWABLE_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+])
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -84,8 +91,38 @@ export default function DocumentManagement({
   const [saving, setSaving] = useState(false)
 
   const [selected, setSelected] = useState<DocumentApiRecord | null>(null)
+  const [loadingDetail, setLoadingDetail] = useState(false)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewMimeType, setPreviewMimeType] = useState('')
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState('')
+  const previewUrlRef = useRef<string | null>(null)
+  const detailRequestSeqRef = useRef(0)
   const [reviewStatus, setReviewStatus] = useState('UNDER_REVIEW')
   const [reviewNote, setReviewNote] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const clearPreview = useCallback(() => {
+    detailRequestSeqRef.current += 1
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPreviewUrl(null)
+    setPreviewMimeType('')
+    setPreviewError('')
+    setPreviewLoading(false)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
+      }
+    }
+  }, [])
 
   const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery)
   if (searchQuery !== prevSearchQuery) {
@@ -121,16 +158,77 @@ export default function DocumentManagement({
     return () => window.clearTimeout(timer)
   }, [load])
 
+  const openDocumentDetails = useCallback(
+    async (docId: string, fallbackName?: string) => {
+      setError('')
+      setNotice('')
+      setConfirmDelete(null)
+      clearPreview()
+      const requestSeq = detailRequestSeqRef.current
+      setLoadingDetail(true)
+      try {
+        const detail = await apiClient.getDocument(docId)
+        if (detailRequestSeqRef.current !== requestSeq) return
+        setSelected(detail)
+        setReviewStatus(detail.status)
+        setReviewNote('')
+        const normalizedDetailMime = (detail.mimeType || '')
+          .split(';')[0]
+          .trim()
+          .toLowerCase()
+        if (PREVIEWABLE_MIME_TYPES.has(normalizedDetailMime)) {
+          setPreviewLoading(true)
+          try {
+            const { blob, contentType } = await apiClient.previewDocument(
+              docId,
+              fallbackName ?? detail.originalName,
+            )
+            if (detailRequestSeqRef.current !== requestSeq) return
+            const normalizedMime = (contentType || normalizedDetailMime)
+              .split(';')[0]
+              .trim()
+              .toLowerCase()
+            const safeBlob =
+              PREVIEWABLE_MIME_TYPES.has(normalizedMime) &&
+              blob.type.toLowerCase() !== normalizedMime
+                ? new Blob([blob], { type: normalizedMime })
+                : blob
+            const objectUrl = URL.createObjectURL(safeBlob)
+            previewUrlRef.current = objectUrl
+            setPreviewUrl(objectUrl)
+            setPreviewMimeType(normalizedMime)
+          } catch (previewErr) {
+            if (detailRequestSeqRef.current !== requestSeq) return
+            setPreviewError(
+              previewErr instanceof Error
+                ? previewErr.message
+                : 'Could not load document preview.',
+            )
+          } finally {
+            if (detailRequestSeqRef.current === requestSeq) {
+              setPreviewLoading(false)
+            }
+          }
+        }
+      } catch (err) {
+        if (detailRequestSeqRef.current !== requestSeq) return
+        setError(err instanceof Error ? err.message : 'Could not load document details.')
+      } finally {
+        if (detailRequestSeqRef.current === requestSeq) {
+          setLoadingDetail(false)
+        }
+      }
+    },
+    [clearPreview],
+  )
+
   useEffect(() => {
     if (!recordToOpen?.id) return
-    void apiClient
-      .getDocument(recordToOpen.id)
-      .then((doc) => {
-        setSelected(doc)
-        setReviewStatus(doc.status)
-      })
-      .catch(() => undefined)
-  }, [recordToOpen?.id, recordToOpen?.token])
+    const timer = window.setTimeout(() => {
+      void openDocumentDetails(recordToOpen.id)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [openDocumentDetails, recordToOpen?.id, recordToOpen?.token])
 
   async function openUploadModal() {
     setShowUpload(true)
@@ -202,7 +300,7 @@ export default function DocumentManagement({
   async function handleDownload(doc: DocumentApiRecord) {
     setError('')
     try {
-      const { blob, filename } = await apiClient.downloadDocument(doc.id)
+      const { blob, filename } = await apiClient.downloadDocument(doc.id, doc.originalName)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -238,20 +336,25 @@ export default function DocumentManagement({
     }
   }
 
-  async function handleDelete(doc: DocumentApiRecord) {
+  async function handleDelete(docId: string) {
+    setDeletingId(docId)
     setError('')
     setNotice('')
     try {
-      const result = await apiClient.deleteDocument(doc.id)
+      const result = await apiClient.deleteDocument(docId)
+      clearPreview()
       setSelected(null)
+      setConfirmDelete(null)
       if (result.fileCleanupWarning) {
         setNotice('Document moved to Trash, though the stored file reported a cleanup warning. Please ask your administrator to check server storage logs.')
       } else {
-        setNotice('Document moved to Trash. You can restore it from the Trash page.')
+        setNotice('Document moved to Trash. You can restore it from Settings → Trash.')
       }
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete document.')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -312,6 +415,40 @@ export default function DocumentManagement({
       </section>
 
       <section className="pel-table-card">
+        {loadingDetail && (
+          <div className="pel-inline-alert" role="status" style={{ marginBottom: 12 }}>
+            Loading document details…
+          </div>
+        )}
+        {canDelete && confirmDelete && !selected && (
+          <div
+            className="pel-inline-alert is-error"
+            role="alert"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}
+          >
+            <span>
+              Move <strong>{confirmDelete.name}</strong> to Trash? You can restore it from Settings → Trash.
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                className="pel-secondary-action"
+                disabled={deletingId === confirmDelete.id}
+                onClick={() => setConfirmDelete(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="pel-danger-action"
+                disabled={deletingId === confirmDelete.id}
+                onClick={() => void handleDelete(confirmDelete.id)}
+                type="button"
+              >
+                {deletingId === confirmDelete.id ? 'Moving…' : 'Move to Trash'}
+              </button>
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="pel-empty-state"><strong>Loading documents…</strong></div>
         ) : documents.length === 0 ? (
@@ -347,18 +484,30 @@ export default function DocumentManagement({
                       <td>{doc.category}</td>
                       <td>{formatBytes(doc.sizeBytes)}</td>
                       <td><span className={getStatusBadgeClass(doc.status)}>{formatBadgeLabel(doc.status)}</span></td>
-                      <td>
-                        <button className="pel-link-btn" onClick={() => void handleDownload(doc)} type="button">Download</button>
+                      <td style={{ whiteSpace: 'nowrap' }}>
                         <button
                           className="pel-link-btn"
-                          onClick={() => {
-                            setSelected(doc)
-                            setReviewStatus(doc.status)
-                          }}
+                          onClick={() => void openDocumentDetails(doc.id, doc.originalName)}
                           type="button"
                         >
-                          Details
+                          View
                         </button>
+                        <button className="pel-link-btn" onClick={() => void handleDownload(doc)} type="button">Download</button>
+                        {canDelete && (
+                          <button
+                            className="pel-link-btn"
+                            disabled={deletingId === doc.id}
+                            onClick={() => {
+                              setError('')
+                              setNotice('')
+                              setConfirmDelete({ id: doc.id, name: doc.originalName })
+                            }}
+                            style={{ color: 'var(--bad)' }}
+                            type="button"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -444,20 +593,101 @@ export default function DocumentManagement({
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span className={getStatusBadgeClass(selected.status)}>{formatBadgeLabel(selected.status)}</span>
-                <button className="pel-icon-button" onClick={() => setSelected(null)} type="button">×</button>
+                <button
+                  aria-label="Close document details"
+                  className="pel-icon-button"
+                  onClick={() => {
+                    clearPreview()
+                    setSelected(null)
+                    setConfirmDelete(null)
+                  }}
+                  type="button"
+                >
+                  ×
+                </button>
               </div>
             </div>
+            {error && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
+                {error}
+              </div>
+            )}
             {selected.description && <p className="pel-note-box">{selected.description}</p>}
-            <div className="pel-modal-actions">
+            {previewLoading && (
+              <div className="pel-inline-alert" role="status" style={{ marginBottom: 12 }}>
+                Loading preview…
+              </div>
+            )}
+            {previewError && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ marginBottom: 12 }}>
+                {previewError}
+              </div>
+            )}
+            {previewUrl && !previewLoading && (
+              <div
+                style={{
+                  marginBottom: 16,
+                  border: '1px solid var(--line)',
+                  borderRadius: 8,
+                  overflow: 'hidden',
+                  background: '#f8fafc',
+                  textAlign: 'center',
+                }}
+              >
+                {previewMimeType.startsWith('image/') ? (
+                  <img
+                    alt={selected.originalName}
+                    src={previewUrl}
+                    style={{ maxWidth: '100%', maxHeight: 480, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                  />
+                ) : previewMimeType === 'application/pdf' ? (
+                  <iframe
+                    src={previewUrl}
+                    style={{ width: '100%', height: 500, border: 0, display: 'block' }}
+                    title={selected.originalName}
+                  />
+                ) : null}
+              </div>
+            )}
+            <div className="pel-modal-actions" style={{ justifyContent: 'flex-start' }}>
               <button className="pel-primary-action" onClick={() => void handleDownload(selected)} type="button">
                 Download file
               </button>
-              {canDelete && (
-                <button className="pel-danger-action" onClick={() => void handleDelete(selected)} type="button">
-                  Delete file
+              {canDelete && confirmDelete?.id !== selected.id && (
+                <button
+                  className="pel-danger-action"
+                  onClick={() => setConfirmDelete({ id: selected.id, name: selected.originalName })}
+                  type="button"
+                >
+                  Move to Trash
                 </button>
               )}
             </div>
+            {canDelete && confirmDelete?.id === selected.id && (
+              <div className="pel-inline-alert is-error" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+                <span>
+                  Move <strong>{selected.originalName}</strong> to Trash? You can restore it from Settings → Trash.
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="pel-secondary-action"
+                    disabled={deletingId === selected.id}
+                    onClick={() => setConfirmDelete(null)}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="pel-danger-action"
+                    disabled={deletingId === selected.id}
+                    onClick={() => void handleDelete(selected.id)}
+                    type="button"
+                  >
+                    {deletingId === selected.id ? 'Moving…' : 'Move to Trash'}
+                  </button>
+                </div>
+              </div>
+            )}
             {(canReview || canUpload) && (
               <form className="pel-inline-form" onSubmit={handleReview}>
                 <h3>Review &amp; notes</h3>

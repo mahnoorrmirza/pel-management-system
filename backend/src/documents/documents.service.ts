@@ -327,8 +327,11 @@ export class DocumentsService {
     } catch (error) {
       if (error instanceof NotFoundException) {
         this.logger.warn(
-          `Stored file missing for document ${doc.id} (storageKey=${doc.storageKey})`,
+          `Stored file unavailable for document ${doc.id} (storageKey=${doc.storageKey}): ${error.message}`,
         );
+        if (error.message.includes("permissions")) {
+          throw error;
+        }
         throw new NotFoundException(
           "Stored document file is unavailable on the server. It may have been moved or removed from storage.",
         );
@@ -336,16 +339,21 @@ export class DocumentsService {
       throw error;
     }
 
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: actor.organizationId,
-        actorUserId: actor.id,
-        action: mode === "preview" ? "document.viewed" : "document.downloaded",
-        entityType: "Document",
-        entityId: doc.id,
-        metadata: { originalName: doc.originalName } satisfies Prisma.InputJsonObject,
-      },
-    });
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          organizationId: actor.organizationId,
+          actorUserId: actor.id,
+          action: mode === "preview" ? "document.viewed" : "document.downloaded",
+          entityType: "Document",
+          entityId: doc.id,
+          metadata: { originalName: doc.originalName } satisfies Prisma.InputJsonObject,
+        },
+      });
+    } catch (error) {
+      fileData.stream.destroy();
+      throw error;
+    }
 
     return {
       stream: fileData.stream,

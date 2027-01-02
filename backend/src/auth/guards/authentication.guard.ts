@@ -11,17 +11,20 @@ import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { OrganizationStatus, UserStatus } from "../../generated/prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
+import {
+  AuthErrorCode,
+  ABSOLUTE_SESSION_LIMIT_MS,
+  createAuthUnauthorizedPayload,
+  isTokenExpiredError,
+  SERVER_INACTIVITY_GRACE_MS,
+  SLIDING_UPDATE_THRESHOLD_MS,
+  UUID_PATTERN,
+} from "../auth-error-codes";
 import { ALLOW_PASSWORD_CHANGE_PENDING_KEY } from "../decorators/allow-password-change-pending.decorator";
 import {
   AccessTokenPayload,
   RequestWithUser,
 } from "../interfaces/authenticated-user.interface";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
-const ABSOLUTE_SESSION_LIMIT_MS = 12 * 60 * 60 * 1000;
-const SLIDING_UPDATE_THRESHOLD_MS = 60 * 1000;
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -41,7 +44,12 @@ export class AuthenticationGuard implements CanActivate {
         : null;
 
     if (!match) {
-      throw new UnauthorizedException("Unauthorized");
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Authentication required. Please sign in again.",
+        ),
+      );
     }
 
     let payload: AccessTokenPayload;
@@ -55,8 +63,21 @@ export class AuthenticationGuard implements CanActivate {
           audience: "pak-euro-links-client",
         },
       );
-    } catch {
-      throw new UnauthorizedException("Unauthorized");
+    } catch (error: unknown) {
+      if (isTokenExpiredError(error)) {
+        throw new UnauthorizedException(
+          createAuthUnauthorizedPayload(
+            AuthErrorCode.TOKEN_EXPIRED,
+            "Your access token expired.",
+          ),
+        );
+      }
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Invalid authentication token. Please sign in again.",
+        ),
+      );
     }
 
     if (
@@ -67,7 +88,12 @@ export class AuthenticationGuard implements CanActivate {
       !UUID_PATTERN.test(payload.organizationId) ||
       !UUID_PATTERN.test(payload.jti)
     ) {
-      throw new UnauthorizedException("Unauthorized");
+      throw new UnauthorizedException(
+        createAuthUnauthorizedPayload(
+          AuthErrorCode.INVALID_TOKEN,
+          "Invalid authentication token. Please sign in again.",
+        ),
+      );
     }
 
     const now = new Date();
@@ -111,19 +137,30 @@ export class AuthenticationGuard implements CanActivate {
     });
 
     if (!session) {
-      throw new UnauthorizedException("Unauthorized");
+      const failure = await this.classifyMissingSession(
+        payload.jti,
+        payload.sub,
+        payload.organizationId,
+        now,
+      );
+      throw new UnauthorizedException(failure);
     }
 
     if (session.createdAt instanceof Date) {
       const absoluteExpiryMs =
         session.createdAt.getTime() + ABSOLUTE_SESSION_LIMIT_MS;
       if (now.getTime() >= absoluteExpiryMs) {
-        throw new UnauthorizedException("Unauthorized");
+        throw new UnauthorizedException(
+          createAuthUnauthorizedPayload(
+            AuthErrorCode.SESSION_ABSOLUTE_LIMIT,
+            "Your 12-hour session has ended. Please sign in again.",
+          ),
+        );
       }
 
       if (typeof this.prisma.authSession.update === "function") {
         const nextExpiryMs = Math.min(
-          now.getTime() + INACTIVITY_TIMEOUT_MS,
+          now.getTime() + SERVER_INACTIVITY_GRACE_MS,
           absoluteExpiryMs,
         );
         const currentExpiryMs =
@@ -193,5 +230,74 @@ export class AuthenticationGuard implements CanActivate {
     };
 
     return true;
+  }
+
+  private async classifyMissingSession(
+    sessionId: string,
+    userId: string,
+    organizationId: string,
+    now: Date,
+  ): Promise<{ errorCode: AuthErrorCode; message: string }> {
+    const existing = await this.prisma.authSession.findFirst({
+      where: { id: sessionId, userId, organizationId },
+      select: {
+        revokedAt: true,
+        expiresAt: true,
+        createdAt: true,
+        user: {
+          select: {
+            status: true,
+            deactivatedAt: true,
+            organization: {
+              select: {
+                status: true,
+                deactivatedAt: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (
+      !existing ||
+      existing.revokedAt !== null ||
+      !existing.user ||
+      existing.user.status !== UserStatus.ACTIVE ||
+      existing.user.deactivatedAt !== null ||
+      !existing.user.organization ||
+      existing.user.organization.status !== OrganizationStatus.ACTIVE ||
+      existing.user.organization.deactivatedAt !== null
+    ) {
+      return createAuthUnauthorizedPayload(
+        AuthErrorCode.SESSION_REVOKED,
+        "Your session was ended. Please sign in again.",
+      );
+    }
+
+    if (
+      existing.createdAt instanceof Date &&
+      now.getTime() >= existing.createdAt.getTime() + ABSOLUTE_SESSION_LIMIT_MS
+    ) {
+      return createAuthUnauthorizedPayload(
+        AuthErrorCode.SESSION_ABSOLUTE_LIMIT,
+        "Your 12-hour session has ended. Please sign in again.",
+      );
+    }
+
+    if (
+      existing.expiresAt instanceof Date &&
+      now.getTime() >= existing.expiresAt.getTime()
+    ) {
+      return createAuthUnauthorizedPayload(
+        AuthErrorCode.SESSION_IDLE_EXPIRED,
+        "You were signed out after 30 minutes of inactivity. Please sign in again.",
+      );
+    }
+
+    return createAuthUnauthorizedPayload(
+      AuthErrorCode.SESSION_REVOKED,
+      "Your session was ended. Please sign in again.",
+    );
   }
 }

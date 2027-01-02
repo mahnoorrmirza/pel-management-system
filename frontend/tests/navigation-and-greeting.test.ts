@@ -64,7 +64,7 @@ test('manager navigation follows exact order and excludes org-admin settings man
   assert.equal(isEmployeeOnly, false)
 })
 
-test('employee navigation strictly hides Enquiries, Team, Reports, and Documents even with extra permissions', () => {
+test('employee navigation shows read-only Team directory and strictly hides Enquiries, Reports, and Documents even with extra permissions', () => {
   const employee = makeUser('employee', [
     'students.view',
     'applications.view',
@@ -78,10 +78,10 @@ test('employee navigation strictly hides Enquiries, Team, Reports, and Documents
   const { navigation, allowedPages, isEmployeeOnly } = getAllowedNavigation(employee)
   assert.deepEqual(
     navigation.map((item) => item.label),
-    ['Dashboard', 'Students', 'Applications', 'My Tasks', 'Settings'],
+    ['Dashboard', 'Students', 'Applications', 'My Tasks', 'Team', 'Settings'],
   )
   assert.equal(allowedPages.has('Enquiries'), false)
-  assert.equal(allowedPages.has('Team'), false)
+  assert.equal(allowedPages.has('Team'), true)
   assert.equal(allowedPages.has('Reports'), false)
   assert.equal(allowedPages.has('Documents'), false)
   assert.equal(isEmployeeOnly, true)
@@ -94,6 +94,7 @@ test('home page options exclude Trash and Settings and map legacy aliases safely
     'Students',
     'Applications',
     'My Tasks',
+    'Team',
   ])
   assert.equal(normalizePageName('Leads & Enquiries'), 'Enquiries')
   assert.equal(normalizePageName('Tasks & Follow-ups'), 'My Tasks')
